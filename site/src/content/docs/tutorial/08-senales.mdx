@@ -11,7 +11,7 @@ import NextStep from '../../../components/NextStep.astro';
 import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
 
-export const step = '08-senales';
+export const step = '08-signals';
 
 El botón Recargar tareas envía `RefreshIntent.Request` al ViewModel de Sincronización.
 
@@ -62,7 +62,7 @@ Busca `send-refresh` en `RefreshViewModel` y sigue el vínculo a `receive-refres
 
 ## Punto de control
 
-<Checkpoint command="./gradlew -p site/tutorial/08-senales -Pkore.ios=false :app:test">
+<Checkpoint command="./gradlew -p site/tutorial/08-signals -Pkore.ios=false :app:test">
   La prueba comprueba las órdenes de abrir y volver, y observa el despacho de ReloadFromSignal en el receptor.
 </Checkpoint>
 

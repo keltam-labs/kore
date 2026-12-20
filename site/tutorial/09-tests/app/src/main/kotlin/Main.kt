@@ -12,7 +12,7 @@ fun main() {
         application {
             Window(
                 onCloseRequest = ::exitApplication,
-                title = "Tareas · Kore",
+                title = "Tasks · Kore",
             ) {
                 MaterialTheme { TasksApp() }
             }

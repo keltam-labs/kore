@@ -94,7 +94,7 @@ tasks.named("build") { dependsOn(koreGradlePlugin.task(":build")) }
 tasks.register("publishToMavenLocal") { dependsOn(koreGradlePlugin.task(":publishToMavenLocal")) }
 tasks.register("publish") { dependsOn(koreGradlePlugin.task(":publish")) }
 
-// CI y los scripts del sitio usan una sola ejecución para compilar y probar los pasos elegidos.
+// CI and the site scripts build and test the selected steps in a single Gradle invocation.
 if (providers
         .gradleProperty("kore.tutorial")
         .orNull == "true"
@@ -107,7 +107,7 @@ if (providers
         steps.values
     } else {
         listOf(
-            requireNotNull(steps[selection]) { "Paso del tutorial desconocido: $selection" },
+            requireNotNull(steps[selection]) { "Unknown tutorial step: $selection" },
         )
     }
     tasks.register("tutorialTest") {

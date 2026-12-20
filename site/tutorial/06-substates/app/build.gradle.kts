@@ -34,7 +34,7 @@ compose.desktop {
 
 tasks.test {
     maxParallelForks = 1
-    // Solo el build agregado escribe grabaciones canónicas.
+    // Only the aggregate build writes canonical recordings.
     if (providers.gradleProperty("kore.tutorial").orNull == "true") {
         val recording = layout.buildDirectory.file("recordings/06-substates.json")
         outputs.file(recording)

@@ -23,10 +23,10 @@ internal fun RefreshScreen() = Stateful<RefreshViewModel> {
         verticalArrangement = Arrangement.spacedBy(space = 12.dp),
     ) {
         Button(onClick = { execUiIntent(intent = RefreshIntent.Request) }) {
-            Text(text = "Recargar tareas")
+            Text(text = "Reload tasks")
         }
         Button(onClick = { execUiIntent(intent = RefreshIntent.Back) }) {
-            Text(text = "Volver a tareas")
+            Text(text = "Back to tasks")
         }
     }
 }

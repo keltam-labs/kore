@@ -1,0 +1,191 @@
+@file:OptIn(com.keltam.kore.KoreInternalApi::class)
+
+package tutorial
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import com.keltam.kore.test.awaitIdle
+import com.keltam.kore.test.runKoreTest
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.TestScope
+import tutorial.recorder.Observer
+import tutorial.recorder.Timeline
+import tutorial.recorder.recordEffects
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+private val initial = listOf(
+    Task(
+        id = 1,
+        title = "Buy bread",
+    ),
+    Task(
+        id = 2,
+        title = "Water the plants",
+    ),
+)
+
+class TasksTest {
+    @Test
+    fun recordScenarios() = runKoreTest {
+        Timeline(step = "04-effects").apply {
+            editing(timeline = this)
+            write()
+        }
+    }
+
+    private suspend fun TestScope.editing(timeline: Timeline) {
+        val vm = TasksViewModel(handle = SavedStateHandle())
+        val observer = observe(vm = vm)
+        try {
+            vm.execUiIntent(intent = TasksIntent.Init)
+            awaitIdle(owner = vm)
+            observer.capture(
+                id = "local-init",
+                origin = "initialization",
+                callback = "OnInit",
+            )
+            vm.execUiIntent(intent = TasksIntent.Draft(title = "Tidy the desk"))
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = "Tidy the desk",
+                actual = vm.uiState.draft,
+            )
+            assertEquals(
+                expected = initial,
+                actual = vm.uiState.tasks,
+            )
+            assertEquals(
+                expected = emptyList(),
+                actual = observer.effectsSeen(),
+            )
+            observer.capture(
+                id = "draft",
+                origin = "ui",
+            )
+            vm.execUiIntent(intent = TasksIntent.Add)
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = Task(
+                    id = 3,
+                    title = "Tidy the desk",
+                ),
+                actual = vm.uiState.tasks.last(),
+            )
+            assertEquals(
+                expected = "",
+                actual = vm.uiState.draft,
+            )
+            assertEquals(
+                expected = listOf(element = TasksEffect.FocusDraft),
+                actual = observer.effectsSeen(),
+            )
+            observer.capture(
+                id = "add",
+                origin = "ui",
+            )
+
+            vm.execUiIntent(intent = TasksIntent.Add)
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected = initial + Task(
+                    id = 3,
+                    title = "Tidy the desk",
+                ),
+                actual = vm.uiState.tasks,
+            )
+            assertEquals(
+                expected = listOf(element = TasksEffect.FocusDraft),
+                actual = observer.effectsSeen(),
+            )
+            observer.capture(
+                id = "empty-add",
+                origin = "ui",
+            )
+
+            vm.execUiIntent(intent = TasksIntent.Draft(title = "Hang up the laundry"))
+            awaitIdle(owner = vm)
+            observer.capture(
+                id = "second-draft",
+                origin = "ui",
+            )
+            vm.execUiIntent(intent = TasksIntent.Add)
+            awaitIdle(owner = vm)
+            assertEquals(
+                expected =
+                    initial + Task(
+                        id = 3,
+                        title = "Tidy the desk",
+                    ) + Task(
+                        id = 4,
+                        title = "Hang up the laundry",
+                    ),
+                actual = vm.uiState.tasks,
+            )
+            assertEquals(
+                expected = List(size = 2) { TasksEffect.FocusDraft },
+                actual = observer.effectsSeen(),
+            )
+            observer.capture(
+                id = "second-add",
+                origin = "ui",
+            )
+            timeline.scenario(
+                id = "editing",
+                label = "Enter and add a task",
+                events = observer.events,
+            )
+        } finally {
+            vm.viewModelScope.cancel()
+        }
+    }
+
+    private fun TestScope.observe(vm: TasksViewModel): Observer<TasksIntent, TasksEffect> {
+        val observer = Observer(
+            viewModel = "TasksViewModel",
+            state = {
+                mapOf(
+                    "draft" to vm.uiState.draft,
+                    "ready" to vm.uiState.ready,
+                    "tasks" to vm.uiState.tasks.map(transform = Task::json),
+                )
+            },
+            effects = recordEffects(handler = vm),
+            effectJson = { effect ->
+                when (effect) {
+                    TasksEffect.FocusDraft -> mapOf(pair = "type" to "FocusDraft")
+                }
+            },
+            actions = mapOf(
+                "Init" to "initialize",
+                "Draft" to "draft",
+                "Add" to "add",
+            ),
+            intentName = { intent: TasksIntent ->
+                when (intent) {
+                    TasksIntent.Init -> "Init"
+                    is TasksIntent.Draft -> "Draft"
+                    TasksIntent.Add -> "Add"
+                }
+            },
+            intentParameters = { intent ->
+                when (intent) {
+                    is TasksIntent.Draft -> mapOf(pair = "title" to intent.title)
+                    TasksIntent.Init, TasksIntent.Add -> emptyMap()
+                }
+            },
+        )
+        vm.bindKoreIntents {
+            intent ->
+            observer.dispatch(intent = intent) {
+                dispatchTasksViewModelIntent(
+                    viewModel = vm,
+                    intent = it,
+                )
+            }
+        }
+        return observer
+    }
+}
+
+private fun Task.json() = mapOf("id" to id, "title" to title)

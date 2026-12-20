@@ -30,27 +30,27 @@ interface Event {
 const recordings = import.meta.glob('/src/data/recordings/*.json', { eager: true, import: 'default' });
 const { step, ids } = Astro.props;
 const path = `/src/data/recordings/${step}.json`;
-if (!(path in recordings)) throw new Error(`[MviTimeline] Falta ${path}. Ejecuta npm run record -- ${step}.`);
+if (!(path in recordings)) throw new Error(`[MviTimeline] Missing ${path}. Run npm run record -- ${step}.`);
 const recording: { scenarios: { label: string; events: Event[] }[] } = validateRecording(step, recordings[path]);
 const all = recording.scenarios.flatMap(({ label, events }) => events.map((event) => ({ event, label })));
 const selected = ids === undefined ? all : ids.map((id) => {
 	const item = all.find(({ event }) => event.id === id);
-	if (!item) throw new Error(`[MviTimeline] El paso ${step} no tiene el evento ${id}.`);
+	if (!item) throw new Error(`[MviTimeline] Step ${step} has no event ${id}.`);
 	return item;
 });
 if (!selected.length || (ids && new Set(ids).size !== ids.length)) {
-	throw new Error(`[MviTimeline] La selección de ${step} debe contener eventos únicos.`);
+	throw new Error(`[MviTimeline] Select distinct events for ${step}.`);
 }
 
-const origins = { initialization: 'Inicialización', ui: 'Interfaz', signal: 'Señal', http: 'HTTP simulado', timer: 'Temporizador' };
-const changeNames = { added: 'Añadido', removed: 'Eliminado', changed: 'Modificado', opened: 'Abierto', replaced: 'Reemplazado', closed: 'Cerrado' };
+const origins = { initialization: 'Initialization', ui: 'UI', signal: 'Signal', http: 'Mock HTTP', timer: 'Timer' };
+const changeNames = { added: 'Added', removed: 'Removed', changed: 'Changed', opened: 'Opened', replaced: 'Replaced', closed: 'Closed' };
 const json = (value: unknown) => JSON.stringify(value, null, 2);
 ---
 
-<kore-mvi-timeline class="not-content kore-card" role="region" aria-label="Línea de tiempo MVI">
+<kore-mvi-timeline class="not-content kore-card" role="region" aria-label="MVI timeline">
 	<div class="controls" data-controls hidden>
 		<label>
-			Evento
+			Event
 			<select data-select>
 				{selected.map(({ event, label }, index) =>
 					<option value={index}>{label} · {event.id}</option>
@@ -58,9 +58,9 @@ const json = (value: unknown) => JSON.stringify(value, null, 2);
 			</select>
 		</label>
 		<div class="buttons">
-			<button class="kore-btn" type="button" data-prev>Anterior</button>
-			<button class="kore-btn" type="button" data-next>Siguiente</button>
-			<button class="kore-btn" type="button" data-play>Reproducir</button>
+			<button class="kore-btn" type="button" data-prev>Previous</button>
+			<button class="kore-btn" type="button" data-next>Next</button>
+			<button class="kore-btn" type="button" data-play>Play</button>
 		</div>
 		<p class="sr-only" data-status aria-live="polite"></p>
 	</div>
@@ -72,9 +72,9 @@ const json = (value: unknown) => JSON.stringify(value, null, 2);
 			</p>
 			{event.intent && <p><code>{event.intent.type}</code> → <code>{event.action}</code></p>}
 			{event.intent && Object.keys(event.intent.parameters).length > 0 && <pre><code>{json(event.intent.parameters)}</code></pre>}
-			{event.dispatchFailed && <p>El despacho falló.</p>}
-			{event.related && <p>Evento relacionado <code>{event.related}</code></p>}
-			<p class="subtitle">Estado nuevo</p>
+			{event.dispatchFailed && <p>Dispatch failed.</p>}
+			{event.related && <p>Related event <code>{event.related}</code></p>}
+			<p class="subtitle">New state</p>
 			<dl class="state">
 				{Object.entries(event.after).map(([field, value]) => {
 					const change = event.diff.find(({ key }) => key === field);
@@ -87,22 +87,22 @@ const json = (value: unknown) => JSON.stringify(value, null, 2);
 				})}
 			</dl>
 			<details>
-				<summary>Estado anterior y diferencias</summary>
+				<summary>Previous state and changes</summary>
 				<pre><code>{json(event.before)}</code></pre>
 				{event.diff.length ? <ul>{event.diff.map((change) => (
 					<li>{changeNames[change.kind]} · <code>{change.key}</code>
 						<pre><code>{json(change.before)} → {json(change.after)}</code></pre>
 					</li>
-				))}</ul> : <p>Sin cambios.</p>}
+				))}</ul> : <p>No changes.</p>}
 			</details>
-			<p class="subtitle">Efectos en orden</p>
-			{event.effects.length ? <ol>{event.effects.map((effect) => <li><pre><code>{json(effect)}</code></pre></li>)}</ol> : <p>Ninguno.</p>}
-			<p class="subtitle">Cambios de substates</p>
+			<p class="subtitle">Effects in order</p>
+			{event.effects.length ? <ol>{event.effects.map((effect) => <li><pre><code>{json(effect)}</code></pre></li>)}</ol> : <p>None.</p>}
+			<p class="subtitle">Substate changes</p>
 			{event.substates.length ? <ul>{event.substates.map((substate) => (
 				<li><code>{substate.key}</code> · {changeNames[substate.kind]}
 					<pre><code>{json(substate.before)} → {json(substate.after)}</code></pre>
 				</li>
-			))}</ul> : <p>Ninguno.</p>}
+			))}</ul> : <p>None.</p>}
 		</section>
 	))}
 </kore-mvi-timeline>
@@ -129,7 +129,7 @@ const json = (value: unknown) => JSON.stringify(value, null, 2);
 			const pause = () => {
 				window.clearInterval(this.timer);
 				this.timer = undefined;
-				play.textContent = 'Reproducir';
+				play.textContent = 'Play';
 			};
 			const show = (selected: number) => {
 				index = Math.max(0, Math.min(last, selected));
@@ -137,7 +137,7 @@ const json = (value: unknown) => JSON.stringify(value, null, 2);
 				select.value = String(index);
 				prev.setAttribute('aria-disabled', String(index === 0));
 				next.setAttribute('aria-disabled', String(index === last));
-				status.textContent = `Evento ${index + 1} de ${events.length}. ${select.selectedOptions[0].text}`;
+				status.textContent = `Event ${index + 1} of ${events.length}. ${select.selectedOptions[0].text}`;
 				if (index === last) pause();
 			};
 			const move = (index: number) => { pause(); show(index); };
@@ -150,7 +150,7 @@ const json = (value: unknown) => JSON.stringify(value, null, 2);
 					pause();
 				} else {
 					if (index === last) show(0);
-					play.textContent = 'Pausar';
+					play.textContent = 'Pause';
 					this.timer = window.setInterval(() => show(index + 1), 1800);
 				}
 			});

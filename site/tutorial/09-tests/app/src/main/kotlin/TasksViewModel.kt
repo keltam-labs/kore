@@ -23,11 +23,11 @@ data class Task(
 private val initialTasks = listOf(
     Task(
         id = 1,
-        title = "Comprar pan",
+        title = "Buy bread",
     ),
     Task(
         id = 2,
-        title = "Regar las plantas",
+        title = "Water the plants",
     ),
 )
 
@@ -130,7 +130,7 @@ class TasksViewModel(
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
-            Failure(message = "No se pudo completar la petición").enableOrReplace()
+            Failure(message = "Could not complete the request").enableOrReplace()
         } finally {
             isLoading = false
         }
@@ -159,7 +159,7 @@ class TasksViewModel(
             )
         }
         TasksEffect.FocusDraft.send()
-        Notice(message = "Tarea agregada").enable(duration = 3.seconds)
+        Notice(message = "Task added").enable(duration = 3.seconds)
     }
 
     @Action(TasksIntent.Edit::class)
@@ -177,7 +177,7 @@ class TasksViewModel(
         tasks = updated
         setUiState { copy(tasks = updated) }
         disableUiSubstate<EditTask>()
-        Notice(message = "Tarea editada").enable(duration = 3.seconds)
+        Notice(message = "Task updated").enable(duration = 3.seconds)
     }
 
     @Action(TasksIntent.AskDelete::class)
@@ -191,7 +191,7 @@ class TasksViewModel(
         tasks = updated
         setUiState { copy(tasks = updated) }
         disableUiSubstate<ConfirmDelete>()
-        Notice(message = "Tarea borrada").enable(duration = 3.seconds)
+        Notice(message = "Task deleted").enable(duration = 3.seconds)
     }
 }
 

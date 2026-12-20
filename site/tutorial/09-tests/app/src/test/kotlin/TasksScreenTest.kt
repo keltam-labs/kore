@@ -16,12 +16,12 @@ import kotlin.test.Test
 @OptIn(ExperimentalTestApi::class)
 class TasksScreenTest {
     @AfterTest
-    fun cerrarKoin() {
+    fun tearDown() {
         stopKoin()
     }
 
     @Test
-    fun `Dadas las tareas cuando se abre la sincronizacion entonces aparece la recarga`() = runComposeUiTest {
+    fun `openingSyncFromTasksShowsReloadButton`() = runComposeUiTest {
         startKore()
         setContent {
             TasksApp()
@@ -30,9 +30,9 @@ class TasksScreenTest {
         onNodeWithTag(testTag = TasksTags.REFRESH).performClick()
 
         waitUntilExactlyOneExists(
-            matcher = hasText(text = "Recargar tareas"),
+            matcher = hasText(text = "Reload tasks"),
             timeoutMillis = 5_000,
         )
-        onNodeWithText(text = "Recargar tareas").assertIsDisplayed()
+        onNodeWithText(text = "Reload tasks").assertIsDisplayed()
     }
 }

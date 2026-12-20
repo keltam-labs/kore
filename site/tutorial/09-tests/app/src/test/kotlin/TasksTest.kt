@@ -27,11 +27,11 @@ import kotlin.test.assertTrue
 private val initial = listOf(
     Task(
         id = 1,
-        title = "Comprar pan",
+        title = "Buy bread",
     ),
     Task(
         id = 2,
-        title = "Regar las plantas",
+        title = "Water the plants",
     ),
 )
 
@@ -60,10 +60,10 @@ class TasksTest {
                 origin = "initialization",
                 callback = "OnInit",
             )
-            vm.execUiIntent(intent = TasksIntent.Draft(title = "Ordenar el escritorio"))
+            vm.execUiIntent(intent = TasksIntent.Draft(title = "Tidy the desk"))
             awaitIdle(owner = vm)
             assertEquals(
-                expected = "Ordenar el escritorio",
+                expected = "Tidy the desk",
                 actual = vm.uiState.draft,
             )
             assertEquals(
@@ -83,7 +83,7 @@ class TasksTest {
             assertEquals(
                 expected = Task(
                     id = 3,
-                    title = "Ordenar el escritorio",
+                    title = "Tidy the desk",
                 ),
                 actual = vm.uiState.tasks.last(),
             )
@@ -96,7 +96,7 @@ class TasksTest {
                 actual = observer.effectsSeen(),
             )
             assertEquals(
-                expected = Notice(message = "Tarea agregada"),
+                expected = Notice(message = "Task added"),
                 actual = vm.getUiSubstate<Notice>(),
             )
             observer.capture(
@@ -105,7 +105,7 @@ class TasksTest {
             )
             advanceTimeBy(delayTimeMillis = 2_999)
             assertEquals(
-                expected = Notice(message = "Tarea agregada"),
+                expected = Notice(message = "Task added"),
                 actual = vm.getUiSubstate<Notice>(),
             )
             observer.capture(
@@ -163,7 +163,7 @@ class TasksTest {
             vm.execUiIntent(
                 intent = TasksIntent.Save(
                     id = 2,
-                    title = "Regar el jardín",
+                    title = "Water the garden",
                 ),
             )
             awaitIdle(owner = vm)
@@ -171,7 +171,7 @@ class TasksTest {
             assertEquals(
                 expected = Task(
                     id = 2,
-                    title = "Regar el jardín",
+                    title = "Water the garden",
                 ),
                 actual = vm.uiState.tasks[1],
             )
@@ -203,7 +203,7 @@ class TasksTest {
             )
             timeline.scenario(
                 id = "editing",
-                label = "Agregar, editar y borrar tareas",
+                label = "Add, edit, and delete tasks",
                 events = observer.events,
             )
         } finally {
@@ -219,7 +219,7 @@ class TasksTest {
             loadTasks = { tasks ->
                 if (++attempts == 1) {
                     response.await()
-                    error(message = "Fallo simulado de carga")
+                    error(message = "Simulated loading failure")
                 }
                 tasks
             },
@@ -268,7 +268,7 @@ class TasksTest {
             )
             timeline.scenario(
                 id = "reload",
-                label = "Carga, error y reintento",
+                label = "Loading, error, and retry",
                 events = observer.events,
             )
         } finally {
@@ -279,7 +279,7 @@ class TasksTest {
     private suspend fun TestScope.signal(timeline: Timeline) {
         val refreshed = initial + Task(
             id = 3,
-            title = "Doblar la ropa",
+            title = "Fold the laundry",
         )
         var loads = 0
         val vm = TasksViewModel(
@@ -296,7 +296,7 @@ class TasksTest {
             viewModel = "RefreshViewModel",
             state = { emptyMap() },
             effects = recordEffects(handler = sync),
-            effectJson = { error(message = "La sincronización no emite efectos") },
+            effectJson = { error(message = "The sync screen emits no effects") },
             actions = mapOf("Request" to "refresh", "Back" to "back"),
             intentName = { intent: RefreshIntent ->
                 when (intent) {
@@ -362,7 +362,7 @@ class TasksTest {
             )
             timeline.scenario(
                 id = "signal",
-                label = "Recargar desde otra pantalla",
+                label = "Reload from another screen",
                 events = receiver.events.take(n = 1) +
                     listOf(openRefresh, sender.events.first(), receiver.events.last(), sender.events.last()),
             )

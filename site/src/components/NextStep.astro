@@ -7,8 +7,8 @@ interface Props {
 }
 
 const pages = await tutorialPages();
-const current = Astro.props.step ?? Astro.url.pathname.match(/\/tutorial\/(\d\d-[a-z0-9-]+)\/?$/)?.[1];
-const index = pages.findIndex((s) => s.slug === current);
+const fromUrl = Astro.url.pathname.match(/\/tutorial\/(\d\d-[a-z0-9-]+)\/?$/)?.[1];
+const index = pages.findIndex((s) => Astro.props.step ? s.slug === Astro.props.step : s.pageSlug === fromUrl);
 const next = pages[index + 1];
 const target = next?.href
 	? { href: next.href, kicker: `Paso ${index + 2}`, title: next.title, text: next.summary }

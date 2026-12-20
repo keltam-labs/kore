@@ -1,0 +1,205 @@
+{
+  "scenarios": [
+    {
+      "events": [
+        {
+          "action": "initialize",
+          "after": {
+            "draft": "",
+            "ready": true,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Buy bread"
+              },
+              {
+                "id": 2,
+                "title": "Water the plants"
+              }
+            ]
+          },
+          "before": {
+            "draft": "",
+            "ready": false,
+            "tasks": []
+          },
+          "callback": "OnInit",
+          "diff": [
+            {
+              "after": true,
+              "before": false,
+              "key": "ready",
+              "kind": "changed"
+            },
+            {
+              "after": [
+                {
+                  "id": 1,
+                  "title": "Buy bread"
+                },
+                {
+                  "id": 2,
+                  "title": "Water the plants"
+                }
+              ],
+              "before": [],
+              "key": "tasks",
+              "kind": "changed"
+            }
+          ],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "local-init",
+          "intent": {
+            "parameters": {},
+            "type": "Init"
+          },
+          "origin": "initialization",
+          "related": null,
+          "substates": [],
+          "viewModel": "TasksViewModel"
+        },
+        {
+          "action": "draft",
+          "after": {
+            "draft": "Tidy the desk",
+            "ready": true,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Buy bread"
+              },
+              {
+                "id": 2,
+                "title": "Water the plants"
+              }
+            ]
+          },
+          "before": {
+            "draft": "",
+            "ready": true,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Buy bread"
+              },
+              {
+                "id": 2,
+                "title": "Water the plants"
+              }
+            ]
+          },
+          "callback": null,
+          "diff": [
+            {
+              "after": "Tidy the desk",
+              "before": "",
+              "key": "draft",
+              "kind": "changed"
+            }
+          ],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "draft",
+          "intent": {
+            "parameters": {
+              "title": "Tidy the desk"
+            },
+            "type": "Draft"
+          },
+          "origin": "ui",
+          "related": null,
+          "substates": [],
+          "viewModel": "TasksViewModel"
+        },
+        {
+          "action": "add",
+          "after": {
+            "draft": "",
+            "ready": true,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Buy bread"
+              },
+              {
+                "id": 2,
+                "title": "Water the plants"
+              },
+              {
+                "id": 3,
+                "title": "Tidy the desk"
+              }
+            ]
+          },
+          "before": {
+            "draft": "Tidy the desk",
+            "ready": true,
+            "tasks": [
+              {
+                "id": 1,
+                "title": "Buy bread"
+              },
+              {
+                "id": 2,
+                "title": "Water the plants"
+              }
+            ]
+          },
+          "callback": null,
+          "diff": [
+            {
+              "after": "",
+              "before": "Tidy the desk",
+              "key": "draft",
+              "kind": "changed"
+            },
+            {
+              "after": [
+                {
+                  "id": 1,
+                  "title": "Buy bread"
+                },
+                {
+                  "id": 2,
+                  "title": "Water the plants"
+                },
+                {
+                  "id": 3,
+                  "title": "Tidy the desk"
+                }
+              ],
+              "before": [
+                {
+                  "id": 1,
+                  "title": "Buy bread"
+                },
+                {
+                  "id": 2,
+                  "title": "Water the plants"
+                }
+              ],
+              "key": "tasks",
+              "kind": "changed"
+            }
+          ],
+          "dispatchFailed": false,
+          "effects": [],
+          "id": "add",
+          "intent": {
+            "parameters": {},
+            "type": "Add"
+          },
+          "origin": "ui",
+          "related": null,
+          "substates": [],
+          "viewModel": "TasksViewModel"
+        }
+      ],
+      "id": "editing",
+      "label": "Enter and add a task"
+    }
+  ],
+  "step": "03-state-intents",
+  "version": 1
+}

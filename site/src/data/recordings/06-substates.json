@@ -10,11 +10,11 @@
             "tasks": [
               {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               {
                 "id": 2,
-                "title": "Regar las plantas"
+                "title": "Water the plants"
               }
             ]
           },
@@ -35,11 +35,11 @@
               "after": [
                 {
                   "id": 1,
-                  "title": "Comprar pan"
+                  "title": "Buy bread"
                 },
                 {
                   "id": 2,
-                  "title": "Regar las plantas"
+                  "title": "Water the plants"
                 }
               ],
               "before": [],
@@ -62,16 +62,16 @@
         {
           "action": "draft",
           "after": {
-            "draft": "Ordenar el escritorio",
+            "draft": "Tidy the desk",
             "ready": true,
             "tasks": [
               {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               {
                 "id": 2,
-                "title": "Regar las plantas"
+                "title": "Water the plants"
               }
             ]
           },
@@ -81,18 +81,18 @@
             "tasks": [
               {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               {
                 "id": 2,
-                "title": "Regar las plantas"
+                "title": "Water the plants"
               }
             ]
           },
           "callback": null,
           "diff": [
             {
-              "after": "Ordenar el escritorio",
+              "after": "Tidy the desk",
               "before": "",
               "key": "draft",
               "kind": "changed"
@@ -103,7 +103,7 @@
           "id": "draft",
           "intent": {
             "parameters": {
-              "title": "Ordenar el escritorio"
+              "title": "Tidy the desk"
             },
             "type": "Draft"
           },
@@ -120,29 +120,29 @@
             "tasks": [
               {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               {
                 "id": 2,
-                "title": "Regar las plantas"
+                "title": "Water the plants"
               },
               {
                 "id": 3,
-                "title": "Ordenar el escritorio"
+                "title": "Tidy the desk"
               }
             ]
           },
           "before": {
-            "draft": "Ordenar el escritorio",
+            "draft": "Tidy the desk",
             "ready": true,
             "tasks": [
               {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               {
                 "id": 2,
-                "title": "Regar las plantas"
+                "title": "Water the plants"
               }
             ]
           },
@@ -150,7 +150,7 @@
           "diff": [
             {
               "after": "",
-              "before": "Ordenar el escritorio",
+              "before": "Tidy the desk",
               "key": "draft",
               "kind": "changed"
             },
@@ -158,25 +158,25 @@
               "after": [
                 {
                   "id": 1,
-                  "title": "Comprar pan"
+                  "title": "Buy bread"
                 },
                 {
                   "id": 2,
-                  "title": "Regar las plantas"
+                  "title": "Water the plants"
                 },
                 {
                   "id": 3,
-                  "title": "Ordenar el escritorio"
+                  "title": "Tidy the desk"
                 }
               ],
               "before": [
                 {
                   "id": 1,
-                  "title": "Comprar pan"
+                  "title": "Buy bread"
                 },
                 {
                   "id": 2,
-                  "title": "Regar las plantas"
+                  "title": "Water the plants"
                 }
               ],
               "key": "tasks",
@@ -199,7 +199,7 @@
           "substates": [
             {
               "after": {
-                "message": "Tarea agregada"
+                "message": "Task added"
               },
               "before": null,
               "key": "Notice",
@@ -216,15 +216,15 @@
             "tasks": [
               {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               {
                 "id": 2,
-                "title": "Regar las plantas"
+                "title": "Water the plants"
               },
               {
                 "id": 3,
-                "title": "Ordenar el escritorio"
+                "title": "Tidy the desk"
               }
             ]
           },
@@ -234,15 +234,15 @@
             "tasks": [
               {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               {
                 "id": 2,
-                "title": "Regar las plantas"
+                "title": "Water the plants"
               },
               {
                 "id": 3,
-                "title": "Ordenar el escritorio"
+                "title": "Tidy the desk"
               }
             ]
           },
@@ -258,7 +258,7 @@
             {
               "after": null,
               "before": {
-                "message": "Tarea agregada"
+                "message": "Task added"
               },
               "key": "Notice",
               "kind": "closed"
@@ -274,15 +274,15 @@
             "tasks": [
               {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               {
                 "id": 2,
-                "title": "Regar las plantas"
+                "title": "Water the plants"
               },
               {
                 "id": 3,
-                "title": "Ordenar el escritorio"
+                "title": "Tidy the desk"
               }
             ]
           },
@@ -292,15 +292,15 @@
             "tasks": [
               {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               {
                 "id": 2,
-                "title": "Regar las plantas"
+                "title": "Water the plants"
               },
               {
                 "id": 3,
-                "title": "Ordenar el escritorio"
+                "title": "Tidy the desk"
               }
             ]
           },
@@ -326,15 +326,15 @@
             "tasks": [
               {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               {
                 "id": 2,
-                "title": "Regar las plantas"
+                "title": "Water the plants"
               },
               {
                 "id": 3,
-                "title": "Ordenar el escritorio"
+                "title": "Tidy the desk"
               }
             ]
           },
@@ -344,15 +344,15 @@
             "tasks": [
               {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               {
                 "id": 2,
-                "title": "Regar las plantas"
+                "title": "Water the plants"
               },
               {
                 "id": 3,
-                "title": "Ordenar el escritorio"
+                "title": "Tidy the desk"
               }
             ]
           },
@@ -365,7 +365,7 @@
             "parameters": {
               "task": {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               }
             },
             "type": "Edit"
@@ -376,7 +376,7 @@
             {
               "after": {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               "before": null,
               "key": "EditTask",
@@ -393,15 +393,15 @@
             "tasks": [
               {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               {
                 "id": 2,
-                "title": "Regar las plantas"
+                "title": "Water the plants"
               },
               {
                 "id": 3,
-                "title": "Ordenar el escritorio"
+                "title": "Tidy the desk"
               }
             ]
           },
@@ -411,15 +411,15 @@
             "tasks": [
               {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               {
                 "id": 2,
-                "title": "Regar las plantas"
+                "title": "Water the plants"
               },
               {
                 "id": 3,
-                "title": "Ordenar el escritorio"
+                "title": "Tidy the desk"
               }
             ]
           },
@@ -432,7 +432,7 @@
             "parameters": {
               "task": {
                 "id": 2,
-                "title": "Regar las plantas"
+                "title": "Water the plants"
               }
             },
             "type": "Edit"
@@ -443,11 +443,11 @@
             {
               "after": {
                 "id": 2,
-                "title": "Regar las plantas"
+                "title": "Water the plants"
               },
               "before": {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               "key": "EditTask",
               "kind": "replaced"
@@ -463,15 +463,15 @@
             "tasks": [
               {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               {
                 "id": 2,
-                "title": "Regar el jardín"
+                "title": "Water the garden"
               },
               {
                 "id": 3,
-                "title": "Ordenar el escritorio"
+                "title": "Tidy the desk"
               }
             ]
           },
@@ -481,15 +481,15 @@
             "tasks": [
               {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               {
                 "id": 2,
-                "title": "Regar las plantas"
+                "title": "Water the plants"
               },
               {
                 "id": 3,
-                "title": "Ordenar el escritorio"
+                "title": "Tidy the desk"
               }
             ]
           },
@@ -499,29 +499,29 @@
               "after": [
                 {
                   "id": 1,
-                  "title": "Comprar pan"
+                  "title": "Buy bread"
                 },
                 {
                   "id": 2,
-                  "title": "Regar el jardín"
+                  "title": "Water the garden"
                 },
                 {
                   "id": 3,
-                  "title": "Ordenar el escritorio"
+                  "title": "Tidy the desk"
                 }
               ],
               "before": [
                 {
                   "id": 1,
-                  "title": "Comprar pan"
+                  "title": "Buy bread"
                 },
                 {
                   "id": 2,
-                  "title": "Regar las plantas"
+                  "title": "Water the plants"
                 },
                 {
                   "id": 3,
-                  "title": "Ordenar el escritorio"
+                  "title": "Tidy the desk"
                 }
               ],
               "key": "tasks",
@@ -534,7 +534,7 @@
           "intent": {
             "parameters": {
               "id": 2,
-              "title": "Regar el jardín"
+              "title": "Water the garden"
             },
             "type": "Save"
           },
@@ -545,14 +545,14 @@
               "after": null,
               "before": {
                 "id": 2,
-                "title": "Regar las plantas"
+                "title": "Water the plants"
               },
               "key": "EditTask",
               "kind": "closed"
             },
             {
               "after": {
-                "message": "Tarea editada"
+                "message": "Task updated"
               },
               "before": null,
               "key": "Notice",
@@ -569,15 +569,15 @@
             "tasks": [
               {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               {
                 "id": 2,
-                "title": "Regar el jardín"
+                "title": "Water the garden"
               },
               {
                 "id": 3,
-                "title": "Ordenar el escritorio"
+                "title": "Tidy the desk"
               }
             ]
           },
@@ -587,15 +587,15 @@
             "tasks": [
               {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               {
                 "id": 2,
-                "title": "Regar el jardín"
+                "title": "Water the garden"
               },
               {
                 "id": 3,
-                "title": "Ordenar el escritorio"
+                "title": "Tidy the desk"
               }
             ]
           },
@@ -608,7 +608,7 @@
             "parameters": {
               "task": {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               }
             },
             "type": "AskDelete"
@@ -619,7 +619,7 @@
             {
               "after": {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               "before": null,
               "key": "ConfirmDelete",
@@ -636,11 +636,11 @@
             "tasks": [
               {
                 "id": 2,
-                "title": "Regar el jardín"
+                "title": "Water the garden"
               },
               {
                 "id": 3,
-                "title": "Ordenar el escritorio"
+                "title": "Tidy the desk"
               }
             ]
           },
@@ -650,15 +650,15 @@
             "tasks": [
               {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               {
                 "id": 2,
-                "title": "Regar el jardín"
+                "title": "Water the garden"
               },
               {
                 "id": 3,
-                "title": "Ordenar el escritorio"
+                "title": "Tidy the desk"
               }
             ]
           },
@@ -668,25 +668,25 @@
               "after": [
                 {
                   "id": 2,
-                  "title": "Regar el jardín"
+                  "title": "Water the garden"
                 },
                 {
                   "id": 3,
-                  "title": "Ordenar el escritorio"
+                  "title": "Tidy the desk"
                 }
               ],
               "before": [
                 {
                   "id": 1,
-                  "title": "Comprar pan"
+                  "title": "Buy bread"
                 },
                 {
                   "id": 2,
-                  "title": "Regar el jardín"
+                  "title": "Water the garden"
                 },
                 {
                   "id": 3,
-                  "title": "Ordenar el escritorio"
+                  "title": "Tidy the desk"
                 }
               ],
               "key": "tasks",
@@ -709,17 +709,17 @@
               "after": null,
               "before": {
                 "id": 1,
-                "title": "Comprar pan"
+                "title": "Buy bread"
               },
               "key": "ConfirmDelete",
               "kind": "closed"
             },
             {
               "after": {
-                "message": "Tarea borrada"
+                "message": "Task deleted"
               },
               "before": {
-                "message": "Tarea editada"
+                "message": "Task updated"
               },
               "key": "Notice",
               "kind": "replaced"
@@ -729,7 +729,7 @@
         }
       ],
       "id": "editing",
-      "label": "Agregar, editar y borrar tareas"
+      "label": "Add, edit, and delete tasks"
     }
   ],
   "step": "06-substates",

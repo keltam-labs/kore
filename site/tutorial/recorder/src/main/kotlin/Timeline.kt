@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 internal typealias Snapshot = Map<String, Any?>
 
-/** Captura puntos explícitos. El reloj y el orden de ejecución pertenecen al test. */
+/** Records explicit checkpoints. The test controls the clock and execution order. */
 internal class Timeline(
     private val step: String,
 ) {
@@ -24,7 +24,7 @@ internal class Timeline(
         label: String,
         events: List<Snapshot>,
     ) {
-        check(value = id !in scenarios) { "$step: escenario repetido $id" }
+        check(value = id !in scenarios) { "$step: duplicate scenario $id" }
         scenarios[id] = mapOf("id" to id, "label" to label, "events" to events)
     }
 
@@ -219,6 +219,6 @@ private fun json(
                 )}"
             }
         }
-        else -> error(message = "Valor sin proyección JSON: ${value::class.simpleName}")
+        else -> error(message = "No JSON mapping for value: ${value::class.simpleName}")
     }
 }

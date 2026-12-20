@@ -94,19 +94,19 @@ deja el mismo punto de entrada al dividir la app. Los proyectos comparten el cat
 
 | Paso | Cambio en la app | Qué verifica el test |
 |---|---|---|
-| `01-instalacion` | JDK, Compose Desktop, KSP y plugin. Init mínimo. | Estado inicial y despacho. |
+| `01-installation` | JDK, Compose Desktop, KSP y plugin. Init mínimo. | Estado inicial y despacho. |
 | `02-viewmodel` | Explicar `KoreViewModel`, `@KoreModel` y el primer `@Action`. | Init carga las tareas de ejemplo. |
-| `03-estado-intents` | Editar el borrador y agregar tareas con intents. | Cambian el borrador y la lista. |
-| `04-efectos` | Añadir un efecto para devolver el foco al campo de entrada. | El efecto llega una vez y en orden. |
+| `03-state-intents` | Editar el borrador y agregar tareas con intents. | Cambian el borrador y la lista. |
+| `04-effects` | Añadir un efecto para devolver el foco al campo de entrada. | El efecto llega una vez y en orden. |
 | `05-compose` | Conectar `Stateful`, `OnInit`, estado, gestos y `OnUiEffect`. | El contrato que consume la pantalla. |
 | `06-substates` | Confirmar en diálogo, editar en bottom sheet y avisar con snackbar. | Abrir, reemplazar y cerrar. |
-| `07-carga-errores` | Recargar con carga global, error y reintento. | Carga activa, fallo y recuperación. |
-| `08-senales` | Una pantalla avisa a otra con `AppSignal` para recargar. | Recepción y despacho de recarga. |
+| `07-loading-errors` | Recargar con carga global, error y reintento. | Carga activa, fallo y recuperación. |
+| `08-signals` | Una pantalla avisa a otra con `AppSignal` para recargar. | Recepción y despacho de recarga. |
 | `09-tests` | `kore-test`, fakes, efectos y temporizadores. | Cierre de snackbar en tiempo virtual. |
-| `10-capas` | Extraer `@UseCase`, `@Repository`, `@RemoteDS` y `@LocalDS`. | Inyectar dobles de prueba. |
-| `11-inyeccion` | Usar `@Single`, `@Factory` y `@Named`. | Resolución del qualifier y ciclo de vida. |
-| Paso 12 | Configurar y registrar la fuente HTTP. | HTTP simulado y respuesta de error. |
-| `13-multimodulo` | Separar app, features y red. Cargar `koreModules` con `app()`. | Koin resuelve todas las capas. |
+| `10-layers` | Extraer `@UseCase`, `@Repository`, `@RemoteDS` y `@LocalDS`. | Inyectar dobles de prueba. |
+| `11-injection` | Usar `@Single`, `@Factory` y `@Named`. | Resolución del qualifier y ciclo de vida. |
+| `12-networking` | Configurar y registrar la fuente HTTP. | HTTP simulado y respuesta de error. |
+| `13-multimodule` | Separar app, features y red. Cargar `koreModules` con `app()`. | Koin resuelve todas las capas. |
 
 El paso 01 incluye el mínimo necesario para grabar una inicialización. El paso 02 abre ese ejemplo y explica su
 despacho. Usar `app()` desde la primera app Compose Desktop, como hace la demo, y en el paso 13 explicar el

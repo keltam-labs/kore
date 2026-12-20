@@ -1,6 +1,6 @@
-// Progreso del tutorial, guardado en localStorage con la clave
-// "kore-tutorial": { "completed": ["01-instalacion", ...], "updated": "ISO" }.
-// Lo usan StepProgress y el sidebar (overrides/Sidebar.astro).
+// Tutorial progress in localStorage under the key
+// "kore-tutorial": { "completed": ["01-installation", ...], "updated": "ISO" }.
+// Shared by StepProgress and the sidebar (overrides/Sidebar.astro).
 import { tutorialSteps } from '../data/tutorial-steps.mjs';
 
 export const STORAGE_KEY = 'kore-tutorial';
@@ -12,6 +12,7 @@ export interface Progress {
 }
 
 let sessionProgress: Progress | undefined;
+const projectByPage = new Map(tutorialSteps.map(({ pageSlug, slug }) => [pageSlug, slug]));
 const known = new Set(tutorialSteps.map((s) => s.slug));
 
 export function readProgress(): Progress {
@@ -21,7 +22,10 @@ export function readProgress(): Progress {
 		if (!raw) return { completed: [] };
 		const data = JSON.parse(raw);
 		const completed = Array.isArray(data?.completed)
-			? data.completed.filter((s: unknown) => typeof s === 'string' && known.has(s))
+			? data.completed
+				.filter((s: unknown) => typeof s === 'string')
+				.map((s: string) => projectByPage.get(s) ?? s)
+				.filter((s: string) => known.has(s))
 			: [];
 		return { completed: [...new Set<string>(completed)], updated: typeof data?.updated === 'string' ? data.updated : undefined };
 	} catch {
@@ -48,7 +52,7 @@ export function setCompleted(step: string, done: boolean) {
 	write([...set]);
 }
 
-/** Llama a fn cuando cambia el progreso, en esta pestaña o en otra. */
+/** Notify subscribers of progress changes in this or another tab. */
 export function onProgressChange(fn: () => void) {
 	document.addEventListener(EVENT, fn);
 	window.addEventListener('storage', (e) => {
@@ -59,8 +63,8 @@ export function onProgressChange(fn: () => void) {
 	});
 }
 
-/** El slug del paso de una ruta como /kore/tutorial/05-compose/, o null. */
+/** Resolve a tutorial page URL to its project name. */
 export function stepFromPath(pathname: string): string | null {
 	const m = pathname.match(/\/tutorial\/(\d\d-[a-z0-9-]+)\/?$/);
-	return m && known.has(m[1]) ? m[1] : null;
+	return m ? projectByPage.get(m[1]) ?? null : null;
 }

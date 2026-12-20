@@ -11,7 +11,7 @@ import NextStep from '../../../components/NextStep.astro';
 import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
 
-export const step = '07-carga-errores';
+export const step = '07-loading-errors';
 
 `Init` y `Reload` ejecutan la misma carga.
 
@@ -42,7 +42,7 @@ En `loading` la respuesta sigue pendiente. `error` apaga el indicador y abre `Fa
 
 ## Punto de control
 
-<Checkpoint command="./gradlew -p site/tutorial/07-carga-errores -Pkore.ios=false :app:test">
+<Checkpoint command="./gradlew -p site/tutorial/07-loading-errors -Pkore.ios=false :app:test">
   La prueba retiene la primera respuesta, verifica el aviso tras el fallo y comprueba que el reintento recupera la lista.
 </Checkpoint>
 

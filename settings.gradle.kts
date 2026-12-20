@@ -56,7 +56,7 @@ include(
     ":samples:desktop:app",
 )
 
-// Cada directorio con settings propios se puede probar también como parte de este build.
+// Include each standalone tutorial project in the aggregate build.
 if (providers
         .gradleProperty("kore.tutorial")
         .orNull == "true"

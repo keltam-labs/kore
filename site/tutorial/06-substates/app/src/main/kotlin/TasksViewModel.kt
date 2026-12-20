@@ -82,11 +82,11 @@ class TasksViewModel(
                 tasks = listOf(
                     Task(
                         id = 1,
-                        title = "Comprar pan",
+                        title = "Buy bread",
                     ),
                     Task(
                         id = 2,
-                        title = "Regar las plantas",
+                        title = "Water the plants",
                     ),
                 ),
             )
@@ -113,7 +113,7 @@ class TasksViewModel(
                 )
             }
             TasksEffect.FocusDraft.send()
-            Notice(message = "Tarea agregada").enable(duration = 3.seconds)
+            Notice(message = "Task added").enable(duration = 3.seconds)
         }
     }
 
@@ -128,7 +128,7 @@ class TasksViewModel(
         if (title.isNotEmpty()) {
             setUiState { copy(tasks = tasks.map { if (it.id == intent.id) it.copy(title = title) else it }) }
             disableUiSubstate<EditTask>()
-            Notice(message = "Tarea editada").enable(duration = 3.seconds)
+            Notice(message = "Task updated").enable(duration = 3.seconds)
         }
     }
 
@@ -141,6 +141,6 @@ class TasksViewModel(
     fun delete(intent: TasksIntent.Delete) {
         setUiState { copy(tasks = tasks.filterNot { it.id == intent.id }) }
         disableUiSubstate<ConfirmDelete>()
-        Notice(message = "Tarea borrada").enable(duration = 3.seconds)
+        Notice(message = "Task deleted").enable(duration = 3.seconds)
     }
 }

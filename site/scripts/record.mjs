@@ -38,20 +38,20 @@ function checkDispatch(step, viewModel, source, recording) {
 	const branches = new Map();
 	for (const match of source.matchAll(/\bis\s+([\w.]+)\s*->\s*viewModel\.(\w+)\(/g)) {
 		const name = match[1].split('.').at(-1);
-		if (branches.has(name)) throw new Error(`${step}/${viewModel}: rama duplicada para ${name}`);
+		if (branches.has(name)) throw new Error(`${step}/${viewModel}: duplicate branch for ${name}`);
 		branches.set(name, match[2]);
 	}
 	for (const scenario of recording.scenarios) {
 		for (const event of scenario.events.filter((event) => event.viewModel === viewModel && event.intent)) {
 			if (branches.get(event.intent.type) !== event.action) {
-				throw new Error(`${step}/${scenario.id}: ${event.id} declara ${event.action} para ${event.intent.type}; KSP genera ${branches.get(event.intent.type) ?? 'ninguna rama'}`);
+				throw new Error(`${step}/${scenario.id}: ${event.id} declares ${event.action} for ${event.intent.type}, but KSP generates ${branches.get(event.intent.type) ?? 'no branch'}`);
 			}
 		}
 	}
 	const covered = new Set(recording.scenarios.flatMap(({ events }) => events
 		.filter((event) => event.viewModel === viewModel && event.intent).map((event) => event.intent.type)));
 	for (const name of branches.keys()) {
-		if (!covered.has(name)) throw new Error(`${step}/${viewModel}: falta un escenario que despache ${name}`);
+		if (!covered.has(name)) throw new Error(`${step}/${viewModel}: no scenario dispatches ${name}`);
 	}
 }
 
@@ -60,18 +60,18 @@ async function stage(step, destination) {
 	const dir = join(tutorial, step);
 	const path = join(dir, spec.module, 'build/recordings', `${step}.json`);
 	const json = await read(path);
-	if (json === undefined) throw new Error(`${step}: falta la grabación del test JVM`);
+	if (json === undefined) throw new Error(`${step}: missing JVM test recording`);
 	const recording = validateRecording(step, JSON.parse(json));
 	for (const scenario of recording.scenarios) {
 		for (const event of scenario.events) {
 			if (event.intent && !spec.dispatches.some(({ viewModel }) => viewModel === event.viewModel)) {
-				throw new Error(`${step}/${scenario.id}: falta declarar el despacho de ${event.viewModel}`);
+				throw new Error(`${step}/${scenario.id}: missing dispatch declaration for ${event.viewModel}`);
 			}
 		}
 	}
 	for (const { file, viewModel } of spec.dispatches) {
 		const text = await read(join(dir, file));
-		if (text === undefined) throw new Error(`${step}: falta el archivo KSP ${file}`);
+		if (text === undefined) throw new Error(`${step}: missing KSP file ${file}`);
 		checkDispatch(step, viewModel, text, recording);
 	}
 	await write(join(destination, 'recordings', `${step}.json`), json);
@@ -84,14 +84,14 @@ async function verify(step, staged) {
 	const now = JSON.parse(actual);
 	let changed = false;
 	if (expected === undefined) {
-		console.error(`${step}/${now.scenarios.map(({ id }) => id).join(', ')}: falta la grabación versionada`);
+		console.error(`${step}/${now.scenarios.map(({ id }) => id).join(', ')}: missing tracked recording`);
 		changed = true;
 	} else if (expected !== actual) {
 		const old = validateRecording(step, JSON.parse(expected));
 		const byId = (recording, id) => recording.scenarios.find((scenario) => scenario.id === id);
 		const ids = new Set([...old.scenarios, ...now.scenarios].map(({ id }) => id));
 		const changedIds = [...ids].filter((id) => !isDeepStrictEqual(byId(old, id), byId(now, id)));
-		console.error(`${step}/${changedIds.length ? changedIds.join(', ') : [...ids].join(', ')}: grabación distinta`);
+		console.error(`${step}/${changedIds.length ? changedIds.join(', ') : [...ids].join(', ')}: recording differs`);
 		changed = true;
 	}
 	return !changed;
@@ -114,10 +114,10 @@ async function main() {
 	if (check) args.shift();
 	const [selection] = args;
 	if (args.length > 1) {
-		throw new Error('Uso: npm run record [paso] o npm run verify [paso]');
+		throw new Error('Usage: npm run record [step] or npm run verify [step]');
 	}
 	if (selection && !Object.hasOwn(tutorialRecordings, selection)) {
-		throw new Error(`Paso sin grabación declarada: ${selection}`);
+		throw new Error(`No recording declared for step: ${selection}`);
 	}
 	const all = Object.keys(tutorialRecordings);
 	const steps = selection ? [selection] : all;
@@ -126,7 +126,7 @@ async function main() {
 		...(selection ? [`-Pkore.tutorial.step=${selection}`] : []),
 	], { cwd: root, stdio: 'inherit' });
 	if (gradle.error) throw gradle.error;
-	if (gradle.status !== 0) throw new Error(`Gradle falló (${gradle.status ?? gradle.signal})`);
+	if (gradle.status !== 0) throw new Error(`Gradle failed (${gradle.status ?? gradle.signal})`);
 
 	const staged = await mkdtemp(join(tmpdir(), 'kore-tutorial-'));
 	try {
@@ -135,13 +135,13 @@ async function main() {
 		if (check) {
 			const results = [];
 			for (const step of steps) results.push(await verify(step, staged));
-			for (const path of extras) console.error(`${path}: datos de un paso no declarado`);
-			if (results.includes(false) || extras.length) throw new Error('Revisa las diferencias y ejecuta npm run record');
+			for (const path of extras) console.error(`${path}: data for an undeclared step`);
+			if (results.includes(false) || extras.length) throw new Error('Review the differences and run npm run record');
 		} else {
 			for (const step of steps) await record(step, staged);
 			for (const path of extras) await rm(join(data, path), { recursive: true, force: true });
 		}
-		console.log(`${steps.join(', ')}: ${check ? 'verificado' : 'grabado'}`);
+		console.log(`${steps.join(', ')}: ${check ? 'verified' : 'recorded'}`);
 	} finally {
 		await rm(staged, { recursive: true, force: true });
 	}

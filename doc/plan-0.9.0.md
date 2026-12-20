@@ -395,8 +395,8 @@ de `.github/scripts/`, sin sustituir la dependencia por un proyecto del build.
   bash .github/scripts/check-sync-consumers.sh
   bash .github/scripts/check-networking-consumers.sh
   bash .github/scripts/check-networking-consumers.sh --kmp
-  ./gradlew -p site/tutorial/12-red -Pkore.ios=false :app:test
-  ./gradlew -p site/tutorial/13-multimodulo -Pkore.ios=false :app:test :tasks:test
+  ./gradlew -p site/tutorial/12-networking -Pkore.ios=false :app:test
+  ./gradlew -p site/tutorial/13-multimodule -Pkore.ios=false :app:test :tasks:test
   (cd site && npm ci && npm run diagnostics && npm run record && npm run verify && npm test)
   (cd cli && go test ./... && go run ./cmd/kore version)
 

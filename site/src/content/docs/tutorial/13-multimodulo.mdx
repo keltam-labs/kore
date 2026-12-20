@@ -11,7 +11,7 @@ import TutorialCode from '../../../components/TutorialCode.astro';
 import StepFiles from '../../../components/StepFiles.astro';
 import MviTimeline from '../../../components/MviTimeline.astro';
 
-export const step = '13-multimodulo';
+export const step = '13-multimodule';
 
 `:app` depende de `:tasks`, que depende de `:network`. La feature conserva las capas y registra los destinos de Tareas y Sincronización. `:network` registra el cliente HTTP y contiene los DTO que usa el servidor de desarrollo. `:tasks` declara la interfaz remota y los mappers.
 
@@ -42,7 +42,7 @@ y que `Init` llega hasta la API.
 
 ## Punto de control
 
-<Checkpoint command="./gradlew -p site/tutorial/13-multimodulo -Pkore.ios=false :app:test :tasks:test">
+<Checkpoint command="./gradlew -p site/tutorial/13-multimodule -Pkore.ios=false :app:test :tasks:test">
   Las pruebas verifican la resolución de Koin y el despacho de Init, además de los escenarios de la feature.
 </Checkpoint>
 
