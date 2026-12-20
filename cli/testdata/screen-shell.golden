@@ -1,9 +1,9 @@
 Created: 6
 Modified: 0
-=== features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/cuenta/CuentaContract.kt ===
+=== features/my-profile/ui/src/commonMain/kotlin/com/example/notes/features/my_profile/ui/account/AccountContract.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.ui.cuenta
+package com.example.notes.features.my_profile.ui.account
 
 import com.keltam.kore.Description
 import com.keltam.kore.UiEffect
@@ -12,22 +12,22 @@ import com.keltam.kore.UiState
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class CuentaUiState(
+data class AccountUiState(
     val count: Int = 0,
 ) : UiState
 
 @Serializable
-sealed interface CuentaUiIntent : UiIntent {
+sealed interface AccountUiIntent : UiIntent {
     @Serializable
-    @Description(value = "Incrementa el contador")
-    data object Increment : CuentaUiIntent
+    @Description(value = "Increments the counter")
+    data object Increment : AccountUiIntent
 }
 
-sealed interface CuentaUiEffect : UiEffect
-=== features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/cuenta/CuentaScreen.kt ===
+sealed interface AccountUiEffect : UiEffect
+=== features/my-profile/ui/src/commonMain/kotlin/com/example/notes/features/my_profile/ui/account/AccountScreen.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.ui.cuenta
+package com.example.notes.features.my_profile.ui.account
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,11 +42,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.ejemplo.notas.features.mi_perfil.ui.cuenta.CuentaUiIntent as UiIntent
-import com.ejemplo.notas.features.mi_perfil.ui.cuenta.CuentaUiState as UiState
-import com.ejemplo.notas.navigation.routes.Cuenta
-import com.ejemplo.notas.navigation.routes.PerfilShell
-import com.ejemplo.notas.navigation.routes.mi_perfil.CuentaRoute
+import com.example.notes.features.my_profile.ui.account.AccountUiIntent as UiIntent
+import com.example.notes.features.my_profile.ui.account.AccountUiState as UiState
+import com.example.notes.navigation.routes.Account
+import com.example.notes.navigation.routes.ProfileShell
+import com.example.notes.navigation.routes.my_profile.AccountRoute
 import com.keltam.kore.KoreScreen
 import com.keltam.kore.compose.ScreenPreview
 import com.keltam.kore.compose.Stateful
@@ -54,18 +54,18 @@ import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.uiState
 import com.keltam.kore.navigation.InShell
 
-object CuentaTags {
-    const val INCREMENT = "cuenta.increment"
+object AccountTags {
+    const val INCREMENT = "account.increment"
 }
 
 @KoreScreen(
-    route = CuentaRoute::class,
-    graph = Cuenta::class,
-    deepLink = "mi-perfil/cuenta",
+    route = AccountRoute::class,
+    graph = Account::class,
+    deepLink = "my-profile/account",
 )
-@InShell(key = PerfilShell::class)
+@InShell(key = ProfileShell::class)
 @Composable
-fun CuentaScreen() = Stateful<CuentaViewModel> {
+fun AccountScreen() = Stateful<AccountViewModel> {
     val state by uiState()
     Column(
         modifier = Modifier
@@ -73,41 +73,41 @@ fun CuentaScreen() = Stateful<CuentaViewModel> {
             .padding(all = 24.dp),
         verticalArrangement = Arrangement.spacedBy(space = 8.dp),
     ) {
-        Text(text = "Contador: ${state.count}")
+        Text(text = "Count: ${state.count}")
         Button(
             onClick = {
                 execUiIntent(intent = UiIntent.Increment)
             },
-            modifier = Modifier.testTag(tag = CuentaTags.INCREMENT),
+            modifier = Modifier.testTag(tag = AccountTags.INCREMENT),
         ) {
-            Text(text = "Incrementar")
+            Text(text = "Increment")
         }
     }
 }
 
 @Preview
 @Composable
-private fun CuentaScreenPreview() = MaterialTheme {
+private fun AccountScreenPreview() = MaterialTheme {
     ScreenPreview(uiState = UiState()) {
-        CuentaScreen()
+        AccountScreen()
     }
 }
-=== features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/cuenta/CuentaViewModel.kt ===
+=== features/my-profile/ui/src/commonMain/kotlin/com/example/notes/features/my_profile/ui/account/AccountViewModel.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.ui.cuenta
+package com.example.notes.features.my_profile.ui.account
 
 import androidx.lifecycle.SavedStateHandle
-import com.ejemplo.notas.features.mi_perfil.ui.cuenta.CuentaUiEffect as UiEffect
-import com.ejemplo.notas.features.mi_perfil.ui.cuenta.CuentaUiIntent as UiIntent
-import com.ejemplo.notas.features.mi_perfil.ui.cuenta.CuentaUiState as UiState
+import com.example.notes.features.my_profile.ui.account.AccountUiEffect as UiEffect
+import com.example.notes.features.my_profile.ui.account.AccountUiIntent as UiIntent
+import com.example.notes.features.my_profile.ui.account.AccountUiState as UiState
 import com.keltam.kore.Action
 import com.keltam.kore.KoreModel
 import com.keltam.kore.KoreViewModel
 
 // kore:test viewmodel
 @KoreModel
-class CuentaViewModel(
+class AccountViewModel(
     savedStateHandle: SavedStateHandle,
 ) : KoreViewModel<UiState, UiIntent, UiEffect>(
     savedStateHandle = savedStateHandle,
@@ -120,11 +120,11 @@ class CuentaViewModel(
         }
     }
 }
-=== features/mi-perfil/ui/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/ui/cuenta/CuentaViewModelTest.kt ===
+=== features/my-profile/ui/src/commonTest/kotlin/com/example/notes/features/my_profile/ui/account/AccountViewModelTest.kt ===
 @file:Suppress("ktlint:standard:package-name")
 @file:OptIn(KoreInternalApi::class)
 
-package com.ejemplo.notas.features.mi_perfil.ui.cuenta
+package com.example.notes.features.my_profile.ui.account
 
 import androidx.lifecycle.SavedStateHandle
 import com.keltam.kore.KoreInternalApi
@@ -133,12 +133,12 @@ import com.keltam.kore.test.runKoreTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class CuentaViewModelTest {
+class AccountViewModelTest {
     @Test
-    fun `Dado un contador cuando se incrementa entonces aumenta uno`() = runKoreTest {
-        val vm = cuentaViewModel()
+    fun `Given a counter when incremented then its value increases by one`() = runKoreTest {
+        val vm = accountViewModel()
 
-        vm.execUiIntent(intent = CuentaUiIntent.Increment)
+        vm.execUiIntent(intent = AccountUiIntent.Increment)
         awaitIdle(owner = vm)
 
         assertEquals(
@@ -148,20 +148,20 @@ class CuentaViewModelTest {
     }
 }
 
-internal fun cuentaViewModel() = CuentaViewModel(savedStateHandle = SavedStateHandle()).also {
+internal fun accountViewModel() = AccountViewModel(savedStateHandle = SavedStateHandle()).also {
     viewModel ->
     viewModel.bindKoreIntents { intent ->
-        dispatchCuentaViewModelIntent(
+        dispatchAccountViewModelIntent(
             viewModel = viewModel,
             intent = intent,
         )
     }
 }
-=== features/mi-perfil/ui/src/desktopTest/kotlin/com/ejemplo/notas/features/mi_perfil/ui/cuenta/CuentaScreenTest.kt ===
+=== features/my-profile/ui/src/desktopTest/kotlin/com/example/notes/features/my_profile/ui/account/AccountScreenTest.kt ===
 @file:Suppress("ktlint:standard:package-name")
 @file:OptIn(ExperimentalTestApi::class)
 
-package com.ejemplo.notas.features.mi_perfil.ui.cuenta
+package com.example.notes.features.my_profile.ui.account
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -176,34 +176,34 @@ import org.koin.dsl.module
 import kotlin.test.AfterTest
 import kotlin.test.Test
 
-class CuentaScreenTest {
+class AccountScreenTest {
     @AfterTest
-    fun cerrarKoin() {
+    fun tearDown() {
         stopKoin()
     }
 
     @Test
-    fun `Dado el contador cuando se pulsa incrementar entonces muestra uno`() = runComposeUiTest {
-        val vm = cuentaViewModel()
+    fun `Given a counter when tapping Increment then it shows one`() = runComposeUiTest {
+        val vm = accountViewModel()
         startKoin { modules(modules = module { viewModel { vm } }) }
         setContent {
-            CuentaScreen()
+            AccountScreen()
         }
 
-        onNodeWithTag(testTag = CuentaTags.INCREMENT).performClick()
+        onNodeWithTag(testTag = AccountTags.INCREMENT).performClick()
 
         waitUntil(timeoutMillis = 5_000) { vm.uiState.count == 1 }
-        onNodeWithText(text = "Contador: 1").assertIsDisplayed()
+        onNodeWithText(text = "Count: 1").assertIsDisplayed()
     }
 }
-=== navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/mi_perfil/CuentaRoute.kt ===
+=== navigation/routes/src/commonMain/kotlin/com/example/notes/navigation/routes/my_profile/AccountRoute.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.navigation.routes.mi_perfil
+package com.example.notes.navigation.routes.my_profile
 
 import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description(value = "Updates the screen named Cuenta")
-data object CuentaRoute
+@Description(value = "Updates the screen named Account")
+data object AccountRoute

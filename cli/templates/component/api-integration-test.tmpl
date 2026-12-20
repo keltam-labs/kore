@@ -19,7 +19,7 @@ import kotlin.test.assertIs
 
 class {{.Name}}IntegrationTest {
     @Test
-    fun `Dado el JSON cuando se consultan los elementos entonces se convierten al dominio`() = runTest {
+    fun `Given JSON when fetching items then they map to domain models`() = runTest {
         val client = fakeHttpClient { request ->
             assertEquals(
                 expected = HttpMethod.Get,
@@ -30,7 +30,7 @@ class {{.Name}}IntegrationTest {
                 actual = request.url.encodedPath,
             )
             respond(
-                content = """[{"text":"Comprar pan"}]""",
+                content = """[{"text":"Buy bread"}]""",
                 headers = headersOf(
                     name = HttpHeaders.ContentType,
                     value = "application/json",
@@ -42,7 +42,7 @@ class {{.Name}}IntegrationTest {
                 client = client,
                 errorMapper = null,
             )
-            val item = {{if $collision}}DomainModel{{else}}{{$model}}{{end}}(text = "Comprar pan")
+            val item = {{if $collision}}DomainModel{{else}}{{$model}}{{end}}(text = "Buy bread")
             assertEquals(
                 expected = Output.Success(data = listOf(element = item)),
                 actual = remote.items(),
@@ -53,7 +53,7 @@ class {{.Name}}IntegrationTest {
     }
 
     @Test
-    fun `Dado un rechazo HTTP cuando se consultan los elementos entonces se conserva el codigo`() = runTest {
+    fun `Given an HTTP error when fetching items then the status code is preserved`() = runTest {
         val client = fakeHttpClient {
             respond(
                 content = "",

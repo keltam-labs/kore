@@ -1,18 +1,18 @@
 # apps.main
 
-## com.ejemplo.shell.SessionViewModel intents
+## com.example.shell.SessionViewModel intents
 
-Coordina la sesión desde la Shell.
+Coordinates the session from the shell.
 
 ### SignOut
 
-`com.ejemplo.shell.SessionIntent.SignOut`
+`com.example.shell.SessionIntent.SignOut`
 
-Solicita cerrar sesión.
+Requests sign-out.
 
 - Serialized type: `sign_out`
 - Action: signOut
-- Declared destinations: LoginRoute (`com.ejemplo.routes.LoginRoute`)
+- Declared destinations: LoginRoute (`com.example.routes.LoginRoute`)
 - Results: —
 
 No arguments.

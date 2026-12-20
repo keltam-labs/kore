@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Extiende el proyecto sin Web del smoke test con un tema propio.
+# Add a custom theme to the smoke test project without web support.
 set -euo pipefail
 
 kore=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 cd "$2"
-mkdir -p core/design/src/commonMain/kotlin/com/ejemplo/notas/design
+mkdir -p core/design/src/commonMain/kotlin/com/example/notes/design
 
 cat > core/design/build.gradle.kts <<'GRADLE'
 plugins {
@@ -19,7 +19,7 @@ plugins {
 kotlin {
     jvmToolchain(17)
     android {
-        namespace = "com.ejemplo.notas.core.design"
+        namespace = "com.example.notes.core.design"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -41,8 +41,8 @@ kotlin {
 }
 GRADLE
 
-cat > core/design/src/commonMain/kotlin/com/ejemplo/notas/design/NotasTheme.kt <<'KOTLIN'
-package com.ejemplo.notas.design
+cat > core/design/src/commonMain/kotlin/com/example/notes/design/NotesTheme.kt <<'KOTLIN'
+package com.example.notes.design
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -50,14 +50,14 @@ import com.keltam.kore.KoreTheme
 
 @KoreTheme
 @Composable
-fun NotasTheme(content: @Composable () -> Unit) {
+fun NotesTheme(content: @Composable () -> Unit) {
     MaterialTheme(content = content)
 }
 KOTLIN
 
 printf '\ninclude(":core:design")\n' >> settings.gradle.kts
-"$kore" new screen notes Otra
-screen=features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/otra/OtraScreen.kt
-grep -Fxq 'import com.ejemplo.notas.design.NotasTheme' "$screen"
-grep -Fxq 'private fun OtraScreenPreview() = NotasTheme {' "$screen"
+"$kore" new screen notes Other
+screen=features/notes/ui/src/commonMain/kotlin/com/example/notes/features/notes/ui/other/OtherScreen.kt
+grep -Fxq 'import com.example.notes.design.NotesTheme' "$screen"
+grep -Fxq 'private fun OtherScreenPreview() = NotesTheme {' "$screen"
 ./gradlew spotlessCheck build -Pkore.ios=false --console=plain

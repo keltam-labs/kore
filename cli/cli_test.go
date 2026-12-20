@@ -134,7 +134,7 @@ func golden(t *testing.T, name, dir string, result report) {
 
 func initForTest(t *testing.T, root string, extra ...string) report {
 	t.Helper()
-	return invoke(t, root, append([]string{"init", "Notas", "--package", "com.ejemplo.notas", "--dir", "."}, extra...)...)
+	return invoke(t, root, append([]string{"init", "Notes", "--package", "com.example.notes", "--dir", "."}, extra...)...)
 }
 
 func TestInitGolden(t *testing.T) {
@@ -142,14 +142,14 @@ func TestInitGolden(t *testing.T) {
 		name  string
 		flags []string
 	}{
-		{"init", []string{"--package", "com.mi_empresa.app"}},
-		{"init-no-shell", []string{"--package", "com.ejemplo.notas", "--no-shell"}},
-		{"init-web", []string{"--package", "com.ejemplo.notas", "--web", "--maven-local", "--kore-version=0.0.0-local"}},
-		{"init-web-subruta", []string{"--package", "com.ejemplo.notas", "--web", "--web-base-path", "/mi-app/"}},
+		{"init", []string{"--package", "com.my_company.app"}},
+		{"init-no-shell", []string{"--package", "com.example.notes", "--no-shell"}},
+		{"init-web", []string{"--package", "com.example.notes", "--web", "--maven-local", "--kore-version=0.0.0-local"}},
+		{"init-web-subpath", []string{"--package", "com.example.notes", "--web", "--web-base-path", "/my-app/"}},
 	} {
-		t.Run(strings.Replace(tc.name, "subruta", "subpath", 1), func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			root := tempProject(t)
-			result := invoke(t, root, append([]string{"init", "Notas", "--dir", "."}, tc.flags...)...)
+			result := invoke(t, root, append([]string{"init", "Notes", "--dir", "."}, tc.flags...)...)
 			golden(t, tc.name, root, result)
 			if got := pathsIn(t, root); !slices.Equal(result.Created, got) || len(result.Modified) != 0 {
 				t.Fatalf("report does not match files: %v", result)
@@ -166,7 +166,7 @@ func TestInitGolden(t *testing.T) {
 
 func TestGeneratedStyle(t *testing.T) {
 	root := tempProject(t)
-	result := invoke(t, root, "init", "Notas", "--package", "org.ejemplo.notas", "--web", "--dir", ".")
+	result := invoke(t, root, "init", "Notes", "--package", "org.example.notes", "--web", "--dir", ".")
 	generated := snapshot(t, root, result.Created)
 	for _, want := range []string{
 		"./gradlew spotlessCheck build",
@@ -175,7 +175,7 @@ func TestGeneratedStyle(t *testing.T) {
 		"KoreViewModel<UiState, UiIntent, UiEffect>",
 		"modifier = Modifier\n            .fillMaxSize()\n            .padding(all = 24.dp),",
 		"private fun NotesScreenPreview() = MaterialTheme {",
-		"import org.ejemplo.notas.features.notes.fixture.buildNotesItems",
+		"import org.example.notes.features.notes.fixture.buildNotesItems",
 		"val repository = mock<NotesRepository>()",
 		"val store = mock<NotesStore>()",
 		"everySuspend { repository.list() } returns notes",
@@ -193,7 +193,7 @@ func TestGeneratedStyle(t *testing.T) {
 func TestInitRejectsInvalidKoreVersionBeforeWriting(t *testing.T) {
 	for _, version := range []string{"0.1", "v0.1.0", "stable"} {
 		root := tempProject(t)
-		failCommand(t, root, "invalid version", "init", "Notas", "--package", "com.ejemplo.notas",
+		failCommand(t, root, "invalid version", "init", "Notes", "--package", "com.example.notes",
 			"--dir", ".", "--web", "--kore-version", version)
 		if paths := pathsIn(t, root); len(paths) != 0 {
 			t.Fatalf("init wrote files with Kore %s: %v", version, paths)
@@ -205,7 +205,7 @@ func TestInitRejectsOldKoreBeforeWriting(t *testing.T) {
 	for _, v := range []string{"0.2.0", "0.2.99+build", "0.0.0", "0.0.0+build"} {
 		root := tempProject(t)
 		failCommand(t, root, "This CLI generates code for Kore 0.3.0 or later (requested "+v+").",
-			"init", "Notas", "--package", "com.ejemplo.notas", "--dir", ".", "--kore-version", v)
+			"init", "Notes", "--package", "com.example.notes", "--dir", ".", "--kore-version", v)
 		if paths := pathsIn(t, root); len(paths) != 0 {
 			t.Fatalf("init wrote files with Kore %s: %v", v, paths)
 		}
@@ -216,11 +216,11 @@ func TestNewRejectsOldKoreBeforeWriting(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
 	put(t, root, catalog, "[versions]\nkore = \"0.2.0\"\n")
-	put(t, root, "kore.json", `{"basePackage":"com.ejemplo.notas","koreVersion":"0.2.0"}`)
+	put(t, root, "kore.json", `{"basePackage":"com.example.notes","koreVersion":"0.2.0"}`)
 	before := snapshot(t, root, pathsIn(t, root))
 	failCommand(t, root, "The project uses Kore 0.2.0 and this CLI generates code for Kore 0.3.0 or later. "+
 		"Update koreVersion in kore.json and the Kore version in gradle/libs.versions.toml.",
-		"new", "screen", "notes", "Detalle", "--force")
+		"new", "screen", "notes", "Detail", "--force")
 	if snapshot(t, root, pathsIn(t, root)) != before {
 		t.Fatal("new modified the project with Kore 0.2.0")
 	}
@@ -242,7 +242,7 @@ func TestNewRejectsDifferentCatalogVersionBeforeWriting(t *testing.T) {
 			put(t, root, catalog, strings.Replace(data, `kore = "0.3.0"`, fmt.Sprintf("%s = %q # Kore", tc.key, tc.version), 1))
 			before := snapshot(t, root, pathsIn(t, root))
 			failCommand(t, root, "kore.json specifies 0.3.0 and gradle/libs.versions.toml specifies "+tc.version,
-				"new", "feature", "notas", "--force")
+				"new", "feature", "profile", "--force")
 			if snapshot(t, root, pathsIn(t, root)) != before {
 				t.Fatal("new modified the project with mismatched Kore versions")
 			}
@@ -254,7 +254,7 @@ func TestNewUsesJSONWithoutCatalogVersion(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root, "--kore-version", "0.3.0")
 	put(t, root, catalog, strings.Replace(string(read(t, root, catalog)), `kore = "0.3.0"`, "", 1))
-	invoke(t, root, "new", "feature", "notas")
+	invoke(t, root, "new", "feature", "profile")
 }
 
 func TestNewAPIRejectsKtorfitBeforeWriting(t *testing.T) {
@@ -265,7 +265,7 @@ func TestNewAPIRejectsKtorfitBeforeWriting(t *testing.T) {
 		original := string(read(t, root, build)) + "\n" + marker + "\n"
 		put(t, root, build, original)
 		paths := pathsIn(t, root)
-		failCommand(t, root, "uses Ktorfit", "new", "api", "notes", "Catalogo")
+		failCommand(t, root, "uses Ktorfit", "new", "api", "notes", "Catalog")
 		if !slices.Equal(paths, pathsIn(t, root)) || string(read(t, root, build)) != original {
 			t.Fatal("new api changed the module that uses Ktorfit")
 		}
@@ -280,7 +280,7 @@ func TestInitWebBasePath(t *testing.T) {
 		wantBase string
 	}{
 		{"default", nil, "/", `<base href="/">`},
-		{"subpath", []string{"--web-base-path", "/mi-app/"}, "/mi-app/", `<base href="/mi-app/">`},
+		{"subpath", []string{"--web-base-path", "/my-app/"}, "/my-app/", `<base href="/my-app/">`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := tempProject(t)
@@ -304,45 +304,45 @@ func TestInitWebBasePath(t *testing.T) {
 			}
 		})
 	}
-	for _, invalid := range []string{"mi-app/", "/mi-app", "//otro.example/"} {
-		failCommand(t, tempProject(t), "web.basePath", "init", "Notas", "--package", "com.ejemplo.notas",
+	for _, invalid := range []string{"my-app/", "/my-app", "//other.example/"} {
+		failCommand(t, tempProject(t), "web.basePath", "init", "Notes", "--package", "com.example.notes",
 			"--web", "--web-base-path", invalid)
 	}
 }
 
 func TestInitDeepLinks(t *testing.T) {
 	root := tempProject(t)
-	initForTest(t, root, "--link-scheme", "notas", "--link-domains", "notas.example,www.notas.example")
+	initForTest(t, root, "--link-scheme", "notes", "--link-domains", "notes.example,www.notes.example")
 	_, cfg, err := findProject(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.DeepLinks.Scheme != "notas" || !slices.Equal(cfg.DeepLinks.Domains, []string{"notas.example", "www.notas.example"}) {
+	if cfg.DeepLinks.Scheme != "notes" || !slices.Equal(cfg.DeepLinks.Domains, []string{"notes.example", "www.notes.example"}) {
 		t.Fatalf("incorrect configuration: %+v", cfg.DeepLinks)
 	}
 	manifest := string(read(t, root, app+"/androidApp/src/main/AndroidManifest.xml"))
 	if strings.Count(manifest, `android:autoVerify="true"`) != 2 {
 		t.Fatalf("expected one verified filter per domain: %s", manifest)
 	}
-	for _, value := range []string{`android:scheme="notas"`, `android:host="notas.example"`, `android:host="www.notas.example"`} {
+	for _, value := range []string{`android:scheme="notes"`, `android:host="notes.example"`, `android:host="www.notes.example"`} {
 		if !strings.Contains(manifest, value) {
 			t.Fatalf("missing %s in manifest", value)
 		}
 	}
 	plist := string(read(t, root, app+"/iosApp/Info.plist"))
-	if !strings.Contains(plist, "<string>notas</string>") {
+	if !strings.Contains(plist, "<string>notes</string>") {
 		t.Fatal("missing selected scheme in Info.plist")
 	}
 	legacy := tempProject(t)
-	put(t, legacy, "kore.json", `{"basePackage":"com.mi_empresa.app","koreVersion":"0.1.0"}`)
+	put(t, legacy, "kore.json", `{"basePackage":"com.my_company.app","koreVersion":"0.1.0"}`)
 	_, cfg, err = findProject(legacy)
-	if err != nil || cfg.DeepLinks.Scheme != "com.mi-empresa.app" {
+	if err != nil || cfg.DeepLinks.Scheme != "com.my-company.app" {
 		t.Fatalf("default scheme for older kore.json: %+v, %v", cfg.DeepLinks, err)
 	}
 }
 
 func TestDeepLinkGenerationByVersion(t *testing.T) {
-	const screenDir = "features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/"
+	const screenDir = "features/notes/ui/src/commonMain/kotlin/com/example/notes/features/notes/ui/"
 	for _, version := range []string{"0.3.0", "0.3.0-rc1", "0.3.0+build", "0.3.0-rc1+build", "0.10.0", "1.0.0", "0.0.0-local", "0.0.0-dev+build"} {
 		t.Run(version, func(t *testing.T) {
 			root := tempProject(t)
@@ -359,7 +359,7 @@ func TestDeepLinkGenerationByVersion(t *testing.T) {
 			if err := json.Unmarshal(read(t, root, "kore.json"), &cfg); err != nil {
 				t.Fatal(err)
 			}
-			if cfg.DeepLinks == nil || cfg.DeepLinks.Scheme != "com.ejemplo.notas" {
+			if cfg.DeepLinks == nil || cfg.DeepLinks.Scheme != "com.example.notes" {
 				t.Fatalf("incorrect default scheme: %+v", cfg.DeepLinks)
 			}
 			invoke(t, root, "new", "screen", "notes", "NoteDetail", "--route-args", "id")
@@ -374,20 +374,20 @@ func TestDeepLinkGenerationByVersion(t *testing.T) {
 func TestGeneratedRemoteSourceUsesNetworking(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
-	invoke(t, root, "new", "api", "notes", "Catalogo")
-	invoke(t, root, "new", "api", "notes", "Precios")
+	invoke(t, root, "new", "api", "notes", "Catalog")
+	invoke(t, root, "new", "api", "notes", "Prices")
 	build := read(t, root, "features/notes/data/build.gradle.kts")
 	for _, call := range []string{"networking()", "testing()"} {
 		if bytes.Count(build, []byte(call)) != 1 {
 			t.Fatalf("expected one call to %s in data", call)
 		}
 	}
-	const test = "features/notes/data/src/commonTest/kotlin/com/ejemplo/notas/features/notes/data/api/CatalogoRemoteDSIntegrationTest.kt"
+	const test = "features/notes/data/src/commonTest/kotlin/com/example/notes/features/notes/data/api/CatalogRemoteDSIntegrationTest.kt"
 	original := read(t, root, test)
 	if err := os.Remove(filepath.Join(root, test)); err != nil {
 		t.Fatal(err)
 	}
-	invoke(t, root, "new", "test", "notes", "CatalogoRemoteDS")
+	invoke(t, root, "new", "test", "notes", "CatalogRemoteDS")
 	if !bytes.Equal(original, read(t, root, test)) {
 		t.Fatal("regenerated test differs from original")
 	}
@@ -415,9 +415,9 @@ func TestRepositoryAddsOutputToLegacyCatalog(t *testing.T) {
 	const alias = `kore-output = { module = "com.keltam.kore:kore-output", version.ref = "kore" }`
 	previous := strings.Replace(string(read(t, root, catalog)), alias+"\n", "", 1)
 	put(t, root, catalog, previous)
-	invoke(t, root, "new", "feature", "perfil")
-	invoke(t, root, "new", "repository", "perfil", "Usuario")
-	build := string(read(t, root, "features/perfil/fixture/build.gradle.kts"))
+	invoke(t, root, "new", "feature", "profile")
+	invoke(t, root, "new", "repository", "profile", "User")
+	build := string(read(t, root, "features/profile/fixture/build.gradle.kts"))
 	if !strings.Contains(build, "implementation(libs.kore.output)") {
 		t.Fatal("fixture does not depend on libs.kore.output")
 	}
@@ -425,7 +425,7 @@ func TestRepositoryAddsOutputToLegacyCatalog(t *testing.T) {
 	if strings.Count(updated, alias) != 1 || strings.Replace(updated, alias+"\n", "", 1) != previous {
 		t.Fatal("catalog should preserve its contents and add only kore-output")
 	}
-	invoke(t, root, "new", "repository", "perfil", "Contacto")
+	invoke(t, root, "new", "repository", "profile", "Contact")
 	if string(read(t, root, catalog)) != updated {
 		t.Fatal("second repository modified the catalog")
 	}
@@ -440,15 +440,15 @@ func TestRepositoryUpdatesLegacyFixture(t *testing.T) {
 	legacy := strings.Replace(current, output, "", 1)
 	put(t, root, build, legacy)
 
-	plan := invoke(t, root, "new", "repository", "notes", "Catalogo", "--dry-run")
+	plan := invoke(t, root, "new", "repository", "notes", "Catalog", "--dry-run")
 	if !slices.Contains(plan.Modified, build) || string(read(t, root, build)) != legacy {
 		t.Fatal("plan should report the fixture edit without writing it")
 	}
-	invoke(t, root, "new", "repository", "notes", "Catalogo")
+	invoke(t, root, "new", "repository", "notes", "Catalog")
 	if string(read(t, root, build)) != current {
 		t.Fatal("fixture should restore kore-output after domain and preserve line breaks")
 	}
-	result := invoke(t, root, "new", "repository", "notes", "Precios")
+	result := invoke(t, root, "new", "repository", "notes", "Prices")
 	if slices.Contains(result.Modified, build) || string(read(t, root, build)) != current {
 		t.Fatal("second repository modified fixture again")
 	}
@@ -462,7 +462,7 @@ func TestRepositoryScopesOutputToCommonMain(t *testing.T) {
 	const other = "// " + output + "\n        }\n        commonTest.dependencies {\n            " + output
 	original := string(read(t, root, build))
 	put(t, root, build, strings.Replace(original, output, other, 1))
-	invoke(t, root, "new", "repository", "notes", "Catalogo")
+	invoke(t, root, "new", "repository", "notes", "Catalog")
 	want := strings.Replace(original, output, output+"\n            "+other, 1)
 	if string(read(t, root, build)) != want {
 		t.Fatal("a comment or commonTest dependency does not cover commonMain")
@@ -475,7 +475,7 @@ func TestRepositoryRejectsUnexpectedFixture(t *testing.T) {
 	const build = "features/notes/fixture/build.gradle.kts"
 	put(t, root, build, strings.Replace(string(read(t, root, build)), "commonMain.dependencies", "commonTest.dependencies", 1))
 	before := snapshot(t, root, pathsIn(t, root))
-	failCommand(t, root, build, "new", "repository", "notes", "Catalogo")
+	failCommand(t, root, build, "new", "repository", "notes", "Catalog")
 	if snapshot(t, root, pathsIn(t, root)) != before {
 		t.Fatal("project changed despite missing commonMain.dependencies in fixture")
 	}
@@ -484,12 +484,12 @@ func TestRepositoryRejectsUnexpectedFixture(t *testing.T) {
 func TestRepositoryReusesFixtureDependencyBeforeKtorMock(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
-	invoke(t, root, "new", "repository", "notes", "Catalogo")
+	invoke(t, root, "new", "repository", "notes", "Catalog")
 	const build = "features/notes/data/build.gradle.kts"
 	const dependency = `implementation(project(":features:notes:fixture"))`
 	original := string(read(t, root, build))
 	put(t, root, build, strings.Replace(original, dependency, dependency+"\n            implementation(libs.ktor.client.mock)", 1))
-	invoke(t, root, "new", "repository", "notes", "Precios")
+	invoke(t, root, "new", "repository", "notes", "Prices")
 	if count := strings.Count(string(read(t, root, build)), dependency); count != 1 {
 		t.Fatalf("fixture dependency appears %d times", count)
 	}
@@ -513,12 +513,12 @@ func TestProjectLineLength(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
 	put(t, root, ".editorconfig", "root = true\n[*]\nmax_line_length = 80\n[*.{kt,kts}]\nmax_line_length = 140\n[*.md]\nmax_line_length = 90\n")
-	invoke(t, root, "new", "feature", "perfil")
-	invoke(t, root, "new", "screen", "perfil", "CustomerPaymentItems")
-	invoke(t, root, "new", "api", "perfil", "CustomerPaymentDetailHistory")
-	invoke(t, root, "new", "usecase", "perfil", "CustomerPayment", "--params", "--result")
-	const base = "features/perfil/"
-	const pkg = "/kotlin/com/ejemplo/notas/features/perfil/"
+	invoke(t, root, "new", "feature", "profile")
+	invoke(t, root, "new", "screen", "profile", "CustomerPaymentItems")
+	invoke(t, root, "new", "api", "profile", "CustomerPaymentDetailHistory")
+	invoke(t, root, "new", "usecase", "profile", "CustomerPayment", "--params", "--result")
+	const base = "features/profile/"
+	const pkg = "/kotlin/com/example/notes/features/profile/"
 	for _, tc := range []struct{ path, want string }{
 		{base + "ui/src/commonTest" + pkg + "ui/customerpaymentitems/CustomerPaymentItemsViewModelTest.kt",
 			"CustomerPaymentItemsViewModel(savedStateHandle = SavedStateHandle()).also {"},
@@ -538,9 +538,9 @@ func TestProjectLineLength(t *testing.T) {
 func TestShortExpressions(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
-	invoke(t, root, "new", "feature", "perfil")
-	const data = "features/perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/perfil/data/api/"
-	const ui = "features/perfil/ui/src/commonTest/kotlin/com/ejemplo/notas/features/perfil/ui/"
+	invoke(t, root, "new", "feature", "profile")
+	const data = "features/profile/data/src/commonMain/kotlin/com/example/notes/features/profile/data/api/"
+	const ui = "features/profile/ui/src/commonTest/kotlin/com/example/notes/features/profile/ui/"
 	for _, tc := range []struct {
 		kind, name, path, want string
 	}{
@@ -559,7 +559,7 @@ func TestShortExpressions(t *testing.T) {
 				"    savedStateHandle = SavedStateHandle(),\n).also {"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			invoke(t, root, "new", tc.kind, "perfil", tc.name)
+			invoke(t, root, "new", tc.kind, "profile", tc.name)
 			if got := string(read(t, root, tc.path)); !strings.Contains(got, "\n"+tc.want+"\n") {
 				t.Errorf("expected %s in %s", tc.want, got)
 			}
@@ -573,14 +573,14 @@ func TestNewLongComponentNames(t *testing.T) {
 		checkComponentLines(t, "a.b", "customer-payment-overview", "CustomerPaymentOverviewUI", true)
 	})
 	t.Run("typical package", func(t *testing.T) {
-		checkComponentLines(t, "com.ejemplo.notas", "customer-payment-detail-history", "CustomerPaymentDetailHistory", false)
+		checkComponentLines(t, "com.example.notes", "customer-payment-detail-history", "CustomerPaymentDetailHistory", false)
 	})
 }
 
 func checkComponentLines(t *testing.T, pkg, feature, name string, checkImports bool) {
 	t.Helper()
 	root := tempProject(t)
-	invoke(t, root, "init", "Notas", "--package", pkg, "--dir", ".")
+	invoke(t, root, "init", "Notes", "--package", pkg, "--dir", ".")
 	for _, args := range [][]string{
 		{"feature", feature},
 		{"shell", name},
@@ -619,20 +619,20 @@ func TestNewGolden(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"feature", []string{"feature", "mi-perfil"}},
-		{"screen", []string{"screen", "mi-perfil", "Detalle", "--description", "Línea 1\nLínea \"2\" y $valor"}},
-		{"shell", []string{"shell", "Perfil"}},
-		{"graph", []string{"graph", "Cuenta", "--shell", "SessionShell", "--host", "MainHost"}},
-		{"screen-shell", []string{"screen", "mi-perfil", "Cuenta", "--graph", "Cuenta", "--shell", "PerfilShell"}},
-		{"screen-feature-graph", []string{"screen", "notes", "Historial"}},
-		{"usecase", []string{"usecase", "mi-perfil", "Guardar", "--params", "--result"}},
-		{"usecase-simple", []string{"usecase", "notes", "Leer"}},
-		{"usecase-params", []string{"usecase", "notes", "Editar", "--params"}},
-		{"usecase-result", []string{"usecase", "notes", "Cargar", "--result"}},
-		{"repository", []string{"repository", "mi-perfil", "Perfil"}},
-		{"datasource-local", []string{"datasource", "mi-perfil", "Cache", "--local"}},
-		{"datasource-remote", []string{"datasource", "mi-perfil", "Perfil", "--remote"}},
-		{"api", []string{"api", "mi-perfil", "Perfil"}},
+		{"feature", []string{"feature", "my-profile"}},
+		{"screen", []string{"screen", "my-profile", "Detail", "--description", "Line 1\nLine \"2\" and $value"}},
+		{"shell", []string{"shell", "Profile"}},
+		{"graph", []string{"graph", "Account", "--shell", "SessionShell", "--host", "MainHost"}},
+		{"screen-shell", []string{"screen", "my-profile", "Account", "--graph", "Account", "--shell", "ProfileShell"}},
+		{"screen-feature-graph", []string{"screen", "notes", "History"}},
+		{"usecase", []string{"usecase", "my-profile", "Save", "--params", "--result"}},
+		{"usecase-simple", []string{"usecase", "notes", "Read"}},
+		{"usecase-params", []string{"usecase", "notes", "Edit", "--params"}},
+		{"usecase-result", []string{"usecase", "notes", "Load", "--result"}},
+		{"repository", []string{"repository", "my-profile", "Profile"}},
+		{"datasource-local", []string{"datasource", "my-profile", "Cache", "--local"}},
+		{"datasource-remote", []string{"datasource", "my-profile", "Profile", "--remote"}},
+		{"api", []string{"api", "my-profile", "Profile"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			result := invoke(t, root, append([]string{"new"}, tc.args...)...)
@@ -640,34 +640,34 @@ func TestNewGolden(t *testing.T) {
 		})
 	}
 	t.Run("test", func(t *testing.T) {
-		file := "features/mi-perfil/ui/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/ui/detalle/DetalleViewModelTest.kt"
+		file := "features/my-profile/ui/src/commonTest/kotlin/com/example/notes/features/my_profile/ui/detail/DetailViewModelTest.kt"
 		original := read(t, root, file)
 		if err := os.Remove(filepath.Join(root, file)); err != nil {
 			t.Fatal(err)
 		}
 		nested := filepath.Join(root, "apps", "main")
-		result := invoke(t, nested, "new", "test", "mi-perfil", "DetalleViewModel")
+		result := invoke(t, nested, "new", "test", "my-profile", "DetailViewModel")
 		golden(t, "test", root, result)
 		if !bytes.Equal(read(t, root, file), original) {
 			t.Fatal("new test did not reproduce the test")
 		}
 	})
 	t.Run("custom test", func(t *testing.T) {
-		file := "features/mi-perfil/domain/src/commonMain/kotlin/CasoPropio.kt"
-		put(t, root, file, "package otro.paquete\n\n@com.keltam.kore.UseCase\nclass CasoPropioUC(private val input: String)\n")
-		result := invoke(t, root, "new", "test", "mi-perfil", "CasoPropioUC")
-		golden(t, "test-propio", root, result)
+		file := "features/my-profile/domain/src/commonMain/kotlin/CustomCase.kt"
+		put(t, root, file, "package other.pkg\n\n@com.keltam.kore.UseCase\nclass CustomCaseUC(private val input: String)\n")
+		result := invoke(t, root, "new", "test", "my-profile", "CustomCaseUC")
+		golden(t, "test-custom", root, result)
 	})
 }
 
 func TestScreenDefaultDeepLinkGolden(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
-	invoke(t, root, "new", "feature", "mi-perfil")
+	invoke(t, root, "new", "feature", "my-profile")
 
-	result := invoke(t, root, "new", "screen", "mi-perfil", "NoteDetail", "--route-args", "id,note-title")
+	result := invoke(t, root, "new", "screen", "my-profile", "NoteDetail", "--route-args", "id,note-title")
 	golden(t, "screen-default-deep-link", root, result)
-	failCommand(t, root, "duplicate route argument: id", "new", "screen", "mi-perfil", "Otra",
+	failCommand(t, root, "duplicate route argument: id", "new", "screen", "my-profile", "Other",
 		"--route-args", "id,note-title,id")
 }
 
@@ -675,11 +675,11 @@ func TestScreenDeepLinkGolden(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
 
-	result := invoke(t, root, "new", "screen", "notes", "Detalle", "--deep-link", "notes/detalle/{id}/{note-title}/{class}")
+	result := invoke(t, root, "new", "screen", "notes", "Detail", "--deep-link", "notes/detail/{id}/{note-title}/{class}")
 	golden(t, "screen-deep-link", root, result)
-	failCommand(t, root, "invalid --deep-link pattern", "new", "screen", "notes", "Otra", "--deep-link", "/notes")
-	failCommand(t, root, "invalid --deep-link pattern", "new", "screen", "notes", "Otra", "--deep-link", "notes/{id}/{id}")
-	failCommand(t, root, "missing value for --deep-link", "new", "screen", "notes", "Otra", "--deep-link=")
+	failCommand(t, root, "invalid --deep-link pattern", "new", "screen", "notes", "Other", "--deep-link", "/notes")
+	failCommand(t, root, "invalid --deep-link pattern", "new", "screen", "notes", "Other", "--deep-link", "notes/{id}/{id}")
+	failCommand(t, root, "missing value for --deep-link", "new", "screen", "notes", "Other", "--deep-link=")
 }
 
 func put(t *testing.T, root, path, data string) {
@@ -695,17 +695,17 @@ func put(t *testing.T, root, path, data string) {
 
 func TestDryRunAndVersion(t *testing.T) {
 	root := tempProject(t)
-	result := invoke(t, root, "init", "Notas", "--package=com.ejemplo.notas", "--dry-run", "--web")
+	result := invoke(t, root, "init", "Notes", "--package=com.example.notes", "--dry-run", "--web")
 	if len(result.Created) == 0 || len(result.Next) == 0 || len(pathsIn(t, root)) != 0 {
 		t.Fatalf("unexpected plan: %v", result)
 	}
-	invoke(t, root, "init", "Notas", "--package=com.ejemplo.notas", "--web")
-	dir := filepath.Join(root, "Notas")
+	invoke(t, root, "init", "Notes", "--package=com.example.notes", "--web")
+	dir := filepath.Join(root, "Notes")
 	if got := pathsIn(t, dir); !slices.Equal(result.Created, got) {
 		t.Fatalf("plan differs from execution: %v", got)
 	}
 	before := snapshot(t, dir, pathsIn(t, dir))
-	feature := invoke(t, dir, "new", "feature", "mi-perfil", "--dry-run")
+	feature := invoke(t, dir, "new", "feature", "my-profile", "--dry-run")
 	if !slices.Contains(feature.Modified, settings) || len(feature.Created) == 0 {
 		t.Fatalf("incomplete plan: %v", feature)
 	}
@@ -718,17 +718,17 @@ func TestDryRunAndVersion(t *testing.T) {
 }
 
 func TestNewFeatureRejectsExistingDirectoryOrRegistration(t *testing.T) {
-	const dir = "features/perfil"
+	const dir = "features/profile"
 	for _, tc := range []struct {
 		name, file, registration string
 	}{
 		{"empty directory", "", ""},
-		{"settings", settings, `include(":features:perfil:domain")`},
-		{"app dependency", app + "/build.gradle.kts", `implementation(project(":features:perfil:ui"))`},
-		{"app import", source(app, "commonMain", "com.ejemplo.notas") + "/App.kt",
-			"import com.ejemplo.notas.features.perfil.ui.perfilDestinations"},
-		{"app destination", source(app, "commonMain", "com.ejemplo.notas") + "/App.kt",
-			"perfilDestinations (nav)"},
+		{"settings", settings, `include(":features:profile:domain")`},
+		{"app dependency", app + "/build.gradle.kts", `implementation(project(":features:profile:ui"))`},
+		{"app import", source(app, "commonMain", "com.example.notes") + "/App.kt",
+			"import com.example.notes.features.profile.ui.profileDestinations"},
+		{"app destination", source(app, "commonMain", "com.example.notes") + "/App.kt",
+			"profileDestinations (nav)"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := tempProject(t)
@@ -743,8 +743,8 @@ func TestNewFeatureRejectsExistingDirectoryOrRegistration(t *testing.T) {
 				want = "is already registered in " + tc.file
 			}
 			before := snapshot(t, root, pathsIn(t, root))
-			failCommand(t, root, want, "new", "feature", "perfil")
-			failCommand(t, root, want, "new", "feature", "perfil", "--force")
+			failCommand(t, root, want, "new", "feature", "profile")
+			failCommand(t, root, want, "new", "feature", "profile", "--force")
 			if got := snapshot(t, root, pathsIn(t, root)); got != before {
 				t.Fatal("wrote files despite existing feature")
 			}
@@ -822,26 +822,26 @@ func TestPlanRestoresRemovedFileOnFailure(t *testing.T) {
 func TestScreenCollision(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
-	invoke(t, root, "new", "feature", "perfil")
-	invoke(t, root, "new", "screen", "perfil", "Detalle")
+	invoke(t, root, "new", "feature", "profile")
+	invoke(t, root, "new", "screen", "profile", "Detail")
 	before := snapshot(t, root, pathsIn(t, root))
-	failCommand(t, root, "already exist", "new", "screen", "perfil", "Detalle")
+	failCommand(t, root, "already exist", "new", "screen", "profile", "Detail")
 	if got := snapshot(t, root, pathsIn(t, root)); got != before {
 		t.Fatal("wrote files despite existing screen")
 	}
-	invoke(t, root, "new", "screen", "perfil", "Detalle", "--force")
+	invoke(t, root, "new", "screen", "profile", "Detail", "--force")
 }
 
 func TestNavigationPlansAndReferences(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root, "--no-shell")
 	const routeDir = "navigation/routes/src/commonMain/kotlin/"
-	put(t, root, routeDir+"otro/paquete/SideHost.kt",
-		"package otro.paquete\nimport com.keltam.kore.navigation.KoreHostKey\nobject SideHost : KoreHostKey\n")
+	put(t, root, routeDir+"other/pkg/SideHost.kt",
+		"package other.pkg\nimport com.keltam.kore.navigation.KoreHostKey\nobject SideHost : KoreHostKey\n")
 	for _, args := range [][]string{
-		{"new", "shell", "Perfil"},
-		{"new", "graph", "Cuenta", "--shell", "PerfilShell", "--host", "SideHost"},
-		{"new", "screen", "notes", "Detalle", "--graph", "Cuenta", "--shell", "PerfilShell"},
+		{"new", "shell", "Profile"},
+		{"new", "graph", "Account", "--shell", "ProfileShell", "--host", "SideHost"},
+		{"new", "screen", "notes", "Detail", "--graph", "Account", "--shell", "ProfileShell"},
 	} {
 		before := snapshot(t, root, pathsIn(t, root))
 		planned := invoke(t, root, append(slices.Clone(args), "--dry-run")...)
@@ -855,10 +855,10 @@ func TestNavigationPlansAndReferences(t *testing.T) {
 		}
 	}
 	before := snapshot(t, root, pathsIn(t, root))
-	failCommand(t, root, "KoreGraph", "new", "screen", "notes", "Error", "--graph", "Inexistente")
+	failCommand(t, root, "KoreGraph", "new", "screen", "notes", "Error", "--graph", "Missing")
 	failCommand(t, root, "KoreShellKey", "new", "screen", "notes", "Error", "--shell", "Main")
-	failCommand(t, root, "KoreShellKey", "new", "graph", "Error", "--shell", "Inexistente")
-	failCommand(t, root, "KoreHostKey", "new", "graph", "Error", "--host", "Inexistente")
+	failCommand(t, root, "KoreShellKey", "new", "graph", "Error", "--shell", "Missing")
+	failCommand(t, root, "KoreHostKey", "new", "graph", "Error", "--host", "Missing")
 	if got := snapshot(t, root, pathsIn(t, root)); got != before {
 		t.Fatal("wrote files despite invalid reference")
 	}
@@ -870,22 +870,22 @@ func TestInvalidArguments(t *testing.T) {
 		want string
 		args []string
 	}{
-		{"missing --package", []string{"init", "Notas"}},
-		{"missing value for --package", []string{"init", "Notas", "--package"}},
-		{"invalid package", []string{"init", "Notas", "--package", "com.class.app"}},
-		{"deepLinks.scheme", []string{"init", "Notas", "--package", "com.ejemplo.app", "--link-scheme", "https"}},
-		{"deepLinks.domains", []string{"init", "Notas", "--package", "com.ejemplo.app", "--link-domains", "https://notas.example"}},
-		{"duplicate domain", []string{"init", "Notas", "--package", "com.ejemplo.app", "--link-domains", "notas.example,notas.example"}},
-		{"invalid version", []string{"init", "Notas", "--package", "com.ejemplo.app", "--kore-version", "a"}},
-		{"invalid project name", []string{"init", "../Notas", "--package", "com.ejemplo.app"}},
-		{"invalid feature name", []string{"new", "feature", "Mi_Feature"}},
-		{"invalid feature name", []string{"new", "feature", "mi--feature"}},
-		{"invalid class name", []string{"new", "screen", "notas", "detalle"}},
-		{"invalid class name", []string{"new", "screen", "notas", "../Detalle"}},
-		{"exactly one", []string{"new", "datasource", "notas", "Detalle"}},
-		{"exactly one", []string{"new", "datasource", "notas", "Detalle", "--remote", "--local"}},
-		{"is not valid", []string{"new", "feature", "notas", "--params"}},
-		{"kore.json not found", []string{"new", "feature", "notas"}},
+		{"missing --package", []string{"init", "Notes"}},
+		{"missing value for --package", []string{"init", "Notes", "--package"}},
+		{"invalid package", []string{"init", "Notes", "--package", "com.class.app"}},
+		{"deepLinks.scheme", []string{"init", "Notes", "--package", "com.example.app", "--link-scheme", "https"}},
+		{"deepLinks.domains", []string{"init", "Notes", "--package", "com.example.app", "--link-domains", "https://notes.example"}},
+		{"duplicate domain", []string{"init", "Notes", "--package", "com.example.app", "--link-domains", "notes.example,notes.example"}},
+		{"invalid version", []string{"init", "Notes", "--package", "com.example.app", "--kore-version", "a"}},
+		{"invalid project name", []string{"init", "../Notes", "--package", "com.example.app"}},
+		{"invalid feature name", []string{"new", "feature", "My_Feature"}},
+		{"invalid feature name", []string{"new", "feature", "my--feature"}},
+		{"invalid class name", []string{"new", "screen", "notes", "detail"}},
+		{"invalid class name", []string{"new", "screen", "notes", "../Detail"}},
+		{"exactly one", []string{"new", "datasource", "notes", "Detail"}},
+		{"exactly one", []string{"new", "datasource", "notes", "Detail", "--remote", "--local"}},
+		{"is not valid", []string{"new", "feature", "notes", "--params"}},
+		{"kore.json not found", []string{"new", "feature", "notes"}},
 	} {
 		failCommand(t, root, tc.want, tc.args...)
 	}
@@ -897,13 +897,13 @@ func TestInvalidArguments(t *testing.T) {
 func TestAPIReusesNetworkingAndFixture(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
-	invoke(t, root, "new", "api", "notes", "Catalogo")
-	next := invoke(t, root, "new", "api", "notes", "Usuarios")
+	invoke(t, root, "new", "api", "notes", "Catalog")
+	next := invoke(t, root, "new", "api", "notes", "Users")
 	if len(next.Modified) != 0 || len(next.Created) != 4 {
 		t.Fatalf("second API reconfigured the module: %v", next)
 	}
-	invoke(t, root, "new", "feature", "perfil")
-	next = invoke(t, root, "new", "repository", "notes", "Usuarios")
+	invoke(t, root, "new", "feature", "profile")
+	next = invoke(t, root, "new", "repository", "notes", "Users")
 	if len(next.Modified) != 0 || len(next.Created) != 5 {
 		t.Fatalf("second repository reconfigured fixture: %v", next)
 	}
@@ -913,9 +913,9 @@ func TestEmptyTestRecipe(t *testing.T) {
 	for _, suffix := range []string{"   \n", " \r\n"} {
 		root := tempProject(t)
 		initForTest(t, root)
-		put(t, root, "features/notes/domain/src/commonMain/kotlin/Caso.kt",
-			"package otro.paquete\n// kore:test"+suffix+"@UseCase\nclass Caso\n")
-		result := invoke(t, root, "new", "test", "notes", "Caso")
+		put(t, root, "features/notes/domain/src/commonMain/kotlin/Case.kt",
+			"package other.pkg\n// kore:test"+suffix+"@UseCase\nclass Case\n")
+		result := invoke(t, root, "new", "test", "notes", "Case")
 		if len(result.Created) != 1 || !bytes.Contains(read(t, root, result.Created[0]), []byte("@Ignore")) {
 			t.Fatalf("expected a skipped test: %v", result)
 		}
@@ -925,7 +925,7 @@ func TestEmptyTestRecipe(t *testing.T) {
 func TestInsertRequiresAdjacentBlock(t *testing.T) {
 	root := tempProject(t)
 	const path = "build.gradle.kts"
-	const original = "otraSeccion {\r\n    implementation(dep)\r\n}\r\ncommonTest.dependencies {\r\n    // kore:test-dependencies\r\n}\r\n"
+	const original = "otherSection {\r\n    implementation(dep)\r\n}\r\ncommonTest.dependencies {\r\n    // kore:test-dependencies\r\n}\r\n"
 	put(t, root, path, original)
 	p := makePlan(root)
 	p.insert(path, "// kore:test-dependencies", "implementation(dep)")
@@ -1003,62 +1003,62 @@ func TestInitMCPHostVersion(t *testing.T) {
 func TestGraphInferenceInBuildPackage(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
-	invoke(t, root, "new", "feature", "perfil")
-	put(t, root, routes+"/src/commonMain/kotlin/demo/build/Perfil.kt", "package demo.build\nobject Perfil : KoreGraph()\n")
-	put(t, root, "features/perfil/ui/src/commonMain/kotlin/demo/build/Inicio.kt", `package demo.build
-@KoreScreen(Inicio::class, graph = Perfil::class)
-fun InicioScreen() {}`)
-	result := invoke(t, root, "new", "screen", "perfil", "Detalle")
-	checkScreenGraph(t, root, result, "demo.build.Perfil")
+	invoke(t, root, "new", "feature", "profile")
+	put(t, root, routes+"/src/commonMain/kotlin/demo/build/Profile.kt", "package demo.build\nobject Profile : KoreGraph()\n")
+	put(t, root, "features/profile/ui/src/commonMain/kotlin/demo/build/Home.kt", `package demo.build
+@KoreScreen(Home::class, graph = Profile::class)
+fun HomeScreen() {}`)
+	result := invoke(t, root, "new", "screen", "profile", "Detail")
+	checkScreenGraph(t, root, result, "demo.build.Profile")
 }
 
 func TestFeatureGraphInference(t *testing.T) {
 	const main = "com.keltam.kore.navigation.Main"
-	const session = "com.ejemplo.notas.navigation.routes.Session"
+	const session = "com.example.notes.navigation.routes.Session"
 	for _, tc := range []struct {
 		name, annotations, graph string
 	}{
 		{"named", `@KoreScreen(deepLink = "a comma, and a closing parenthesis )", graph = Session::class, route = First::class)
-fun Primera() {}
-@KoreScreen(route = Second::class, graph = Sesion::class)
-fun Segunda() {}
-@KoreScreen(route = Third::class, graph = com.ejemplo.notas.navigation.routes.Session::class)
-fun Tercera() {}`, session},
+fun First() {}
+@KoreScreen(route = Second::class, graph = SessionAlias::class)
+fun Second() {}
+@KoreScreen(route = Third::class, graph = com.example.notes.navigation.routes.Session::class)
+fun Third() {}`, session},
 		{"positional", `@KoreScreen(First::class, Session::class)
-fun Primera() {}
-@com.keltam.kore.KoreScreen(Second::class, graph = Sesion::class)
-fun Segunda() {}`, session},
+fun First() {}
+@com.keltam.kore.KoreScreen(Second::class, graph = SessionAlias::class)
+fun Second() {}`, session},
 		{"default", `@KoreScreen(First::class)
-fun Primera() {}
+fun First() {}
 @KoreScreen(route = Second::class, deepLink = "second")
-fun Segunda() {}
+fun Second() {}
 @KoreScreen(Third::class, com.keltam.kore.navigation.Main::class)
-fun Tercera() {}`, main},
+fun Third() {}`, main},
 		{"mix with implicit Main", `@KoreScreen(First::class, Session::class)
-fun Primera() {}
+fun First() {}
 @KoreScreen(Second::class)
-fun Segunda() {}`, main},
+fun Second() {}`, main},
 		{"same name in two packages", `@KoreScreen(First::class, Session::class)
-fun Primera() {}
-@KoreScreen(Second::class, OtroSession::class)
-fun Segunda() {}`, main},
-		{"annotation in comment", `// @KoreScreen(First::class, OtroSession::class)
+fun First() {}
+@KoreScreen(Second::class, OtherSession::class)
+fun Second() {}`, main},
+		{"annotation in comment", `// @KoreScreen(First::class, OtherSession::class)
 @KoreScreen(Second::class, Session::class)
-fun Segunda() {}`, session},
+fun Second() {}`, session},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := tempProject(t)
 			initForTest(t, root)
-			invoke(t, root, "new", "feature", "perfil")
-			put(t, root, routes+"/src/commonMain/kotlin/otro/Session.kt", "package otro\nobject Session : KoreGraph()\n")
-			put(t, root, "features/perfil/ui/src/commonMain/kotlin/Existentes.kt", `package ejemplo
+			invoke(t, root, "new", "feature", "profile")
+			put(t, root, routes+"/src/commonMain/kotlin/other/Session.kt", "package other\nobject Session : KoreGraph()\n")
+			put(t, root, "features/profile/ui/src/commonMain/kotlin/ExistingScreens.kt", `package example
 
-import com.ejemplo.notas.navigation.routes.Session
-import com.ejemplo.notas.navigation.routes.Session as Sesion
-import otro.Session as OtroSession
+import com.example.notes.navigation.routes.Session
+import com.example.notes.navigation.routes.Session as SessionAlias
+import other.Session as OtherSession
 
 `+tc.annotations+"\n")
-			result := invoke(t, root, "new", "screen", "perfil", "Detalle")
+			result := invoke(t, root, "new", "screen", "profile", "Detail")
 			checkScreenGraph(t, root, result, tc.graph)
 		})
 	}
@@ -1083,7 +1083,7 @@ func TestScreenImportCollisions(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
 	invoke(t, root, "new", "graph", "DetailTags")
-	put(t, root, routes+"/src/commonMain/kotlin/Keys.kt", `package ejemplo.nav
+	put(t, root, routes+"/src/commonMain/kotlin/Keys.kt", `package example.nav
 
 object Button : KoreGraph()
 object UiIntent : KoreGraph()
@@ -1099,24 +1099,24 @@ object Panels {
 		expected           []string
 	}{
 		{"Detail", "DetailTags", "", []string{
-			"import com.ejemplo.notas.navigation.routes.DetailTags as DetailTagsGraph\n",
+			"import com.example.notes.navigation.routes.DetailTags as DetailTagsGraph\n",
 			"graph = DetailTagsGraph::class,",
 			"object DetailTags {",
 		}},
 		{"Contract", "UiIntent", "", []string{
-			"import ejemplo.nav.UiIntent as UiIntentGraph\n",
+			"import example.nav.UiIntent as UiIntentGraph\n",
 			"ContractUiIntent as UiIntent\n",
 			"graph = UiIntentGraph::class,",
 			"execUiIntent(intent = UiIntent.Increment)",
 		}},
 		{"Compose", "Button", "", []string{
 			"import androidx.compose.material3.Button\n",
-			"import ejemplo.nav.Button as ButtonGraph\n",
+			"import example.nav.Button as ButtonGraph\n",
 			"graph = ButtonGraph::class,",
 		}},
 		{"Nested", "Graphs.Account", "Panels.Account", []string{
-			"import ejemplo.nav.Graphs.Account\n",
-			"import ejemplo.nav.Panels.Account as AccountShell\n",
+			"import example.nav.Graphs.Account\n",
+			"import example.nav.Panels.Account as AccountShell\n",
 			"graph = Account::class,",
 			"@InShell(key = AccountShell::class)",
 		}},
@@ -1140,48 +1140,48 @@ object Panels {
 func TestNestedNavigationObjects(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
-	put(t, root, routes+"/src/commonMain/kotlin/Claves.kt", `package ejemplo.nav
+	put(t, root, routes+"/src/commonMain/kotlin/Keys.kt", `package example.nav
 
-object Contenedor {
+object Container {
     object Graphs {
-        data object Cuenta : KoreGraph(
-            shell = Contenedor.PanelShell,
+        data object Account : KoreGraph(
+            shell = Container.PanelShell,
         )
     }
     data object PanelShell : KoreShellKey
 }
-object Otro : KoreGraph()
+object Other : KoreGraph()
 `)
-	result := invoke(t, root, "new", "screen", "notes", "Detalle",
-		"--graph", "Contenedor.Graphs.Cuenta", "--shell", "ejemplo.nav.Contenedor.PanelShell")
-	checkScreenGraph(t, root, result, "ejemplo.nav.Contenedor.Graphs.Cuenta")
+	result := invoke(t, root, "new", "screen", "notes", "Detail",
+		"--graph", "Container.Graphs.Account", "--shell", "example.nav.Container.PanelShell")
+	checkScreenGraph(t, root, result, "example.nav.Container.Graphs.Account")
 	generated := snapshot(t, root, result.Created)
-	if !strings.Contains(generated, "import ejemplo.nav.Contenedor.PanelShell\n") ||
+	if !strings.Contains(generated, "import example.nav.Container.PanelShell\n") ||
 		!strings.Contains(generated, "@InShell(key = PanelShell::class)") {
 		t.Fatal("screen must import the nested shell")
 	}
-	invoke(t, root, "new", "feature", "perfil")
-	put(t, root, "features/perfil/ui/src/commonMain/kotlin/Existente.kt", `package ejemplo
+	invoke(t, root, "new", "feature", "profile")
+	put(t, root, "features/profile/ui/src/commonMain/kotlin/Existing.kt", `package example
 
-import ejemplo.nav.Contenedor.Graphs
+import example.nav.Container.Graphs
 
-@KoreScreen(PrimeraRoute::class, Graphs.Cuenta::class)
-fun Primera() {}
+@KoreScreen(FirstRoute::class, Graphs.Account::class)
+fun First() {}
 `)
-	checkScreenGraph(t, root, invoke(t, root, "new", "screen", "perfil", "Otra"), "ejemplo.nav.Contenedor.Graphs.Cuenta")
-	checkScreenGraph(t, root, invoke(t, root, "new", "screen", "notes", "Otra", "--graph", "Otro"), "ejemplo.nav.Otro")
-	failCommand(t, root, "use the fully qualified name", "new", "screen", "notes", "Error", "--graph", "Cuenta")
+	checkScreenGraph(t, root, invoke(t, root, "new", "screen", "profile", "Other"), "example.nav.Container.Graphs.Account")
+	checkScreenGraph(t, root, invoke(t, root, "new", "screen", "notes", "Other", "--graph", "Other"), "example.nav.Other")
+	failCommand(t, root, "use the fully qualified name", "new", "screen", "notes", "Error", "--graph", "Account")
 }
 
 func TestNavigationNameCollisions(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
-	put(t, root, routes+"/src/commonMain/kotlin/Claves.kt", `package otro.paquete
-object Cuenta
+	put(t, root, routes+"/src/commonMain/kotlin/Keys.kt", `package other.pkg
+object Account
 data object PanelShell
 `)
 	before := snapshot(t, root, pathsIn(t, root))
-	failCommand(t, root, "already exists", "new", "graph", "Cuenta", "--force")
+	failCommand(t, root, "already exists", "new", "graph", "Account", "--force")
 	failCommand(t, root, "already exists", "new", "shell", "Panel", "--force")
 	for _, name := range []string{"KoreGraph", "KoreShellKey", "KoreHostKey", "KoreGuardKey",
 		"KoreTransitionKey", "Main", "MainHost", "Fade", "SlideHorizontal", "SlideVertical", "None"} {
@@ -1200,7 +1200,7 @@ func TestNewFeatureWithoutSettingsMarker(t *testing.T) {
 	body := strings.ReplaceAll(string(read(t, root, settings)), "// kore:features", "")
 	put(t, root, settings, body)
 	before := snapshot(t, root, pathsIn(t, root))
-	failCommand(t, root, "// kore:features", "new", "feature", "perfil")
+	failCommand(t, root, "// kore:features", "new", "feature", "profile")
 	if snapshot(t, root, pathsIn(t, root)) != before {
 		t.Fatal("wrote files without the marker in settings.gradle.kts")
 	}
@@ -1237,8 +1237,17 @@ func TestRegenerateMockTests(t *testing.T) {
 // testdata/legacy preserves the pre-Mokkery sources and tests from init.golden and usecase.golden.
 func TestRegenerateLegacyTests(t *testing.T) {
 	root := tempProject(t)
-	invoke(t, root, "init", "Notas", "--package", "com.mi_empresa.app", "--dir", ".")
+	invoke(t, root, "init", "Notes", "--package", "com.mi_empresa.app", "--dir", ".")
 	invoke(t, root, "new", "feature", "mi-perfil")
+	// Keep historical inputs and compare the entire test after translating only its name and sample text.
+	translated := strings.NewReplacer(
+		"Dado un borrador cuando se agrega entonces aparece la nota", "Given a draft when added then the note appears",
+		"Dado un texto con espacios cuando se prepara entonces se devuelve limpio", "Given padded text when prepared then the result is trimmed",
+		"Dado un caso de uso cuando se ejecuta entonces devuelve el texto", "Given a use case when invoked then it returns the text",
+		"Dado un repositorio vacio cuando se agrega un texto entonces aparece en la lista", "Given an empty repository when adding text then it appears in the list",
+		"Comprar pan", "Buy bread",
+		"Listo", "Ready",
+	)
 	for _, tc := range []struct{ feature, layer, name string }{
 		{"notes", "data", "NotesRepositoryImpl"},
 		{"notes", "domain", "AddNoteUC"},
@@ -1256,8 +1265,8 @@ func TestRegenerateLegacyTests(t *testing.T) {
 			test := source(dir, "commonTest", pkg) + "/" + tc.name + "Test.kt"
 			put(t, root, test, "// replace\n")
 			invoke(t, root, "new", "test", tc.feature, tc.name, "--force")
-			if got := string(read(t, root, test)); got != legacy(tc.name+"Test") {
-				t.Errorf("regenerated test does not match the old template:\n%s", got)
+			if got := string(read(t, root, test)); got != translated.Replace(legacy(tc.name+"Test")) {
+				t.Errorf("regenerated test does not match the translated legacy template:\n%s", got)
 			}
 		})
 	}
@@ -1266,14 +1275,14 @@ func TestRegenerateLegacyTests(t *testing.T) {
 func TestRegenerateUseCaseWithBuilders(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
-	invoke(t, root, "new", "feature", "perfil")
-	invoke(t, root, "new", "usecase", "perfil", "Guardar", "--params", "--result")
-	const file = "features/perfil/domain/src/commonTest/kotlin/com/ejemplo/notas/features/perfil/domain/usecase/GuardarUCTest.kt"
+	invoke(t, root, "new", "feature", "profile")
+	invoke(t, root, "new", "usecase", "profile", "Save", "--params", "--result")
+	const file = "features/profile/domain/src/commonTest/kotlin/com/example/notes/features/profile/domain/usecase/SaveUCTest.kt"
 	original := read(t, root, file)
 	put(t, root, file, "// replace\n")
-	invoke(t, root, "new", "test", "perfil", "GuardarUC", "--force")
+	invoke(t, root, "new", "test", "profile", "SaveUC", "--force")
 	if !bytes.Equal(original, read(t, root, file)) {
-		t.Fatal("new test did not reproduce the test with GuardarUC builders")
+		t.Fatal("new test did not reproduce the test with SaveUC builders")
 	}
 }
 
@@ -1286,11 +1295,11 @@ func TestForceUseCaseChangesBuildersWithFlags(t *testing.T) {
 	if bytes.Contains(read(t, root, domain+"build.gradle.kts"), []byte(":notes:fixture")) {
 		t.Fatal("domain depends on fixture")
 	}
-	const pkg = "/kotlin/com/ejemplo/notas/features/notes/domain/usecase/"
-	main := domain + "src/commonMain" + pkg + "GuardarUC.kt"
-	test := domain + "src/commonTest" + pkg + "GuardarUCTest.kt"
+	const pkg = "/kotlin/com/example/notes/features/notes/domain/usecase/"
+	main := domain + "src/commonMain" + pkg + "SaveUC.kt"
+	test := domain + "src/commonTest" + pkg + "SaveUCTest.kt"
 	for i, flags := range [][]string{{"--params", "--result"}, {}, {"--params", "--result"}, {"--params"}, {"--result"}} {
-		args := []string{"new", "usecase", "notes", "Guardar"}
+		args := []string{"new", "usecase", "notes", "Save"}
 		if i > 0 {
 			args = append(args, "--force")
 		}
@@ -1301,11 +1310,11 @@ func TestForceUseCaseChangesBuildersWithFlags(t *testing.T) {
 		source, tests := string(read(t, root, main)), string(read(t, root, test))
 		for _, kind := range []string{"Params", "Result"} {
 			want := slices.Contains(flags, "--"+strings.ToLower(kind))
-			builder := "buildGuardar" + kind
+			builder := "buildSave" + kind
 			if strings.Contains(source, "data class "+kind) != want ||
 				strings.Contains(tests, "private fun "+builder+"(") != want ||
 				strings.Contains(tests, builder+"()") != want ||
-				strings.Contains(tests, "GuardarUC."+kind) != want {
+				strings.Contains(tests, "SaveUC."+kind) != want {
 				t.Fatalf("%v: use case and test disagree for %s", flags, kind)
 			}
 		}
@@ -1321,7 +1330,7 @@ func TestRepositoryStoreNamesInEitherOrder(t *testing.T) {
 			for _, name := range names {
 				invoke(t, root, "new", "repository", "profile", name)
 			}
-			const dir = "features/profile/data/src/commonMain/kotlin/com/ejemplo/notas/features/profile/data/repository/"
+			const dir = "features/profile/data/src/commonMain/kotlin/com/example/notes/features/profile/data/repository/"
 			for _, name := range names {
 				source := string(read(t, root, dir+name+"RepositoryImpl.kt"))
 				store := name + "Store"
@@ -1350,7 +1359,7 @@ func TestScreenAddsDesktopTestsToPreviousUIOnce(t *testing.T) {
 		t.Fatal("missing desktop test block")
 	}
 	put(t, root, build, original[:start]+original[end:])
-	for _, name := range []string{"Detalle", "Historial"} {
+	for _, name := range []string{"Detail", "History"} {
 		invoke(t, root, "new", "screen", "notes", name)
 		if string(read(t, root, build)) != original {
 			t.Fatal("new screen must restore desktop dependencies exactly once")
@@ -1374,7 +1383,7 @@ func TestScreenCompletesDesktopDependencies(t *testing.T) {
 			end := strings.Index(original, "        commonTest.dependencies {")
 			other := strings.Replace(original[end:], "commonTest.dependencies {", "commonTest.dependencies {\n            implementation(libs.compose.ui.test)", 1)
 			put(t, root, build, original[:start]+test.block+other)
-			for _, name := range []string{"Detalle", "Historial"} {
+			for _, name := range []string{"Detail", "History"} {
 				invoke(t, root, "new", "screen", "notes", name)
 				result := string(read(t, root, build))
 				if !strings.HasSuffix(result, other) || strings.Count(result, header) != 1 {
@@ -1396,11 +1405,11 @@ func TestAPIAndRepositoryHaveIndependentNames(t *testing.T) {
 		root := tempProject(t)
 		initForTest(t, root)
 		if first {
-			invoke(t, root, "new", "api", "notes", "Catalogo")
+			invoke(t, root, "new", "api", "notes", "Catalog")
 		}
-		invoke(t, root, "new", "repository", "notes", "CatalogoApi")
+		invoke(t, root, "new", "repository", "notes", "CatalogApi")
 		if !first {
-			invoke(t, root, "new", "api", "notes", "Catalogo")
+			invoke(t, root, "new", "api", "notes", "Catalog")
 		}
 	}
 }
@@ -1411,14 +1420,14 @@ func TestAPIIntegrationImportCollisions(t *testing.T) {
 			root := tempProject(t)
 			initForTest(t, root)
 			invoke(t, root, "new", "api", "notes", name)
-			file := "features/notes/data/src/commonTest/kotlin/com/ejemplo/notas/features/notes/data/api/" + name + "RemoteDSIntegrationTest.kt"
+			file := "features/notes/data/src/commonTest/kotlin/com/example/notes/features/notes/data/api/" + name + "RemoteDSIntegrationTest.kt"
 			body := string(read(t, root, file))
 			for _, want := range []string{
-				"import com.ejemplo.notas.features.notes.domain.model." + name + " as DomainModel\n",
+				"import com.example.notes.features.notes.domain.model." + name + " as DomainModel\n",
 				"import com.keltam.kore.networking.NetworkError\n",
 				"import io.ktor.http.HttpMethod\n",
 				"import io.ktor.http.HttpStatusCode\n",
-				`val item = DomainModel(text = "Comprar pan")`,
+				`val item = DomainModel(text = "Buy bread")`,
 			} {
 				if !strings.Contains(body, want) {
 					t.Errorf("missing %q in %s", want, file)
@@ -1452,7 +1461,7 @@ func TestScreenDesktopTestAnchor(t *testing.T) {
 			suffix := "        " + tc.block + "\n    }\n}\n"
 			before := prefix + suffix
 			put(t, root, build, before)
-			for _, name := range []string{"Detalle", "Historial"} {
+			for _, name := range []string{"Detail", "History"} {
 				result := invoke(t, root, "new", "screen", "notes", name)
 				got := string(read(t, root, build))
 				if tc.warn {

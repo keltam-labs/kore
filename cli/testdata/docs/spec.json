@@ -5,18 +5,18 @@
       "id": ":apps:main",
       "viewModels": [
         {
-          "name": "com.ejemplo.shell.SessionViewModel",
-          "description": "Coordina la sesión desde la Shell.",
+          "name": "com.example.shell.SessionViewModel",
+          "description": "Coordinates the session from the shell.",
           "dispatchable": true,
           "uiState": {
-            "name": "com.ejemplo.shell.SessionState",
+            "name": "com.example.shell.SessionState",
             "fields": []
           },
           "intents": [
             {
-              "name": "com.ejemplo.shell.SessionIntent.SignOut",
+              "name": "com.example.shell.SessionIntent.SignOut",
               "type": "sign_out",
-              "description": "Solicita cerrar sesión.",
+              "description": "Requests sign-out.",
               "inputSchema": {
                 "$schema": "https://json-schema.org/draft/2020-12/schema",
                 "type": "object",
@@ -27,10 +27,10 @@
               "fields": [],
               "action": {
                 "name": "signOut",
-                "handles": "com.ejemplo.shell.SessionIntent.SignOut",
+                "handles": "com.example.shell.SessionIntent.SignOut",
                 "navigatesTo": [
                   {
-                    "name": "com.ejemplo.routes.LoginRoute",
+                    "name": "com.example.routes.LoginRoute",
                     "type": "login"
                   }
                 ],
@@ -52,31 +52,31 @@
       "id": ":features:notes:ui",
       "viewModels": [
         {
-          "name": "com.ejemplo.notes.NotesViewModel",
-          "description": "Consulta las notas.",
+          "name": "com.example.notes.NotesViewModel",
+          "description": "Fetches notes.",
           "dispatchable": true,
           "uiState": {
-            "name": "com.ejemplo.notes.State",
+            "name": "com.example.notes.State",
             "fields": [
               {
                 "name": "notes",
                 "type": "List<Note>",
-                "description": "Notas cargadas."
+                "description": "Loaded notes."
               }
             ]
           },
           "intents": [
             {
-              "name": "com.ejemplo.notes.NotesIntent.Open",
+              "name": "com.example.notes.NotesIntent.Open",
               "type": "open_note",
-              "description": "Selecciona la nota indicada.",
+              "description": "Selects the specified note.",
               "inputSchema": {
                 "$schema": "https://json-schema.org/draft/2020-12/schema",
                 "type": "object",
                 "properties": {
                   "id": {
                     "type": "integer",
-                    "description": "Identificador de la nota."
+                    "description": "Note ID."
                   },
                   "preview": {
                     "type": "boolean",
@@ -102,15 +102,15 @@
               ],
               "action": {
                 "name": "open",
-                "handles": "com.ejemplo.notes.NotesIntent.Open",
+                "handles": "com.example.notes.NotesIntent.Open",
                 "navigatesTo": [
                   {
-                    "name": "com.ejemplo.routes.DetailRoute",
+                    "name": "com.example.routes.DetailRoute",
                     "type": "detail"
                   }
                 ],
                 "returnsResult": [
-                  "com.ejemplo.routes.NoteResult"
+                  "com.example.routes.NoteResult"
                 ]
               }
             }
@@ -126,26 +126,26 @@
       "substates": [],
       "graphs": [
         {
-          "name": "com.ejemplo.routes.Session",
-          "shell": "com.ejemplo.routes.SessionShell",
+          "name": "com.example.routes.Session",
+          "shell": "com.example.routes.SessionShell",
           "guards": [
-            "com.ejemplo.routes.Auth"
+            "com.example.routes.Auth"
           ],
           "host": "com.keltam.kore.navigation.MainHost",
-          "compactHost": "com.ejemplo.routes.Compact",
+          "compactHost": "com.example.routes.Compact",
           "transition": "com.keltam.kore.navigation.SlideHorizontal"
         }
       ],
       "screens": [
         {
           "route": {
-            "name": "com.ejemplo.routes.NotesRoute",
+            "name": "com.example.routes.NotesRoute",
             "type": "notes"
           },
-          "graph": "com.ejemplo.routes.Session",
+          "graph": "com.example.routes.Session",
           "kind": "Screen",
-          "description": "Consulta la lista de notas.",
-          "viewModel": "com.ejemplo.notes.NotesViewModel",
+          "description": "Displays the list of notes.",
+          "viewModel": "com.example.notes.NotesViewModel",
           "deepLink": "notes",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -155,18 +155,18 @@
             "additionalProperties": false
           },
           "guards": [
-            "com.ejemplo.routes.Auth"
+            "com.example.routes.Auth"
           ]
         },
         {
           "route": {
-            "name": "com.ejemplo.routes.DetailRoute",
+            "name": "com.example.routes.DetailRoute",
             "type": "detail"
           },
-          "graph": "com.ejemplo.routes.Session",
+          "graph": "com.example.routes.Session",
           "kind": "Screen",
-          "description": "Consulta la nota seleccionada.",
-          "viewModel": "com.ejemplo.notes.NotesViewModel",
+          "description": "Displays the selected note.",
+          "viewModel": "com.example.notes.NotesViewModel",
           "deepLink": "notes/{id}",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -174,7 +174,7 @@
             "properties": {
               "id": {
                 "type": "integer",
-                "description": "Identificador de la nota."
+                "description": "Note ID."
               },
               "preview": {
                 "type": "boolean",
@@ -188,8 +188,8 @@
           },
           "shell": null,
           "guards": [
-            "com.ejemplo.routes.Auth",
-            "com.ejemplo.routes.NoteExists"
+            "com.example.routes.Auth",
+            "com.example.routes.NoteExists"
           ]
         }
       ]
@@ -199,14 +199,14 @@
       "viewModels": [],
       "useCases": [
         {
-          "name": "com.ejemplo.notes.LoadNote",
+          "name": "com.example.notes.LoadNote",
           "params": [
             {
               "name": "id",
               "type": "Int"
             }
           ],
-          "result": "com.ejemplo.notes.Note"
+          "result": "com.example.notes.Note"
         }
       ],
       "repositories": [],
@@ -224,7 +224,7 @@
       "substates": [],
       "graphs": [
         {
-          "name": "com.ejemplo.routes.Public",
+          "name": "com.example.routes.Public",
           "host": "com.keltam.kore.navigation.MainHost",
           "guards": []
         }
@@ -232,13 +232,13 @@
       "screens": [
         {
           "route": {
-            "name": "com.ejemplo.routes.LoginRoute",
+            "name": "com.example.routes.LoginRoute",
             "type": "login"
           },
-          "graph": "com.ejemplo.routes.Public",
+          "graph": "com.example.routes.Public",
           "kind": "Screen",
-          "description": "Inicia sesión.",
-          "viewModel": "com.ejemplo.access.LoginViewModel",
+          "description": "Signs in.",
+          "viewModel": "com.example.access.LoginViewModel",
           "deepLink": "login",
           "inputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",

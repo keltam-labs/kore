@@ -1,9 +1,9 @@
 Created: 6
 Modified: 0
-=== features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/detalle/DetalleContract.kt ===
+=== features/my-profile/ui/src/commonMain/kotlin/com/example/notes/features/my_profile/ui/detail/DetailContract.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.ui.detalle
+package com.example.notes.features.my_profile.ui.detail
 
 import com.keltam.kore.Description
 import com.keltam.kore.UiEffect
@@ -12,22 +12,22 @@ import com.keltam.kore.UiState
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class DetalleUiState(
+data class DetailUiState(
     val count: Int = 0,
 ) : UiState
 
 @Serializable
-sealed interface DetalleUiIntent : UiIntent {
+sealed interface DetailUiIntent : UiIntent {
     @Serializable
-    @Description(value = "Incrementa el contador")
-    data object Increment : DetalleUiIntent
+    @Description(value = "Increments the counter")
+    data object Increment : DetailUiIntent
 }
 
-sealed interface DetalleUiEffect : UiEffect
-=== features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/detalle/DetalleScreen.kt ===
+sealed interface DetailUiEffect : UiEffect
+=== features/my-profile/ui/src/commonMain/kotlin/com/example/notes/features/my_profile/ui/detail/DetailScreen.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.ui.detalle
+package com.example.notes.features.my_profile.ui.detail
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,9 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.ejemplo.notas.features.mi_perfil.ui.detalle.DetalleUiIntent as UiIntent
-import com.ejemplo.notas.features.mi_perfil.ui.detalle.DetalleUiState as UiState
-import com.ejemplo.notas.navigation.routes.mi_perfil.DetalleRoute
+import com.example.notes.features.my_profile.ui.detail.DetailUiIntent as UiIntent
+import com.example.notes.features.my_profile.ui.detail.DetailUiState as UiState
+import com.example.notes.navigation.routes.my_profile.DetailRoute
 import com.keltam.kore.KoreScreen
 import com.keltam.kore.compose.ScreenPreview
 import com.keltam.kore.compose.Stateful
@@ -52,17 +52,17 @@ import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.uiState
 import com.keltam.kore.navigation.Main
 
-object DetalleTags {
-    const val INCREMENT = "detalle.increment"
+object DetailTags {
+    const val INCREMENT = "detail.increment"
 }
 
 @KoreScreen(
-    route = DetalleRoute::class,
+    route = DetailRoute::class,
     graph = Main::class,
-    deepLink = "mi-perfil/detalle",
+    deepLink = "my-profile/detail",
 )
 @Composable
-fun DetalleScreen() = Stateful<DetalleViewModel> {
+fun DetailScreen() = Stateful<DetailViewModel> {
     val state by uiState()
     Column(
         modifier = Modifier
@@ -70,41 +70,41 @@ fun DetalleScreen() = Stateful<DetalleViewModel> {
             .padding(all = 24.dp),
         verticalArrangement = Arrangement.spacedBy(space = 8.dp),
     ) {
-        Text(text = "Contador: ${state.count}")
+        Text(text = "Count: ${state.count}")
         Button(
             onClick = {
                 execUiIntent(intent = UiIntent.Increment)
             },
-            modifier = Modifier.testTag(tag = DetalleTags.INCREMENT),
+            modifier = Modifier.testTag(tag = DetailTags.INCREMENT),
         ) {
-            Text(text = "Incrementar")
+            Text(text = "Increment")
         }
     }
 }
 
 @Preview
 @Composable
-private fun DetalleScreenPreview() = MaterialTheme {
+private fun DetailScreenPreview() = MaterialTheme {
     ScreenPreview(uiState = UiState()) {
-        DetalleScreen()
+        DetailScreen()
     }
 }
-=== features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/detalle/DetalleViewModel.kt ===
+=== features/my-profile/ui/src/commonMain/kotlin/com/example/notes/features/my_profile/ui/detail/DetailViewModel.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.ui.detalle
+package com.example.notes.features.my_profile.ui.detail
 
 import androidx.lifecycle.SavedStateHandle
-import com.ejemplo.notas.features.mi_perfil.ui.detalle.DetalleUiEffect as UiEffect
-import com.ejemplo.notas.features.mi_perfil.ui.detalle.DetalleUiIntent as UiIntent
-import com.ejemplo.notas.features.mi_perfil.ui.detalle.DetalleUiState as UiState
+import com.example.notes.features.my_profile.ui.detail.DetailUiEffect as UiEffect
+import com.example.notes.features.my_profile.ui.detail.DetailUiIntent as UiIntent
+import com.example.notes.features.my_profile.ui.detail.DetailUiState as UiState
 import com.keltam.kore.Action
 import com.keltam.kore.KoreModel
 import com.keltam.kore.KoreViewModel
 
 // kore:test viewmodel
 @KoreModel
-class DetalleViewModel(
+class DetailViewModel(
     savedStateHandle: SavedStateHandle,
 ) : KoreViewModel<UiState, UiIntent, UiEffect>(
     savedStateHandle = savedStateHandle,
@@ -117,11 +117,11 @@ class DetalleViewModel(
         }
     }
 }
-=== features/mi-perfil/ui/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/ui/detalle/DetalleViewModelTest.kt ===
+=== features/my-profile/ui/src/commonTest/kotlin/com/example/notes/features/my_profile/ui/detail/DetailViewModelTest.kt ===
 @file:Suppress("ktlint:standard:package-name")
 @file:OptIn(KoreInternalApi::class)
 
-package com.ejemplo.notas.features.mi_perfil.ui.detalle
+package com.example.notes.features.my_profile.ui.detail
 
 import androidx.lifecycle.SavedStateHandle
 import com.keltam.kore.KoreInternalApi
@@ -130,12 +130,12 @@ import com.keltam.kore.test.runKoreTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class DetalleViewModelTest {
+class DetailViewModelTest {
     @Test
-    fun `Dado un contador cuando se incrementa entonces aumenta uno`() = runKoreTest {
-        val vm = detalleViewModel()
+    fun `Given a counter when incremented then its value increases by one`() = runKoreTest {
+        val vm = detailViewModel()
 
-        vm.execUiIntent(intent = DetalleUiIntent.Increment)
+        vm.execUiIntent(intent = DetailUiIntent.Increment)
         awaitIdle(owner = vm)
 
         assertEquals(
@@ -145,20 +145,20 @@ class DetalleViewModelTest {
     }
 }
 
-internal fun detalleViewModel() = DetalleViewModel(savedStateHandle = SavedStateHandle()).also {
+internal fun detailViewModel() = DetailViewModel(savedStateHandle = SavedStateHandle()).also {
     viewModel ->
     viewModel.bindKoreIntents { intent ->
-        dispatchDetalleViewModelIntent(
+        dispatchDetailViewModelIntent(
             viewModel = viewModel,
             intent = intent,
         )
     }
 }
-=== features/mi-perfil/ui/src/desktopTest/kotlin/com/ejemplo/notas/features/mi_perfil/ui/detalle/DetalleScreenTest.kt ===
+=== features/my-profile/ui/src/desktopTest/kotlin/com/example/notes/features/my_profile/ui/detail/DetailScreenTest.kt ===
 @file:Suppress("ktlint:standard:package-name")
 @file:OptIn(ExperimentalTestApi::class)
 
-package com.ejemplo.notas.features.mi_perfil.ui.detalle
+package com.example.notes.features.my_profile.ui.detail
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -173,34 +173,34 @@ import org.koin.dsl.module
 import kotlin.test.AfterTest
 import kotlin.test.Test
 
-class DetalleScreenTest {
+class DetailScreenTest {
     @AfterTest
-    fun cerrarKoin() {
+    fun tearDown() {
         stopKoin()
     }
 
     @Test
-    fun `Dado el contador cuando se pulsa incrementar entonces muestra uno`() = runComposeUiTest {
-        val vm = detalleViewModel()
+    fun `Given a counter when tapping Increment then it shows one`() = runComposeUiTest {
+        val vm = detailViewModel()
         startKoin { modules(modules = module { viewModel { vm } }) }
         setContent {
-            DetalleScreen()
+            DetailScreen()
         }
 
-        onNodeWithTag(testTag = DetalleTags.INCREMENT).performClick()
+        onNodeWithTag(testTag = DetailTags.INCREMENT).performClick()
 
         waitUntil(timeoutMillis = 5_000) { vm.uiState.count == 1 }
-        onNodeWithText(text = "Contador: 1").assertIsDisplayed()
+        onNodeWithText(text = "Count: 1").assertIsDisplayed()
     }
 }
-=== navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/mi_perfil/DetalleRoute.kt ===
+=== navigation/routes/src/commonMain/kotlin/com/example/notes/navigation/routes/my_profile/DetailRoute.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.navigation.routes.mi_perfil
+package com.example.notes.navigation.routes.my_profile
 
 import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description(value = "Línea 1\nLínea \"2\" y \$valor")
-data object DetalleRoute
+@Description(value = "Line 1\nLine \"2\" and \$value")
+data object DetailRoute

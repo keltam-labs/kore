@@ -1,37 +1,37 @@
 Created: 2
 Modified: 0
-=== features/notes/domain/src/commonMain/kotlin/com/ejemplo/notas/features/notes/domain/usecase/EditarUC.kt ===
-package com.ejemplo.notas.features.notes.domain.usecase
+=== features/notes/domain/src/commonMain/kotlin/com/example/notes/features/notes/domain/usecase/EditUC.kt ===
+package com.example.notes.features.notes.domain.usecase
 
 import com.keltam.kore.UseCase
 
 // kore:test usecase v2 params
 @UseCase
-class EditarUC {
+class EditUC {
     data class Params(
         val text: String,
     )
 
     operator fun invoke(params: Params): String = params.text.trim()
 }
-=== features/notes/domain/src/commonTest/kotlin/com/ejemplo/notas/features/notes/domain/usecase/EditarUCTest.kt ===
-package com.ejemplo.notas.features.notes.domain.usecase
+=== features/notes/domain/src/commonTest/kotlin/com/example/notes/features/notes/domain/usecase/EditUCTest.kt ===
+package com.example.notes.features.notes.domain.usecase
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class EditarUCTest {
+class EditUCTest {
     @Test
-    fun `Dado un caso de uso cuando se ejecuta entonces devuelve el texto`() {
-        val useCase = EditarUC()
-        val params = buildEditarParams()
+    fun `Given a use case when invoked then it returns the text`() {
+        val useCase = EditUC()
+        val params = buildEditParams()
         val result = useCase(params = params)
 
         assertEquals(
-            expected = "Listo",
+            expected = "Ready",
             actual = result,
         )
     }
 }
 
-private fun buildEditarParams(text: String = " Listo "): EditarUC.Params = EditarUC.Params(text = text)
+private fun buildEditParams(text: String = " Ready "): EditUC.Params = EditUC.Params(text = text)

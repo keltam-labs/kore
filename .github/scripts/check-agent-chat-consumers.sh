@@ -3,9 +3,9 @@ set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 version=$(sed -n 's/^kore\.version=//p' "$repo/gradle.properties")
-: "${version:?Falta kore.version en gradle.properties}"
+: "${version:?Missing kore.version in gradle.properties}"
 foojay=$(sed -n 's/^[[:space:]]*id("org\.gradle\.toolchains\.foojay-resolver-convention") version "\([^"]*\)".*$/\1/p' "$repo/settings.gradle.kts")
-: "${foojay:?Falta la versión de foojay en settings.gradle.kts}"
+: "${foojay:?Missing foojay version in settings.gradle.kts}"
 project=$(mktemp -d)
 trap 'rm -rf "$project"' EXIT
 
@@ -38,10 +38,10 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "agent-chat-consumers"
-include(":automatico", ":manual")
+include(":automatic", ":manual")
 GRADLE
 
-for mode in automatico manual; do
+for mode in automatic manual; do
     exclusion=
     if [[ "$mode" == manual ]]; then
         exclusion='    exclude("com.keltam.kore.agent.ui.AgentChatKore")'
@@ -61,7 +61,7 @@ plugins {
 kore {
     namedArguments = false
     app()
-    packageName.set("com.ejemplo.chat")
+    packageName.set("com.example.chat")
 $exclusion
 }
 kotlin { jvmToolchain(17) }
@@ -78,8 +78,8 @@ tasks.test {
 GRADLE
 done
 
-cat > automatico/src/test/kotlin/ChatStartup.kt <<'KOTLIN'
-package com.ejemplo.chat
+cat > automatic/src/test/kotlin/ChatStartup.kt <<'KOTLIN'
+package com.example.chat
 
 import org.koin.core.module.Module
 
@@ -87,7 +87,7 @@ internal fun startChatConsumer(bindings: Module) = startKore { modules(bindings)
 KOTLIN
 
 cat > manual/src/test/kotlin/ChatStartup.kt <<'KOTLIN'
-package com.ejemplo.chat
+package com.example.chat
 
 import com.keltam.kore.agent.ui.AgentChatKore
 import com.keltam.kore.agent.ui.koinModule
@@ -101,4 +101,4 @@ internal fun startChatConsumer(bindings: Module) = startKoin {
 }
 KOTLIN
 
-"$repo/gradlew" -p "$project" --console=plain :automatico:test :manual:test
+"$repo/gradlew" -p "$project" --console=plain :automatic:test :manual:test

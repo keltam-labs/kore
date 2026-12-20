@@ -1,4 +1,4 @@
-package com.ejemplo.chat
+package com.example.chat
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -66,7 +66,7 @@ class PublishedChatTest {
         val app = startChatConsumer(
             module {
                 single<SpeechRecognizer> { speech }
-                single<LlmClient> { LlmClient { error("El dictado solo edita el borrador") } }
+                single<LlmClient> { LlmClient { error("Dictation only edits the draft") } }
             },
         )
         var chatOwner: AgentChatOwner? = null
@@ -80,8 +80,8 @@ class PublishedChatTest {
             }
             runOnIdle { chat.execUiIntent(AgentChatUiIntent.StartDictation) }
             waitUntil(timeoutMillis = 5_000) { speech.listenCount == 1 }
-            runOnIdle { speech.emit(SpeechEvent.Final("Nota dictada")) }
-            waitUntil(timeoutMillis = 5_000) { chat.uiState.input == "Nota dictada" }
+            runOnIdle { speech.emit(SpeechEvent.Final("Dictated note")) }
+            waitUntil(timeoutMillis = 5_000) { chat.uiState.input == "Dictated note" }
         } finally {
             chatOwner?.let { owner -> runOnUiThread { owner.viewModelStore.clear() } }
             stopKoin()
@@ -91,9 +91,9 @@ class PublishedChatTest {
     private fun checkPublishedDispatch(replaceScreen: Boolean) = runComposeUiTest {
         var chatOwner: AgentChatOwner? = null
         val args = mutableMapOf<String, JsonElement>()
-        val config = AgentChatConfig(systemPrompt = "Instrucciones de Notas")
+        val config = AgentChatConfig(systemPrompt = "Notes instructions")
         val requests = mutableListOf<LlmRequest>()
-        val response = if (replaceScreen) "La pantalla cambió" else "Nota añadida"
+        val response = if (replaceScreen) "The screen changed" else "Note added"
         val client = LlmClient { request ->
             requests += request
             if (requests.size == 1) {
@@ -118,7 +118,7 @@ class PublishedChatTest {
                 chat = agentChatViewModel(owner)
                 KoreNavHost(NotesRoute)
             }
-            onNodeWithText("Notas: 0").assertIsDisplayed()
+            onNodeWithText("Notes: 0").assertIsDisplayed()
             val screen = driver
                 .screens()
                 .getValue("screens")
@@ -134,8 +134,8 @@ class PublishedChatTest {
             }
             assertEquals(
                 mapOf(
-                    "add-note" to JsonPrimitive("Añade una nota"),
-                    "clear-notes" to JsonPrimitive("Limpia las notas"),
+                    "add-note" to JsonPrimitive("Add a note"),
+                    "clear-notes" to JsonPrimitive("Clear notes"),
                 ),
                 intents,
             )
@@ -161,23 +161,23 @@ class PublishedChatTest {
             val fallback = driver.tools().single { it.name == "kore_dispatch" }.description
             assertEquals(
                 fallback,
-                driver.toolDescription("kore_dispatch", JsonObject(args + ("screen" to JsonPrimitive("anterior")))),
+                driver.toolDescription("kore_dispatch", JsonObject(args + ("screen" to JsonPrimitive("previous")))),
             )
             assertEquals(
-                "Limpia las notas",
+                "Clear notes",
                 driver.toolDescription("kore_dispatch", JsonObject(args + ("type" to JsonPrimitive("clear-notes")))),
             )
             runOnIdle {
-                chat.execUiIntent(AgentChatUiIntent.UpdateInput("Añade una nota"))
+                chat.execUiIntent(AgentChatUiIntent.UpdateInput("Add a note"))
                 chat.execUiIntent(AgentChatUiIntent.Send)
             }
             waitUntil(timeoutMillis = 5_000) { chat.uiState.pendingApproval != null }
             val pending = assertNotNull(chat.uiState.pendingApproval)
-            assertEquals("Añade una nota", pending.description)
-            onNodeWithText("Notas: 0").assertIsDisplayed()
+            assertEquals("Add a note", pending.description)
+            onNodeWithText("Notes: 0").assertIsDisplayed()
             if (replaceScreen) {
                 assertIs<KoreNavigationResult.Navigated>(driver.navigate("notas", "{}").outcome)
-                onNodeWithText("Notas: 0").assertIsDisplayed()
+                onNodeWithText("Notes: 0").assertIsDisplayed()
                 val current = driver
                     .screens()
                     .getValue("screens")
@@ -212,9 +212,9 @@ class PublishedChatTest {
             assertNull(chat.uiState.pendingApproval)
             assertNull(chat.uiState.error)
             assertEquals(AgentChatItem.Assistant(response), chat.uiState.items.last())
-            onNodeWithText(if (replaceScreen) "Notas: 0" else "Notas: 1").assertIsDisplayed()
+            onNodeWithText(if (replaceScreen) "Notes: 0" else "Notes: 1").assertIsDisplayed()
         } finally {
-            // Sin esperar a la inactividad: si el cuerpo falló a mitad de turno, la limpieza no debe colgarse.
+            // Skip the idle wait so cleanup cannot hang if the test fails midway through a turn.
             chatOwner?.let { owner ->
                 runOnUiThread { owner.viewModelStore.clear() }
             }
@@ -255,7 +255,7 @@ class PublishedChatTest {
                                 LlmStopReason.ToolUse,
                             )
                         } else {
-                            LlmResponse(listOf(LlmBlock.Text("Respuesta inesperada")), LlmStopReason.EndTurn)
+                            LlmResponse(listOf(LlmBlock.Text("Unexpected response")), LlmStopReason.EndTurn)
                         }
                     }
                 }
@@ -270,7 +270,7 @@ class PublishedChatTest {
                 chat = agentChatViewModel(owner)
                 KoreNavHost(NotesRoute)
             }
-            onNodeWithText("Notas: 0").assertIsDisplayed()
+            onNodeWithText("Notes: 0").assertIsDisplayed()
             val screen = driver
                 .screens()
                 .getValue("screens")
@@ -283,7 +283,7 @@ class PublishedChatTest {
                 put("json", JsonObject(emptyMap()))
             }
             runOnIdle {
-                // Clear borra el paso inmediatamente después de publicar su resultado.
+                // Clear removes the step immediately after publishing its result.
                 observer = CoroutineScope(Dispatchers.Unconfined).launch {
                     chat.uiStateFlow.collect { state ->
                         state.items.filterIsInstance<AgentChatItem.Step>().singleOrNull()?.let {
@@ -291,7 +291,7 @@ class PublishedChatTest {
                         }
                     }
                 }
-                chat.execUiIntent(AgentChatUiIntent.UpdateInput("Añade una nota"))
+                chat.execUiIntent(AgentChatUiIntent.UpdateInput("Add a note"))
                 chat.execUiIntent(AgentChatUiIntent.Send)
             }
             waitUntil(timeoutMillis = 5_000) { chat.uiState.pendingApproval != null }
@@ -301,10 +301,10 @@ class PublishedChatTest {
             waitUntil(timeoutMillis = 5_000) { entered.isCompleted }
             runOnIdle {
                 chat.execUiIntent(stop)
-                chat.execUiIntent(AgentChatUiIntent.UpdateInput("Repite"))
+                chat.execUiIntent(AgentChatUiIntent.UpdateInput("Repeat"))
                 chat.execUiIntent(AgentChatUiIntent.Send)
             }
-            waitUntil(timeoutMillis = 5_000) { chat.uiState.input == "Repite" }
+            waitUntil(timeoutMillis = 5_000) { chat.uiState.input == "Repeat" }
             runOnIdle {
                 assertTrue(chat.uiState.running)
                 assertEquals(1, requests.size)
@@ -319,7 +319,7 @@ class PublishedChatTest {
             }
 
             waitUntil(timeoutMillis = 5_000) { !chat.uiState.running }
-            onNodeWithText("Notas: 1").assertIsDisplayed()
+            onNodeWithText("Notes: 1").assertIsDisplayed()
             runOnIdle {
                 assertEquals(1, requests.size)
                 assertEquals(KoreAgentToolStatus.Succeeded, observedStatuses.last())
@@ -334,7 +334,7 @@ class PublishedChatTest {
                             .single()
                             .status,
                     )
-                    assertEquals("Repite", chat.uiState.input)
+                    assertEquals("Repeat", chat.uiState.input)
                 }
             }
         } finally {

@@ -1,9 +1,9 @@
 Created: 6
 Modified: 0
-=== features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/notedetail/NoteDetailContract.kt ===
+=== features/my-profile/ui/src/commonMain/kotlin/com/example/notes/features/my_profile/ui/notedetail/NoteDetailContract.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.ui.notedetail
+package com.example.notes.features.my_profile.ui.notedetail
 
 import com.keltam.kore.Description
 import com.keltam.kore.UiEffect
@@ -19,15 +19,15 @@ data class NoteDetailUiState(
 @Serializable
 sealed interface NoteDetailUiIntent : UiIntent {
     @Serializable
-    @Description(value = "Incrementa el contador")
+    @Description(value = "Increments the counter")
     data object Increment : NoteDetailUiIntent
 }
 
 sealed interface NoteDetailUiEffect : UiEffect
-=== features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/notedetail/NoteDetailScreen.kt ===
+=== features/my-profile/ui/src/commonMain/kotlin/com/example/notes/features/my_profile/ui/notedetail/NoteDetailScreen.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.ui.notedetail
+package com.example.notes.features.my_profile.ui.notedetail
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,9 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.ejemplo.notas.features.mi_perfil.ui.notedetail.NoteDetailUiIntent as UiIntent
-import com.ejemplo.notas.features.mi_perfil.ui.notedetail.NoteDetailUiState as UiState
-import com.ejemplo.notas.navigation.routes.mi_perfil.NoteDetailRoute
+import com.example.notes.features.my_profile.ui.notedetail.NoteDetailUiIntent as UiIntent
+import com.example.notes.features.my_profile.ui.notedetail.NoteDetailUiState as UiState
+import com.example.notes.navigation.routes.my_profile.NoteDetailRoute
 import com.keltam.kore.KoreScreen
 import com.keltam.kore.compose.ScreenPreview
 import com.keltam.kore.compose.Stateful
@@ -59,7 +59,7 @@ object NoteDetailTags {
 @KoreScreen(
     route = NoteDetailRoute::class,
     graph = Main::class,
-    deepLink = "mi-perfil/note-detail/{id}/{note-title}",
+    deepLink = "my-profile/note-detail/{id}/{note-title}",
 )
 @Composable
 fun NoteDetailScreen() = Stateful<NoteDetailViewModel> {
@@ -70,14 +70,14 @@ fun NoteDetailScreen() = Stateful<NoteDetailViewModel> {
             .padding(all = 24.dp),
         verticalArrangement = Arrangement.spacedBy(space = 8.dp),
     ) {
-        Text(text = "Contador: ${state.count}")
+        Text(text = "Count: ${state.count}")
         Button(
             onClick = {
                 execUiIntent(intent = UiIntent.Increment)
             },
             modifier = Modifier.testTag(tag = NoteDetailTags.INCREMENT),
         ) {
-            Text(text = "Incrementar")
+            Text(text = "Increment")
         }
     }
 }
@@ -89,15 +89,15 @@ private fun NoteDetailScreenPreview() = MaterialTheme {
         NoteDetailScreen()
     }
 }
-=== features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/notedetail/NoteDetailViewModel.kt ===
+=== features/my-profile/ui/src/commonMain/kotlin/com/example/notes/features/my_profile/ui/notedetail/NoteDetailViewModel.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.ui.notedetail
+package com.example.notes.features.my_profile.ui.notedetail
 
 import androidx.lifecycle.SavedStateHandle
-import com.ejemplo.notas.features.mi_perfil.ui.notedetail.NoteDetailUiEffect as UiEffect
-import com.ejemplo.notas.features.mi_perfil.ui.notedetail.NoteDetailUiIntent as UiIntent
-import com.ejemplo.notas.features.mi_perfil.ui.notedetail.NoteDetailUiState as UiState
+import com.example.notes.features.my_profile.ui.notedetail.NoteDetailUiEffect as UiEffect
+import com.example.notes.features.my_profile.ui.notedetail.NoteDetailUiIntent as UiIntent
+import com.example.notes.features.my_profile.ui.notedetail.NoteDetailUiState as UiState
 import com.keltam.kore.Action
 import com.keltam.kore.KoreModel
 import com.keltam.kore.KoreViewModel
@@ -117,11 +117,11 @@ class NoteDetailViewModel(
         }
     }
 }
-=== features/mi-perfil/ui/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/ui/notedetail/NoteDetailViewModelTest.kt ===
+=== features/my-profile/ui/src/commonTest/kotlin/com/example/notes/features/my_profile/ui/notedetail/NoteDetailViewModelTest.kt ===
 @file:Suppress("ktlint:standard:package-name")
 @file:OptIn(KoreInternalApi::class)
 
-package com.ejemplo.notas.features.mi_perfil.ui.notedetail
+package com.example.notes.features.my_profile.ui.notedetail
 
 import androidx.lifecycle.SavedStateHandle
 import com.keltam.kore.KoreInternalApi
@@ -132,7 +132,7 @@ import kotlin.test.assertEquals
 
 class NoteDetailViewModelTest {
     @Test
-    fun `Dado un contador cuando se incrementa entonces aumenta uno`() = runKoreTest {
+    fun `Given a counter when incremented then its value increases by one`() = runKoreTest {
         val vm = noteDetailViewModel()
 
         vm.execUiIntent(intent = NoteDetailUiIntent.Increment)
@@ -154,11 +154,11 @@ internal fun noteDetailViewModel() = NoteDetailViewModel(savedStateHandle = Save
         )
     }
 }
-=== features/mi-perfil/ui/src/desktopTest/kotlin/com/ejemplo/notas/features/mi_perfil/ui/notedetail/NoteDetailScreenTest.kt ===
+=== features/my-profile/ui/src/desktopTest/kotlin/com/example/notes/features/my_profile/ui/notedetail/NoteDetailScreenTest.kt ===
 @file:Suppress("ktlint:standard:package-name")
 @file:OptIn(ExperimentalTestApi::class)
 
-package com.ejemplo.notas.features.mi_perfil.ui.notedetail
+package com.example.notes.features.my_profile.ui.notedetail
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -175,12 +175,12 @@ import kotlin.test.Test
 
 class NoteDetailScreenTest {
     @AfterTest
-    fun cerrarKoin() {
+    fun tearDown() {
         stopKoin()
     }
 
     @Test
-    fun `Dado el contador cuando se pulsa incrementar entonces muestra uno`() = runComposeUiTest {
+    fun `Given a counter when tapping Increment then it shows one`() = runComposeUiTest {
         val vm = noteDetailViewModel()
         startKoin { modules(modules = module { viewModel { vm } }) }
         setContent {
@@ -190,13 +190,13 @@ class NoteDetailScreenTest {
         onNodeWithTag(testTag = NoteDetailTags.INCREMENT).performClick()
 
         waitUntil(timeoutMillis = 5_000) { vm.uiState.count == 1 }
-        onNodeWithText(text = "Contador: 1").assertIsDisplayed()
+        onNodeWithText(text = "Count: 1").assertIsDisplayed()
     }
 }
-=== navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/mi_perfil/NoteDetailRoute.kt ===
+=== navigation/routes/src/commonMain/kotlin/com/example/notes/navigation/routes/my_profile/NoteDetailRoute.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.navigation.routes.mi_perfil
+package com.example.notes.navigation.routes.my_profile
 
 import com.keltam.kore.Description
 import kotlinx.serialization.SerialName

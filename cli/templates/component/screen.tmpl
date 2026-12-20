@@ -56,7 +56,7 @@ fun {{.Name}}Screen() = Stateful<{{.Name}}ViewModel> {
             .padding(all = 24.dp),
         verticalArrangement = Arrangement.spacedBy(space = 8.dp),
     ) {
-        {{if .Example}}Text(text = "Notas")
+        {{if .Example}}Text(text = "Notes")
         OutlinedTextField(
             value = state.draft,
             onValueChange = {
@@ -64,7 +64,7 @@ fun {{.Name}}Screen() = Stateful<{{.Name}}ViewModel> {
             },
             modifier = Modifier.testTag(tag = NotesTags.DRAFT),
             label = {
-                Text(text = "Nueva nota")
+                Text(text = "New note")
             },
         )
         Button(
@@ -74,19 +74,19 @@ fun {{.Name}}Screen() = Stateful<{{.Name}}ViewModel> {
             modifier = Modifier.testTag(tag = NotesTags.ADD),
             enabled = state.draft.isNotBlank(),
         ) {
-            Text(text = "Agregar")
+            Text(text = "Add")
         }
         state.notes.forEach {
             Text(text = it)
         }
-        {{else}}Text(text = "Contador: ${state.count}")
+        {{else}}Text(text = "Count: ${state.count}")
         Button(
             onClick = {
                 execUiIntent(intent = UiIntent.Increment)
             },
             modifier = Modifier.testTag(tag = {{.Name}}Tags.INCREMENT),
         ) {
-            Text(text = "Incrementar")
+            Text(text = "Increment")
         }
         {{end}}
     }
@@ -95,7 +95,7 @@ fun {{.Name}}Screen() = Stateful<{{.Name}}ViewModel> {
 @Preview
 @Composable
 private fun {{.Name}}ScreenPreview() = {{or ($imports.Alias .Theme) (shortName .Theme)}} {
-    ScreenPreview(uiState = UiState({{if .Example}}notes = listOf(element = "Comprar pan"){{end}})) {
+    ScreenPreview(uiState = UiState({{if .Example}}notes = listOf(element = "Buy bread"){{end}})) {
         {{.Name}}Screen()
     }
 }

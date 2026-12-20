@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# En local, ejecuta antes ./gradlew publishToMavenLocal -Pkore.ios=false.
+# For local runs, first run ./gradlew publishToMavenLocal -Pkore.ios=false.
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 version=$(sed -n 's/^kore\.version=//p' "$repo/gradle.properties")
-: "${version:?Falta kore.version en gradle.properties}"
+: "${version:?Missing kore.version in gradle.properties}"
 foojay=$(sed -n 's/^[[:space:]]*id("org\.gradle\.toolchains\.foojay-resolver-convention") version "\([^"]*\)".*$/\1/p' "$repo/settings.gradle.kts")
-: "${foojay:?Falta la versión de foojay en settings.gradle.kts}"
+: "${foojay:?Missing foojay version in settings.gradle.kts}"
 project=$(mktemp -d)
 trap 'rm -rf "$project"' EXIT
 
@@ -62,12 +62,12 @@ dependencies { implementation(project(":core:archive")) }
 
 tasks.register<JavaExec>("checkSync") {
     classpath = sourceSets["main"].runtimeClasspath
-    mainClass.set("com.ejemplo.notas.data.NotesCallsKt")
+    mainClass.set("com.example.notes.data.NotesCallsKt")
 }
 GRADLE
 
 cat > "$archive/src/main/kotlin/ArchiveRepositoryImpl.kt" <<'KOTLIN'
-package com.ejemplo.archivo
+package com.example.archive
 
 import com.keltam.kore.Repository
 import com.keltam.kore.sync.QueueKey
@@ -87,10 +87,10 @@ class ArchiveRepositoryImpl : ArchiveRepository {
 KOTLIN
 
 cat > "$data/src/main/kotlin/NotesCalls.kt" <<'KOTLIN'
-package com.ejemplo.notas.data
+package com.example.notes.data
 
-import com.ejemplo.archivo.ArchiveRepository
-import com.ejemplo.archivo.Mutations
+import com.example.archive.ArchiveRepository
+import com.example.archive.Mutations
 import com.keltam.kore.Repository
 import com.keltam.kore.generated.KoreModule__ccore_carchive
 import com.keltam.kore.generated.KoreModule__cfeatures_cnotes_cdata
@@ -153,8 +153,8 @@ private suspend fun checkOverlap(expected: Boolean, first: Call, second: Call) =
 }
 
 fun main() = runBlocking {
-    // Los dos módulos incluyen la misma instancia de koreSyncModule. Koin aplana los includes
-    // en un conjunto: con allowOverride(false), registrar el single dos veces rompería el arranque.
+    // Both modules include the same koreSyncModule instance. Koin flattens includes into a set.
+    // With allowOverride(false), registering the singleton twice would break startup.
     val application = koinApplication {
         allowOverride(false)
         modules(KoreModule__cfeatures_cnotes_cdata.module, KoreModule__ccore_carchive.module)

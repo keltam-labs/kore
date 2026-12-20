@@ -5,9 +5,9 @@ import kotlin.test.assertEquals
 
 class {{.Name}}RepositoryImplTest {
     @Test
-    fun `Dado un repositorio vacio cuando se agrega un texto entonces aparece en la lista`() {
+    fun `Given an empty repository when adding text then it appears in the list`() {
         val repository = {{.Name}}RepositoryImpl()
-        val text = "Comprar pan"
+        val text = "Buy bread"
 
         repository.add(text = text)
 

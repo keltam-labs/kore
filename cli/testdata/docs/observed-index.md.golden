@@ -10,7 +10,7 @@
 
 ### Public
 
-`com.ejemplo.routes.Public`
+`com.example.routes.Public`
 
 - Shell: —
 - Guards: —
@@ -20,19 +20,19 @@
 
 ### Session
 
-`com.ejemplo.routes.Session`
+`com.example.routes.Session`
 
-- Shell: SessionShell (`com.ejemplo.routes.SessionShell`)
-- Guards: Auth (`com.ejemplo.routes.Auth`)
+- Shell: SessionShell (`com.example.routes.SessionShell`)
+- Guards: Auth (`com.example.routes.Auth`)
 - Host: com.keltam.kore.navigation.MainHost
-- Compact host: com.ejemplo.routes.Compact
+- Compact host: com.example.routes.Compact
 - Transition: com.keltam.kore.navigation.SlideHorizontal
 
 ## Navigation overview
 
 ```mermaid
 flowchart LR
-  n0["com.ejemplo.shell.SessionViewModel"]
+  n0["com.example.shell.SessionViewModel"]
   n1["Start"]
   n2["DetailRoute"]
   n3["LoginRoute"]
@@ -46,11 +46,11 @@ flowchart LR
 
 ### Public flow
 
-`com.ejemplo.routes.Public`
+`com.example.routes.Public`
 
 ```mermaid
 flowchart LR
-  n0["com.ejemplo.shell.SessionViewModel"]
+  n0["com.example.shell.SessionViewModel"]
   n1["DetailRoute"]
   n2["LoginRoute"]
   n0 --> |"signOut"| n2
@@ -59,7 +59,7 @@ flowchart LR
 
 ### Session flow
 
-`com.ejemplo.routes.Session`
+`com.example.routes.Session`
 
 ```mermaid
 flowchart LR

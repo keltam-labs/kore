@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Publica antes en Maven local con ./gradlew publishToMavenLocal -Pkore.ios=false.
-# --kmp prueba también Android Host, Desktop, JS y Wasm. --kmp-ios añade iOS y requiere la publicación con kore.ios=true.
+# First publish to Maven Local with ./gradlew publishToMavenLocal -Pkore.ios=false.
+# --kmp also tests Android Host, Desktop, JS and Wasm. --kmp-ios adds iOS and requires publishing with kore.ios=true.
 case "${1:-}" in
     "") multiplatform=false; ios=false ;;
     --kmp) multiplatform=true; ios=false ;;
     --kmp-ios) multiplatform=true; ios=true ;;
-    *) printf 'Uso: %s [--kmp | --kmp-ios]\n' "$0" >&2; exit 2 ;;
+    *) printf 'Usage: %s [--kmp | --kmp-ios]\n' "$0" >&2; exit 2 ;;
 esac
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 version=$(sed -n 's/^kore\.version=//p' "$repo/gradle.properties")
-: "${version:?Falta kore.version en gradle.properties}"
+: "${version:?Missing kore.version in gradle.properties}"
 foojay=$(sed -n 's/^[[:space:]]*id("org\.gradle\.toolchains\.foojay-resolver-convention") version "\([^"]*\)".*$/\1/p' "$repo/settings.gradle.kts")
-: "${foojay:?Falta la versión de foojay en settings.gradle.kts}"
+: "${foojay:?Missing foojay version in settings.gradle.kts}"
 project=$(mktemp -d)
 trap 'rm -rf "$project"' EXIT
 
@@ -49,7 +49,7 @@ rootProject.name = "networking-consumer"
 include(":features:notes:data", ":apps:main")
 GRADLE
 
-# KSP y el plugin de Kore agotan la Metaspace por defecto (384 MiB): se usan los jvmargs del repo.
+# Use the repository's jvmargs because KSP and the Kore plugin exceed the default Metaspace limit (384 MiB).
 grep -E '^(org\.gradle\.jvmargs|kotlin\.daemon\.jvmargs)=' "$repo/gradle.properties" > gradle.properties
 
 if "$multiplatform"; then
@@ -63,8 +63,8 @@ if "$multiplatform"; then
     printf 'android.useAndroidX=true\n' >> gradle.properties
     mkdir -p apps/main/karma.config.d
     cp "$repo/fixtures/app/karma.config.d/import-meta.js" apps/main/karma.config.d/
-    # app() agrega kore-compose: el módulo de la app necesita el plugin de Compose para empaquetar skiko en js y
-    # wasmJs. Los plugins se declaran en la raíz para que los módulos compartan su classloader.
+    # app() adds kore-compose. The app module needs the Compose plugin to bundle skiko for js and
+    # wasmJs. Declare plugins at the root so modules share a classloader.
     cat > build.gradle.kts <<'GRADLE'
 plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false
@@ -104,7 +104,7 @@ kotlin { jvmToolchain(17) }
 kore { namedArguments = false }
 GRADLE
     if "$multiplatform"; then
-        namespace="com.ejemplo.notas.${module##*/}"
+        namespace="com.example.notes.${module##*/}"
         cat >> "$module/build.gradle.kts" <<GRADLE
 kotlin {
     android {
@@ -129,7 +129,7 @@ kotlin {
 GRADLE
         if [[ "$module" == apps/main ]]; then
             cat >> "$module/build.gradle.kts" <<'GRADLE'
-// Sin binario ejecutable en js y wasmJs no hay tests de UI que configurar ahí.
+// The js and wasmJs targets have no executable binary, so there are no UI tests to configure.
 tasks.matching { it.name.startsWith("checkComposeUiTestConfiguration") }.configureEach { enabled = false }
 GRADLE
         fi
@@ -147,7 +147,7 @@ kore {
     app()
     networking()
     testing()
-    packageName.set("com.ejemplo.notas")
+    packageName.set("com.example.notes")
 }
 dependencies {
     add("$main_scope", project(":features:notes:data"))
@@ -155,7 +155,7 @@ dependencies {
 }
 GRADLE
 cat > "features/notes/data/src/$main_set/kotlin/NotesRemote.kt" <<'KOTLIN'
-package com.ejemplo.notas.data
+package com.example.notes.data
 
 import com.keltam.kore.RemoteDS
 import com.keltam.kore.networking.Body
@@ -208,7 +208,7 @@ KOTLIN
 
 mapper_file="features/notes/data/src/$main_set/kotlin/NoteMappers.kt"
 cat > "$mapper_file" <<'KOTLIN'
-package com.ejemplo.notas.data
+package com.example.notes.data
 
 import com.keltam.kore.networking.DtoMapper
 import kotlinx.serialization.Serializable
@@ -222,15 +222,15 @@ KOTLIN
 
 mkdir -p "apps/main/src/$test_set/kotlin"
 cat > "apps/main/src/$test_set/kotlin/NetworkingConsumerTest.kt" <<'KOTLIN'
-package com.ejemplo.notas
+package com.example.notes
 
-import com.ejemplo.notas.data.Clients
-import com.ejemplo.notas.data.Draft
-import com.ejemplo.notas.data.Note
-import com.ejemplo.notas.data.NotesRemoteDS
-import com.ejemplo.notas.data.NumbersRemoteDS
-import com.ejemplo.notas.data.STATUS
-import com.ejemplo.notas.data.numbers
+import com.example.notes.data.Clients
+import com.example.notes.data.Draft
+import com.example.notes.data.Note
+import com.example.notes.data.NotesRemoteDS
+import com.example.notes.data.NumbersRemoteDS
+import com.example.notes.data.STATUS
+import com.example.notes.data.numbers
 import com.keltam.kore.output.Output
 import com.keltam.kore.test.fakeHttpClient
 import io.ktor.client.HttpClient
@@ -267,7 +267,7 @@ class NetworkingConsumerTest {
                     assertEquals("{\"text\":\"draft\"}", request.body.toByteArray().decodeToString())
                     respond("{\"text\":\"written\"}", headers = headers)
                 }
-                else -> error("Petición inesperada: ${request.method} ${request.url}")
+                else -> error("Unexpected request: ${request.method} ${request.url}")
             }
         }
         val application = koinApplication {
@@ -301,13 +301,13 @@ fi
 "$repo/gradlew" -p "$project" --console=plain "${tasks[@]}"
 
 if ! "$multiplatform"; then
-    # Cambia solo el archivo de los mappers y reutiliza las salidas de KSP.
-    sed 's/NoteDto/NoteDtoActualizado/g' "$mapper_file" > "$mapper_file.tmp"
+    # Change only the mapper file and reuse KSP outputs.
+    sed 's/NoteDto/UpdatedNoteDto/g' "$mapper_file" > "$mapper_file.tmp"
     mv "$mapper_file.tmp" "$mapper_file"
     "$repo/gradlew" -p "$project" --console=plain :apps:main:test
-    generated=features/notes/data/build/generated/ksp/main/kotlin/com/ejemplo/notas/data/NotesRemoteDSImpl.kt
-    if ! grep -Fq '.body<NoteDtoActualizado>()' "$generated"; then
-        echo 'KSP no regeneró NotesRemoteDSImpl con el tipo actualizado del mapper' >&2
+    generated=features/notes/data/build/generated/ksp/main/kotlin/com/example/notes/data/NotesRemoteDSImpl.kt
+    if ! grep -Fq '.body<UpdatedNoteDto>()' "$generated"; then
+        echo 'KSP failed to regenerate NotesRemoteDSImpl with the updated mapper type' >&2
         exit 1
     fi
 fi

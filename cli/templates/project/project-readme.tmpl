@@ -1,24 +1,25 @@
 # {{.Project}}
 
-Proyecto Kotlin Multiplatform con Kore {{.KoreVersion}}.
+A Kotlin Multiplatform project using Kore {{.KoreVersion}}.
 
-- Compilar y probar con `./gradlew spotlessCheck build`. En Linux agrega `-Pkore.ios=false`.
-- Ejecutar pruebas unitarias, de UI y de integración con `./gradlew desktopTest testAndroidHostTest`.
-- Abrir Desktop con `./gradlew :apps:main:run`.
-- Instalar Android con `./gradlew :apps:main:androidApp:installDebug` y abrir la app en un dispositivo o emulador.
-- Para iOS, abre `apps/main/iosApp/iosApp.xcodeproj` en Xcode y selecciona un simulador ARM64. Para un dispositivo físico configura tu equipo de firma en Xcode.
-{{if .Web}}- Abrir Web con `./gradlew :apps:main:wasmJsBrowserDevelopmentRun` o `./gradlew :apps:main:jsBrowserDevelopmentRun`.
+- Build and test with `./gradlew spotlessCheck build`. On Linux, add `-Pkore.ios=false`.
+- Run unit, UI and integration tests with `./gradlew desktopTest testAndroidHostTest`.
+- Launch the desktop app with `./gradlew :apps:main:run`.
+- Install the Android app with `./gradlew :apps:main:androidApp:installDebug` and open it on a device or emulator.
+- For iOS, open `apps/main/iosApp/iosApp.xcodeproj` in Xcode and select an ARM64 simulator.
+  To run on a physical device, configure your signing team in Xcode.
+{{if .Web}}- Launch the web app with `./gradlew :apps:main:wasmJsBrowserDevelopmentRun` or `./gradlew :apps:main:jsBrowserDevelopmentRun`.
 {{end}}
-Necesitas un JDK 17, Android SDK 37.1, Xcode para iOS y Chrome o Chromium para los tests Web.
-{{if .MavenLocal}} Gradle resuelve Kore desde Maven Local.
+You need JDK 17, Android SDK 37.1, Xcode for iOS and Chrome or Chromium for web tests.
+{{if .MavenLocal}}Gradle resolves Kore from Maven Local.
 {{else}}
-La suscripción da acceso de lectura al repositorio privado `keltam-labs/kore`. Define `keltam.gpr.user`
-y `keltam.gpr.token` en `~/.gradle/gradle.properties`. Usa un *personal access token (classic)*
-con `read:packages` del usuario que tiene ese acceso.
+Your subscription grants read access to the private `keltam-labs/kore` repository. Set `keltam.gpr.user`
+and `keltam.gpr.token` in `~/.gradle/gradle.properties`. Use a *personal access token (classic)*
+with the `read:packages` scope from the account that has access.
 
-En CI, configura el secreto `KORE_PACKAGES_TOKEN` con ese token y la variable `KORE_PACKAGES_USER`
-con su usuario.
+In CI, set the `KORE_PACKAGES_TOKEN` secret to that token and the `KORE_PACKAGES_USER` variable
+to the corresponding username.
 {{end}}
-Si agregas una API, configura su URL base en `core/network`.
+If you add an API, configure its base URL in `core/network`.
 
-Consulta [AGENTS.md](AGENTS.md) para la estructura de módulos y sus convenciones.
+See [AGENTS.md](AGENTS.md) for the module structure and conventions.

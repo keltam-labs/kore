@@ -18,13 +18,13 @@ import kotlin.test.assertEquals
 
 class {{.Name}}ViewModelTest {
     @Test
-    {{if .Example}}fun `Dado un borrador cuando se agrega entonces aparece la nota`() = runKoreTest {
+    {{if .Example}}fun `Given a draft when added then the note appears`() = runKoreTest {
         val notes = buildNotesItems()
         val text = notes.single()
         val repository = mock<NotesRepository>()
         everySuspend { repository.add(text = text) } returns Unit
         everySuspend { repository.list() } returns notes
-    {{else}}fun `Dado un contador cuando se incrementa entonces aumenta uno`() = runKoreTest {
+    {{else}}fun `Given a counter when incremented then its value increases by one`() = runKoreTest {
     {{end}}    val vm = {{lowerFirst .Name}}ViewModel({{if .Example}}repository = repository{{end}})
 {{if .Example}}        vm.execUiIntent(intent = {{.Name}}UiIntent.Edit(text = text))
         awaitIdle(owner = vm)

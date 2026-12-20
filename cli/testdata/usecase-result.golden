@@ -1,36 +1,36 @@
 Created: 2
 Modified: 0
-=== features/notes/domain/src/commonMain/kotlin/com/ejemplo/notas/features/notes/domain/usecase/CargarUC.kt ===
-package com.ejemplo.notas.features.notes.domain.usecase
+=== features/notes/domain/src/commonMain/kotlin/com/example/notes/features/notes/domain/usecase/LoadUC.kt ===
+package com.example.notes.features.notes.domain.usecase
 
 import com.keltam.kore.UseCase
 
 // kore:test usecase v2 result
 @UseCase
-class CargarUC {
+class LoadUC {
     data class Result(
         val text: String,
     )
 
-    operator fun invoke(): Result = Result(text = "Listo")
+    operator fun invoke(): Result = Result(text = "Ready")
 }
-=== features/notes/domain/src/commonTest/kotlin/com/ejemplo/notas/features/notes/domain/usecase/CargarUCTest.kt ===
-package com.ejemplo.notas.features.notes.domain.usecase
+=== features/notes/domain/src/commonTest/kotlin/com/example/notes/features/notes/domain/usecase/LoadUCTest.kt ===
+package com.example.notes.features.notes.domain.usecase
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class CargarUCTest {
+class LoadUCTest {
     @Test
-    fun `Dado un caso de uso cuando se ejecuta entonces devuelve el texto`() {
-        val useCase = CargarUC()
+    fun `Given a use case when invoked then it returns the text`() {
+        val useCase = LoadUC()
         val result = useCase()
 
         assertEquals(
-            expected = buildCargarResult(),
+            expected = buildLoadResult(),
             actual = result,
         )
     }
 }
 
-private fun buildCargarResult(text: String = "Listo"): CargarUC.Result = CargarUC.Result(text = text)
+private fun buildLoadResult(text: String = "Ready"): LoadUC.Result = LoadUC.Result(text = text)

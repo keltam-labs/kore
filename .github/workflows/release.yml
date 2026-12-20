@@ -1,10 +1,10 @@
 name: Release
 
-# Un tag vX.Y.Z sobre un commit de main publica todos los artefactos con la versión X.Y.Z en GitHub Packages.
-# Primero, cli-build valida el formato y el commit del tag, comprueba la versión, prueba y empaqueta la CLI.
-# Luego, publish publica Kore en macOS para incluir iOS, que build-macos de ci.yml prueba en cada PR y en main.
-# Por último, cli-release descarga los paquetes, los adjunta al Release y publica el tag cli/vX.Y.Z.
-# Si cli-release falla, se puede relanzar solo ese job mientras esté disponible el artefacto.
+# A vX.Y.Z tag on a main commit publishes all artifacts to GitHub Packages as version X.Y.Z.
+# cli-build validates the tag format, commit and CLI version, then tests and packages the CLI.
+# publish runs on macOS to include iOS.
+# cli-release downloads the packages, attaches them to the release and pushes the cli/vX.Y.Z tag. Rerun that job alone
+# if it fails while the artifact is still available.
 on:
   push:
     tags: ['v*.*.*']
@@ -12,9 +12,8 @@ on:
 permissions:
   contents: read
 
-# Un release a la vez y sin cancelar el que corre: cortarlo a mitad de la subida dejaría la versión publicada a medias
-# (por ejemplo, si se borra un tag y se vuelve a empujar mientras corre). GitHub deja uno solo en espera: si llega un
-# tercero, el que esperaba se cancela y hay que relanzarlo.
+# Finish each release before starting another. Canceling mid-upload could leave a partial release if someone recreates
+# a tag. GitHub keeps one pending run. A third run cancels the pending one, which must then be restarted.
 concurrency:
   group: release
   cancel-in-progress: false
@@ -25,47 +24,47 @@ jobs:
     permissions:
       contents: read
     steps:
-      # Historia completa: el checkout por defecto baja solo el commit del tag y sin origin/main no hay con qué
-      # comparar. git merge-base trabaja con referencias locales, sin guardar las credenciales del checkout.
+      # Fetch full history to compare the tagged commit against origin/main. git merge-base uses local refs without
+      # storing checkout credentials.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      # El glob v*.*.* también deja pasar v1.2.3.4, vx.y.z o v1.0.0-rc1, y la versión sale del nombre del tag.
-      - name: Validar el tag
+      # The v*.*.* glob also matches v1.2.3.4, vx.y.z and v1.0.0-rc1. The tag determines the version.
+      - name: Validate the tag
         run: |
           if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::El tag $GITHUB_REF_NAME no tiene la forma vX.Y.Z"
+            echo "::error::Tag $GITHUB_REF_NAME must match vX.Y.Z"
             exit 1
           fi
-      # GitHub Packages no deja volver a subir una versión: un tag puesto en una rama de trabajo ocuparía el número
-      # con código que no pasó por main.
-      - name: Comprobar que el tag está en main
+      # GitHub Packages rejects duplicate versions. A tag on a feature branch would reserve the version for code
+      # outside main.
+      - name: Check that the tag is on main
         run: |
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::El tag $GITHUB_REF_NAME apunta a un commit que no está en main"
+            echo "::error::Tag $GITHUB_REF_NAME points to a commit outside main"
             exit 1
           fi
       - uses: actions/setup-go@v6
         with:
           go-version-file: cli/go.mod
           cache: false
-      - name: Comprobar la versión de la CLI
+      - name: Check the CLI version
         working-directory: cli
         run: |
           version="${GITHUB_REF_NAME#v}"
           default_version=$(go run ./cmd/kore version)
           if [[ "$default_version" != "kore $version" ]]; then
-            echo "::error::La CLI declara '$default_version' en cli/cli.go y el tag exige 'kore $version'"
+            echo "::error::cli/cli.go declares '$default_version' but the tag requires 'kore $version'"
             exit 1
           fi
-      - name: Revisar y probar la CLI
+      - name: Vet and test the CLI
         working-directory: cli
         run: |
           go vet ./...
           go test ./...
-      # Cada archivo contiene el ejecutable con el mismo nombre en todas las plataformas.
-      - name: Compilar y empaquetar la CLI
+      # Use the same executable name in every platform archive.
+      - name: Build and package the CLI
         working-directory: cli
         run: |
           version="${GITHUB_REF_NAME#v}"
@@ -89,18 +88,18 @@ jobs:
           done
           cd dist
           sha256sum *.tar.gz *.zip > checksums.txt
-      - name: Subir los paquetes de la CLI
+      - name: Upload CLI packages
         uses: actions/upload-artifact@v7
         with:
-          name: paquetes-cli
+          name: cli-packages
           path: cli/dist/
           if-no-files-found: error
 
   publish:
     needs: cli-build
-    # El runner propio de la Mac de Pablo: compila iOS y no gasta los minutos de macOS del plan privado.
+    # The self-hosted Mac builds iOS without consuming hosted macOS minutes.
     runs-on: [self-hosted, kore]
-    # Compilar y probar con iOS tarda unos 45 minutos y subir todos los artefactos puede tomar más de una hora.
+    # Building and testing with iOS takes about 45 minutes. Uploading all artifacts can take over an hour.
     timeout-minutes: 240
     permissions:
       contents: read
@@ -112,42 +111,41 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          # El último queda como JAVA_HOME y corre el daemon: lint de Android exige Java 21 (kore-speech-whisper).
+          # The last JDK sets JAVA_HOME and runs the daemon. Android lint requires Java 21 for kore-speech-whisper.
           java-version: |
             17
             21
-      # v5 y no v6: ver el comentario de setup-gradle en ci.yml.
+      # See ci.yml for the reason to stay on setup-gradle v5.
       - uses: gradle/actions/setup-gradle@v5
         with:
-          # El runner propio conserva su GRADLE_USER_HOME entre corridas: la caché de Actions sobra.
+          # The self-hosted runner keeps GRADLE_USER_HOME across runs, so we can skip the Actions cache.
           cache-disabled: true
-      # Compilar, probar y armar las publicaciones (POM y metadatos) va en una invocación aparte de la subida: con
-      # org.gradle.parallel, en una sola invocación un módulo puede subir su versión mientras los tests de otro
-      # todavía corren y después fallan. GitHub Packages no deja volver a subir una versión, así que nada sube
-      # hasta que todo pasó. publishToMavenLocal solo escribe en el ~/.m2 del runner. kore.ios=true va explícito para
-      # no depender de gradle.properties; el plugin de publicación igual se niega a subir sin iOS.
-      # Las tareas de la raíz incluyen el plugin, su marcador y las dos herramientas de estilo en ambas publicaciones.
-      - name: Compilar y probar
+      # Build, test and prepare POMs and metadata before uploading. With org.gradle.parallel, a single invocation could
+      # publish one module before another fails its tests. GitHub Packages rejects duplicate versions.
+      # publishToMavenLocal writes only to the runner's ~/.m2. Set kore.ios=true independently of gradle.properties.
+      # The publishing plugin also requires iOS.
+      # Root tasks include the plugin, its marker and both style tools in both publications.
+      - name: Build and test
         run: ./gradlew build publishToMavenLocal -Pkore.version="${GITHUB_REF_NAME#v}" -Pkore.ios=true --console=plain
-      # Reutiliza lo que compiló el paso anterior. Un fallo de red a mitad de la subida igual deja la versión
-      # publicada a medias: GitHub Packages no deja volver a subirla, así que se publica la versión siguiente.
+      # Reuse the previous build. A network failure during upload can still leave a partial release. Publish the next
+      # version if that happens.
       #
-      # GitHub Packages puede tardar más de 30 s en responder una subida. Con los plazos por defecto de Gradle (30 s),
-      # Gradle reintenta un PUT que el servidor ya guardó, recibe un 409 y corta el release: le pasó a la v0.1.0. Por
-      # eso los plazos de red son de 5 minutos, y la subida va sin paralelismo, de a una publicación.
-      - name: Publicar Kore y el plugin de Gradle
+      # GitHub Packages can take over 30 seconds to acknowledge an upload. With the default timeout, Gradle retried a
+      # successful PUT and received HTTP 409 during the v0.1.0 release. Allow five minutes and upload one publication
+      # at a time.
+      - name: Publish Kore and the Gradle plugin
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: >-
           ./gradlew publish -Pkore.version="${GITHUB_REF_NAME#v}" -Pkore.ios=true --console=plain --no-parallel
           -Dorg.gradle.internal.http.connectionTimeout=300000 -Dorg.gradle.internal.http.socketTimeout=300000
-      # Los reportes de tests quedan como artefacto si algo falla, como en los jobs de ci.yml.
-      - name: Subir los reportes de tests
+      # Keep test reports on failure, as in ci.yml.
+      - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: reportes-tests-${{ github.job }}
+          name: test-reports-${{ github.job }}
           path: |
             **/build/reports/tests/
             **/build/test-results/
@@ -160,12 +158,12 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - name: Descargar los paquetes de la CLI
+      - name: Download CLI packages
         uses: actions/download-artifact@v7
         with:
-          name: paquetes-cli
+          name: cli-packages
           path: cli/dist
-      - name: Adjuntar los binarios al release
+      - name: Attach binaries to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -181,13 +179,13 @@ jobs:
               found { print }
               END { if (!found) exit 1 }
             ' CHANGELOG.md); then
-              echo "::error::No se encontró la sección ## [$version] en CHANGELOG.md"
+              echo "::error::Missing section ## [$version] in CHANGELOG.md"
               exit 1
             fi
             gh release create "$GITHUB_REF_NAME" --verify-tag --title "Kore $version" --notes "$notes"
           fi
           gh release upload "$GITHUB_REF_NAME" cli/dist/*.tar.gz cli/dist/*.zip cli/dist/checksums.txt --clobber
-      # El prefijo cli/ identifica el módulo Go dentro del repositorio.
-      # Empujar el commit directamente permite reintentar si el tag ya apunta al mismo commit.
-      - name: Publicar el tag del módulo Go
+      # The cli/ prefix identifies the Go module. Pushing the commit directly allows retries when the tag already
+      # points to it.
+      - name: Push the Go module tag
         run: git push origin "HEAD:refs/tags/cli/$GITHUB_REF_NAME"

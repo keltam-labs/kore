@@ -9,7 +9,7 @@ internal data class {{.Name}}Dto(
     val text: String,
 )
 
-{{/* ktlint une el constructor a la firma siempre que quepa. */ -}}
+{{/* ktlint keeps the constructor on the signature line when it fits. */ -}}
 {{$signature := printf "internal fun %sDto.to%s() =" .Name .Name -}}
 {{$call := printf "%s(text = text)" .Name -}}
 @DtoMapper

@@ -138,7 +138,7 @@ compose.desktop {
     }
 }
 {{end}}{{if and .Web (or $ui $app)}}
-// Los tests de UI de Compose corren en escritorio.
+// Compose UI tests run on desktop.
 
 tasks.matching { it.name.startsWith(prefix = "checkComposeUiTestConfiguration") }.configureEach { enabled = false }
 {{end}}

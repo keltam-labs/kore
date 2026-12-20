@@ -1,6 +1,6 @@
 Created: 5
 Modified: 2
-=== features/mi-perfil/data/build.gradle.kts ===
+=== features/my-profile/data/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
@@ -21,7 +21,7 @@ kotlin {
     jvmToolchain(jdkVersion = 17)
 
     android {
-        namespace = "com.ejemplo.notas.features.mi_perfil.data"
+        namespace = "com.example.notes.features.my_profile.data"
         compileSdk {
             version = release(
                 version = libs.versions.android.compileSdk
@@ -54,7 +54,7 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":features:mi-perfil:domain"))
+            implementation(project(":features:my-profile:domain"))
             // kore:dependencies
         }
         commonTest.dependencies {
@@ -64,15 +64,14 @@ kotlin {
         }
     }
 }
-=== features/mi-perfil/data/karma.config.d/import-meta.js ===
-// kotlinx-io, que llega con Ktor, lee `import.meta` en su código de Node. En el navegador ese código no corre, pero
-// karma carga el bundle de los tests como script clásico, donde `import.meta` no se puede ni escribir: el bundle
-// entero falla al cargarse. Aquí se reemplaza por un objeto vacío.
+=== features/my-profile/data/karma.config.d/import-meta.js ===
+// kotlinx-io, a Ktor dependency, reads `import.meta` in its Node code. Browsers skip that code, but Karma
+// loads the test bundle as a classic script, so even parsing `import.meta` fails. Replace it with an empty object.
 ;(function (config) {
     const webpack = require("webpack");
     config.webpack.plugins.push(new webpack.DefinePlugin({ "import.meta": "({})" }));
 })(config);
-=== features/mi-perfil/domain/build.gradle.kts ===
+=== features/my-profile/domain/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
@@ -88,7 +87,7 @@ kotlin {
     jvmToolchain(jdkVersion = 17)
 
     android {
-        namespace = "com.ejemplo.notas.features.mi_perfil.domain"
+        namespace = "com.example.notes.features.my_profile.domain"
         compileSdk {
             version = release(
                 version = libs.versions.android.compileSdk
@@ -127,7 +126,7 @@ kotlin {
         }
     }
 }
-=== features/mi-perfil/ui/build.gradle.kts ===
+=== features/my-profile/ui/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
@@ -150,7 +149,7 @@ kotlin {
     jvmToolchain(jdkVersion = 17)
 
     android {
-        namespace = "com.ejemplo.notas.features.mi_perfil.ui"
+        namespace = "com.example.notes.features.my_profile.ui"
         compileSdk {
             version = release(
                 version = libs.versions.android.compileSdk
@@ -183,7 +182,7 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            implementation(project(":features:mi-perfil:domain"))
+            implementation(project(":features:my-profile:domain"))
             implementation(project(":navigation:routes"))
             implementation(libs.compose.material3)
             implementation(libs.compose.foundation)
@@ -202,13 +201,12 @@ kotlin {
     }
 }
 
-// Los tests de UI de Compose corren en escritorio.
+// Compose UI tests run on desktop.
 
 tasks.matching { it.name.startsWith(prefix = "checkComposeUiTestConfiguration") }.configureEach { enabled = false }
-=== features/mi-perfil/ui/karma.config.d/import-meta.js ===
-// kotlinx-io, que llega con Ktor, lee `import.meta` en su código de Node. En el navegador ese código no corre, pero
-// karma carga el bundle de los tests como script clásico, donde `import.meta` no se puede ni escribir: el bundle
-// entero falla al cargarse. Aquí se reemplaza por un objeto vacío.
+=== features/my-profile/ui/karma.config.d/import-meta.js ===
+// kotlinx-io, a Ktor dependency, reads `import.meta` in its Node code. Browsers skip that code, but Karma
+// loads the test bundle as a classic script, so even parsing `import.meta` fails. Replace it with an empty object.
 ;(function (config) {
     const webpack = require("webpack");
     config.webpack.plugins.push(new webpack.DefinePlugin({ "import.meta": "({})" }));
@@ -227,7 +225,7 @@ plugins {
 }
 
 kore {
-    packageName.set("com.ejemplo.notas")
+    packageName.set("com.example.notes")
 }
 
 val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
@@ -236,7 +234,7 @@ kotlin {
     jvmToolchain(jdkVersion = 17)
 
     android {
-        namespace = "com.ejemplo.notas"
+        namespace = "com.example.notes"
         compileSdk {
             version = release(
                 version = libs.versions.android.compileSdk
@@ -288,9 +286,9 @@ kotlin {
             implementation(project(":features:notes:domain"))
             implementation(project(":features:notes:data"))
             implementation(project(":features:notes:ui"))
-            implementation(project(":features:mi-perfil:domain"))
-            implementation(project(":features:mi-perfil:data"))
-            implementation(project(":features:mi-perfil:ui"))
+            implementation(project(":features:my-profile:domain"))
+            implementation(project(":features:my-profile:data"))
+            implementation(project(":features:my-profile:ui"))
             // kore:features
         }
         commonTest.dependencies {
@@ -314,11 +312,11 @@ kotlin {
 
 compose.desktop {
     application {
-        mainClass = "com.ejemplo.notas.MainKt"
+        mainClass = "com.example.notes.MainKt"
     }
 }
 
-// Los tests de UI de Compose corren en escritorio.
+// Compose UI tests run on desktop.
 
 tasks.matching { it.name.startsWith(prefix = "checkComposeUiTestConfiguration") }.configureEach { enabled = false }
 === settings.gradle.kts ===
@@ -365,13 +363,13 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Notas"
+rootProject.name = "Notes"
 include(":apps:main", ":apps:main:androidApp", ":core:network", ":navigation:routes")
 include(":features:notes:domain")
 include(":features:notes:data")
 include(":features:notes:ui")
 include(":features:notes:fixture")
-include(":features:mi-perfil:domain")
-include(":features:mi-perfil:data")
-include(":features:mi-perfil:ui")
+include(":features:my-profile:domain")
+include(":features:my-profile:data")
+include(":features:my-profile:ui")
 // kore:features

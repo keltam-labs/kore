@@ -1,7 +1,7 @@
 Created: 6
 Modified: 0
-=== features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/historial/HistorialContract.kt ===
-package com.ejemplo.notas.features.notes.ui.historial
+=== features/notes/ui/src/commonMain/kotlin/com/example/notes/features/notes/ui/history/HistoryContract.kt ===
+package com.example.notes.features.notes.ui.history
 
 import com.keltam.kore.Description
 import com.keltam.kore.UiEffect
@@ -10,20 +10,20 @@ import com.keltam.kore.UiState
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class HistorialUiState(
+data class HistoryUiState(
     val count: Int = 0,
 ) : UiState
 
 @Serializable
-sealed interface HistorialUiIntent : UiIntent {
+sealed interface HistoryUiIntent : UiIntent {
     @Serializable
-    @Description(value = "Incrementa el contador")
-    data object Increment : HistorialUiIntent
+    @Description(value = "Increments the counter")
+    data object Increment : HistoryUiIntent
 }
 
-sealed interface HistorialUiEffect : UiEffect
-=== features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/historial/HistorialScreen.kt ===
-package com.ejemplo.notas.features.notes.ui.historial
+sealed interface HistoryUiEffect : UiEffect
+=== features/notes/ui/src/commonMain/kotlin/com/example/notes/features/notes/ui/history/HistoryScreen.kt ===
+package com.example.notes.features.notes.ui.history
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,27 +38,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.ejemplo.notas.features.notes.ui.historial.HistorialUiIntent as UiIntent
-import com.ejemplo.notas.features.notes.ui.historial.HistorialUiState as UiState
-import com.ejemplo.notas.navigation.routes.Session
-import com.ejemplo.notas.navigation.routes.notes.HistorialRoute
+import com.example.notes.features.notes.ui.history.HistoryUiIntent as UiIntent
+import com.example.notes.features.notes.ui.history.HistoryUiState as UiState
+import com.example.notes.navigation.routes.Session
+import com.example.notes.navigation.routes.notes.HistoryRoute
 import com.keltam.kore.KoreScreen
 import com.keltam.kore.compose.ScreenPreview
 import com.keltam.kore.compose.Stateful
 import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.uiState
 
-object HistorialTags {
-    const val INCREMENT = "historial.increment"
+object HistoryTags {
+    const val INCREMENT = "history.increment"
 }
 
 @KoreScreen(
-    route = HistorialRoute::class,
+    route = HistoryRoute::class,
     graph = Session::class,
-    deepLink = "notes/historial",
+    deepLink = "notes/history",
 )
 @Composable
-fun HistorialScreen() = Stateful<HistorialViewModel> {
+fun HistoryScreen() = Stateful<HistoryViewModel> {
     val state by uiState()
     Column(
         modifier = Modifier
@@ -66,39 +66,39 @@ fun HistorialScreen() = Stateful<HistorialViewModel> {
             .padding(all = 24.dp),
         verticalArrangement = Arrangement.spacedBy(space = 8.dp),
     ) {
-        Text(text = "Contador: ${state.count}")
+        Text(text = "Count: ${state.count}")
         Button(
             onClick = {
                 execUiIntent(intent = UiIntent.Increment)
             },
-            modifier = Modifier.testTag(tag = HistorialTags.INCREMENT),
+            modifier = Modifier.testTag(tag = HistoryTags.INCREMENT),
         ) {
-            Text(text = "Incrementar")
+            Text(text = "Increment")
         }
     }
 }
 
 @Preview
 @Composable
-private fun HistorialScreenPreview() = MaterialTheme {
+private fun HistoryScreenPreview() = MaterialTheme {
     ScreenPreview(uiState = UiState()) {
-        HistorialScreen()
+        HistoryScreen()
     }
 }
-=== features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/historial/HistorialViewModel.kt ===
-package com.ejemplo.notas.features.notes.ui.historial
+=== features/notes/ui/src/commonMain/kotlin/com/example/notes/features/notes/ui/history/HistoryViewModel.kt ===
+package com.example.notes.features.notes.ui.history
 
 import androidx.lifecycle.SavedStateHandle
-import com.ejemplo.notas.features.notes.ui.historial.HistorialUiEffect as UiEffect
-import com.ejemplo.notas.features.notes.ui.historial.HistorialUiIntent as UiIntent
-import com.ejemplo.notas.features.notes.ui.historial.HistorialUiState as UiState
+import com.example.notes.features.notes.ui.history.HistoryUiEffect as UiEffect
+import com.example.notes.features.notes.ui.history.HistoryUiIntent as UiIntent
+import com.example.notes.features.notes.ui.history.HistoryUiState as UiState
 import com.keltam.kore.Action
 import com.keltam.kore.KoreModel
 import com.keltam.kore.KoreViewModel
 
 // kore:test viewmodel
 @KoreModel
-class HistorialViewModel(
+class HistoryViewModel(
     savedStateHandle: SavedStateHandle,
 ) : KoreViewModel<UiState, UiIntent, UiEffect>(
     savedStateHandle = savedStateHandle,
@@ -111,10 +111,10 @@ class HistorialViewModel(
         }
     }
 }
-=== features/notes/ui/src/commonTest/kotlin/com/ejemplo/notas/features/notes/ui/historial/HistorialViewModelTest.kt ===
+=== features/notes/ui/src/commonTest/kotlin/com/example/notes/features/notes/ui/history/HistoryViewModelTest.kt ===
 @file:OptIn(KoreInternalApi::class)
 
-package com.ejemplo.notas.features.notes.ui.historial
+package com.example.notes.features.notes.ui.history
 
 import androidx.lifecycle.SavedStateHandle
 import com.keltam.kore.KoreInternalApi
@@ -123,12 +123,12 @@ import com.keltam.kore.test.runKoreTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class HistorialViewModelTest {
+class HistoryViewModelTest {
     @Test
-    fun `Dado un contador cuando se incrementa entonces aumenta uno`() = runKoreTest {
-        val vm = historialViewModel()
+    fun `Given a counter when incremented then its value increases by one`() = runKoreTest {
+        val vm = historyViewModel()
 
-        vm.execUiIntent(intent = HistorialUiIntent.Increment)
+        vm.execUiIntent(intent = HistoryUiIntent.Increment)
         awaitIdle(owner = vm)
 
         assertEquals(
@@ -138,19 +138,19 @@ class HistorialViewModelTest {
     }
 }
 
-internal fun historialViewModel() = HistorialViewModel(savedStateHandle = SavedStateHandle()).also {
+internal fun historyViewModel() = HistoryViewModel(savedStateHandle = SavedStateHandle()).also {
     viewModel ->
     viewModel.bindKoreIntents { intent ->
-        dispatchHistorialViewModelIntent(
+        dispatchHistoryViewModelIntent(
             viewModel = viewModel,
             intent = intent,
         )
     }
 }
-=== features/notes/ui/src/desktopTest/kotlin/com/ejemplo/notas/features/notes/ui/historial/HistorialScreenTest.kt ===
+=== features/notes/ui/src/desktopTest/kotlin/com/example/notes/features/notes/ui/history/HistoryScreenTest.kt ===
 @file:OptIn(ExperimentalTestApi::class)
 
-package com.ejemplo.notas.features.notes.ui.historial
+package com.example.notes.features.notes.ui.history
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -165,32 +165,32 @@ import org.koin.dsl.module
 import kotlin.test.AfterTest
 import kotlin.test.Test
 
-class HistorialScreenTest {
+class HistoryScreenTest {
     @AfterTest
-    fun cerrarKoin() {
+    fun tearDown() {
         stopKoin()
     }
 
     @Test
-    fun `Dado el contador cuando se pulsa incrementar entonces muestra uno`() = runComposeUiTest {
-        val vm = historialViewModel()
+    fun `Given a counter when tapping Increment then it shows one`() = runComposeUiTest {
+        val vm = historyViewModel()
         startKoin { modules(modules = module { viewModel { vm } }) }
         setContent {
-            HistorialScreen()
+            HistoryScreen()
         }
 
-        onNodeWithTag(testTag = HistorialTags.INCREMENT).performClick()
+        onNodeWithTag(testTag = HistoryTags.INCREMENT).performClick()
 
         waitUntil(timeoutMillis = 5_000) { vm.uiState.count == 1 }
-        onNodeWithText(text = "Contador: 1").assertIsDisplayed()
+        onNodeWithText(text = "Count: 1").assertIsDisplayed()
     }
 }
-=== navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/notes/HistorialRoute.kt ===
-package com.ejemplo.notas.navigation.routes.notes
+=== navigation/routes/src/commonMain/kotlin/com/example/notes/navigation/routes/notes/HistoryRoute.kt ===
+package com.example.notes.navigation.routes.notes
 
 import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description(value = "Updates the screen named Historial")
-data object HistorialRoute
+@Description(value = "Updates the screen named History")
+data object HistoryRoute

@@ -1,2 +1,2 @@
 {"host":"com.keltam.kore.navigation.MainHost","from":null,"to":{"type":"notes","arguments":{}},"cause":"DeepLink","moment":"2026-01-01T12:00:00Z"}
-{"host":"com.keltam.kore.navigation.MainHost","from":{"type":"detail","arguments":{"id":7}},"to":{"type":"login","arguments":{}},"cause":"GuardRedirect","moment":"2026-01-01T12:00:01Z","viewModel":"com.ejemplo.notes.NotesViewModel","action":"open"}
+{"host":"com.keltam.kore.navigation.MainHost","from":{"type":"detail","arguments":{"id":7}},"to":{"type":"login","arguments":{}},"cause":"GuardRedirect","moment":"2026-01-01T12:00:01Z","viewModel":"com.example.notes.NotesViewModel","action":"open"}

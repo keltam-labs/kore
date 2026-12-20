@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 
 class {{.Name}}RepositoryIntegrationTest {
     @Test
-    fun `Dado un almacen vacio cuando se agrega un elemento entonces se recupera al consultar`() = runTest {
+    fun `Given an empty store when adding an item then the list contains it`() = runTest {
         val items = build{{.Name}}Items()
         val store = {{.Name}}StoreImpl()
         val repository = {{.Name}}RepositoryImpl(store = store)

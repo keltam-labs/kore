@@ -11,7 +11,7 @@ import kotlin.test.assertEquals
 
 class {{.Name}}RepositoryImplTest {
     @Test
-    fun `Dado un texto cuando se guarda y consulta entonces se delega en el almacen`() = runTest {
+    fun `Given text when saving and listing then the repository delegates to the store`() = runTest {
         val items = build{{.Name}}Items()
         val text = items.single()
         val store = mock<{{.Name}}Store>()

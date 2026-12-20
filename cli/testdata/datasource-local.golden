@@ -1,9 +1,9 @@
 Created: 2
 Modified: 0
-=== features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/datasource/CacheLocalDS.kt ===
+=== features/my-profile/data/src/commonMain/kotlin/com/example/notes/features/my_profile/data/datasource/CacheLocalDS.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.data.datasource
+package com.example.notes.features.my_profile.data.datasource
 
 import com.keltam.kore.LocalDS
 
@@ -12,17 +12,17 @@ import com.keltam.kore.LocalDS
 class CacheLocalDS {
     fun read(): List<String> = emptyList()
 }
-=== features/mi-perfil/data/src/commonTest/kotlin/com/ejemplo/notas/features/mi_perfil/data/datasource/CacheLocalDSTest.kt ===
+=== features/my-profile/data/src/commonTest/kotlin/com/example/notes/features/my_profile/data/datasource/CacheLocalDSTest.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
-package com.ejemplo.notas.features.mi_perfil.data.datasource
+package com.example.notes.features.my_profile.data.datasource
 
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
 class CacheLocalDSTest {
     @Test
-    fun `Dada una fuente nueva cuando se consulta entonces empieza vacia`() {
+    fun `Given a new data source when queried then it is empty`() {
         val source = CacheLocalDS()
 
         val items = source.read()

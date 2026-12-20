@@ -563,7 +563,7 @@ El job `build-macos` corre solo por ejecución manual e incluye iOS. El release 
 El [workflow del sitio](.github/workflows/pages.yml) publica la guía desde `main` en el repositorio
 público `keltam-labs/docs`, bajo `kore/`.
 
-Si un job falla, los reportes de tests quedan como artefacto `reportes-tests-<job>` durante 7 días, en la pestaña
+Si un job falla, los reportes de tests quedan como artefacto `test-reports-<job>` durante 7 días, en la pestaña
 *Summary* del run; el release hace lo mismo.
 
 [Dependabot](.github/dependabot.yml) propone las subidas una vez al mes: las acciones de los workflows en un PR, y
