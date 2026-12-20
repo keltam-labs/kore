@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { diagnosticMatcher } from '../src/lib/diagnostic-search.mjs';
+import { diagnosticText } from '../src/lib/diagnostic-text.mjs';
 
-const { diagnostics } = JSON.parse(readFileSync(new URL('../src/data/diagnostics.json', import.meta.url), 'utf8'));
+const catalog = JSON.parse(readFileSync(new URL('../src/data/diagnostics.json', import.meta.url), 'utf8'));
+const diagnostics = catalog.diagnostics.map((entry) => diagnosticText(entry, 'es'));
 const matchers = diagnostics.map(({ message }) => diagnosticMatcher(message));
 const find = (query) => diagnostics.filter((_, index) => matchers[index](query));
 
@@ -56,7 +58,7 @@ test('givenDispatchAndContextErrors_whenSearching_thenFindsOneCorrectionPerMessa
 	]) {
 		const matches = find(`[Kore] ${message}`);
 		assert.equal(matches.length, 1, message);
-		assert.match(matches[0].anchor, /^kore-[a-f0-9]{12}$/);
+		assert.match(matches[0].id, /^kore-d\d{4}$/);
 	}
 });
 
@@ -96,4 +98,21 @@ test('encuentra los diagnósticos de E3 del compilador y del plugin de Gradle', 
 test('encuentra el aviso de Mokkery con la versión y la indicación del plugin', () => {
 	const message = '[Kore] Mokkery desactivado: requiere Kotlin 2.5.x, el proyecto usa 2.4.21. Para silenciar el aviso usa kore { mocks = false }.';
 	assert.deepEqual(find(message).map(({ group }) => group), ['Mocks']);
+});
+
+test('el enlace publicado del caso de uso y su id llevan al mismo diagnóstico', () => {
+	const entry = diagnostics.find(({ legacyAnchor }) => legacyAnchor === 'kore-e7c78b507995');
+	assert.equal(entry.id, 'kore-d0166');
+	assert.deepEqual(find('[Kore] @UseCase CreateTask debe llamarse <Base>UC'), [entry]);
+	const anchors = diagnostics.flatMap(({ id, legacyAnchor }) => legacyAnchor ? [id, legacyAnchor] : [id]);
+	assert.equal(new Set(anchors).size, anchors.length);
+});
+
+test('elige el idioma por campo y conserva ambos enlaces al cambiar el mensaje', () => {
+	const { id, legacyAnchor, es } = catalog.diagnostics[0];
+	const entry = { id, legacyAnchor, es, en: { message: '[Kore] A <name>' } };
+	assert.deepEqual(diagnosticText(entry, 'es'), { id, legacyAnchor, ...es });
+	assert.deepEqual(diagnosticText(entry, 'en'), { id, legacyAnchor, ...es, message: entry.en.message });
+	assert.ok(diagnosticMatcher(diagnosticText(entry, 'en').message)('[Kore] A Demo'));
+	assert.deepEqual(diagnosticText({ es }, 'en'), es);
 });

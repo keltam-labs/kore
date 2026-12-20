@@ -7,8 +7,9 @@ import (
 	"testing"
 )
 
-func TestGivenDriverCatalog_whenUsingFallback_thenAppToolsMatch(t *testing.T) {
-	data, err := os.ReadFile("testdata/driver-tools.json")
+func driverCatalog(t *testing.T, path string) map[string]bridgeTool {
+	t.Helper()
+	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,14 +24,29 @@ func TestGivenDriverCatalog_whenUsingFallback_thenAppToolsMatch(t *testing.T) {
 			byName[tool.Name] = tool
 		}
 	}
+	return byName
+}
+
+func TestDriverFallbackDescriptions(t *testing.T) {
+	byName := driverCatalog(t, "testdata/driver-tools.json")
+	for _, fallback := range appTools {
+		if byName[fallback.name].Description != fallback.description {
+			t.Errorf("descripción distinta: %s", fallback.name)
+		}
+	}
+}
+
+func TestGivenDriverCatalog_whenUsingFallback_thenAppToolsMatch(t *testing.T) {
+	byName := driverCatalog(t, "testdata/contracts/driver-tools.json")
 	if len(byName) != len(appTools) {
 		t.Fatalf("catálogo: %v", byName)
 	}
 	for _, fallback := range appTools {
 		tool, ok := byName[fallback.name]
-		if !ok || tool.Description != fallback.description {
+		if !ok {
 			t.Fatalf("herramienta distinta: %s", fallback.name)
 		}
+		delete(byName, fallback.name)
 		var schema map[string]any
 		if err := json.Unmarshal(tool.InputSchema, &schema); err != nil {
 			t.Fatal(err)

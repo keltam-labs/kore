@@ -33,6 +33,24 @@ import kotlin.test.assertTrue
 
 class KoreMcpTest {
     @Test
+    fun givenBridgeErrorCodes_whenSerialized_thenMatchTheProtocol() {
+        assertEquals(
+            expected = listOf(
+                "busy",
+                "forbidden",
+                "invalid_call",
+                "invalid_hello",
+                "timed_out",
+                "tool_failed",
+                "unauthorized",
+                "unsupported_protocol",
+                "wrong_project",
+            ),
+            actual = BridgeErrorCode.entries.map { it.wire }.sorted(),
+        )
+    }
+
+    @Test
     fun givenSuspendedReply_whenSendTimesOut_thenSessionFailsAndPermitIsReleased() = runTest {
         val calls = Semaphore(
             permits = 1,

@@ -131,7 +131,7 @@ private val navigateInputs = ToolInputs("type" to stringSchema, "json" to jsonSc
 private val backInputs = ToolInputs(host = true)
 
 private fun unknownTool(name: String) = KoreDriverException(
-    code = "unknown_tool",
+    code = DriverErrorCode.UnknownTool.wire,
     message = "La herramienta «$name» no existe",
 )
 
@@ -302,7 +302,7 @@ internal suspend fun KoreDriver.executeTool(
 }
 
 private fun invalidArguments() = KoreDriverException(
-    code = "invalid_arguments",
+    code = DriverErrorCode.InvalidArguments.wire,
     message = "Los argumentos no coinciden con el esquema de la herramienta",
 )
 
@@ -468,7 +468,11 @@ private suspend fun KoreDriverNavigationResult.toDriverJson(driver: KoreDriver):
         }
         is KoreNavigationResult.Failed -> result.error.toDriverJson()
         is KoreNavigationResult.InvalidArguments -> {
-            val code = if (result.violations.any { it.rule == "json" }) "decoding" else "validation"
+            val code = if (result.violations.any { it.rule == "json" }) {
+                DriverErrorCode.Decoding.wire
+            } else {
+                DriverErrorCode.Validation.wire
+            }
             KoreDriverException(
                 code = code,
                 message = result.violations.joinToString { "${it.field}: ${it.message}" },
@@ -476,7 +480,7 @@ private suspend fun KoreDriverNavigationResult.toDriverJson(driver: KoreDriver):
         }
         KoreNavigationResult.UnknownLink, KoreNavigationResult.UnknownRoute ->
             KoreDriverException(
-                code = "unknown_route",
+                code = DriverErrorCode.UnknownRoute.wire,
                 message = "La ruta solicitada no está registrada",
             ).toDriverJson()
     }

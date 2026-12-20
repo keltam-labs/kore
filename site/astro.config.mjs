@@ -8,9 +8,9 @@ import { tutorialSteps } from './src/data/tutorial-steps.mjs';
 
 const base = '/kore';
 const errorsPath = `${base}/referencia/errores`;
-/** @type {{ diagnostics: { anchor: string }[] }} */
+/** @type {{ diagnostics: { id: string, legacyAnchor?: string }[] }} */
 const catalog = JSON.parse(readFileSync(new URL('./src/data/diagnostics.json', import.meta.url), 'utf8'));
-const diagnosticAnchors = new Set(catalog.diagnostics.map(({ anchor }) => anchor));
+const diagnosticAnchors = new Set(catalog.diagnostics.flatMap(({ id, legacyAnchor }) => legacyAnchor ? [id, legacyAnchor] : [id]));
 
 const sidebar = [
 	{

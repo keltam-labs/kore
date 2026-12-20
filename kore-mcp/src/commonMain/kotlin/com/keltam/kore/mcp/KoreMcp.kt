@@ -230,7 +230,7 @@ public fun startKoreMcp(
                                             message = BridgeMessage(
                                                 id = request.id,
                                                 error = BridgeError(
-                                                    code = "busy",
+                                                    code = BridgeErrorCode.Busy.wire,
                                                     message = "Demasiadas llamadas pendientes",
                                                 ),
                                             ),
@@ -294,7 +294,7 @@ internal fun KoreDriver.bridgeCatalog(): BridgeMessage {
         BridgeMessage(
             type = "spec",
             error = BridgeError(
-                code = "forbidden",
+                code = BridgeErrorCode.Forbidden.wire,
                 message = error.message.orEmpty(),
             ),
             tools = tools,

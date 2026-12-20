@@ -21,6 +21,20 @@ import kotlinx.serialization.json.contentOrNull
 internal const val BRIDGE_PROTOCOL = 3
 internal val bridgeJson = Json { ignoreUnknownKeys = true }
 
+internal enum class BridgeErrorCode(
+    val wire: String,
+) {
+    Busy(wire = "busy"),
+    Forbidden(wire = "forbidden"),
+    InvalidCall(wire = "invalid_call"),
+    InvalidHello(wire = "invalid_hello"),
+    TimedOut(wire = "timed_out"),
+    ToolFailed(wire = "tool_failed"),
+    Unauthorized(wire = "unauthorized"),
+    UnsupportedProtocol(wire = "unsupported_protocol"),
+    WrongProject(wire = "wrong_project"),
+}
+
 @Serializable
 internal data class BridgeError(
     val code: String,
@@ -100,10 +114,10 @@ internal suspend fun authenticateBridge(
     if (response.type == "hello_error") {
         throw BridgeHandshakeException(
             reason = when (response.error?.code) {
-                "unsupported_protocol" -> "la CLI rechazó la versión del protocolo"
-                "wrong_project" -> "la CLI está conectada a otro proyecto"
-                "unauthorized" -> "la CLI rechazó la prueba de la app"
-                "invalid_hello" -> "la CLI rechazó los metadatos de la app"
+                BridgeErrorCode.UnsupportedProtocol.wire -> "la CLI rechazó la versión del protocolo"
+                BridgeErrorCode.WrongProject.wire -> "la CLI está conectada a otro proyecto"
+                BridgeErrorCode.Unauthorized.wire -> "la CLI rechazó la prueba de la app"
+                BridgeErrorCode.InvalidHello.wire -> "la CLI rechazó los metadatos de la app"
                 else -> "la CLI rechazó hello"
             },
         )
@@ -152,7 +166,7 @@ internal suspend fun handleBridgeCall(
     val name = request.name ?: return BridgeMessage(
         id = id,
         error = BridgeError(
-            code = "invalid_call",
+            code = BridgeErrorCode.InvalidCall.wire,
             message = "Falta name",
         ),
     )
@@ -180,7 +194,7 @@ internal suspend fun handleBridgeCall(
         BridgeMessage(
             id = id,
             error = BridgeError(
-                code = "timed_out",
+                code = BridgeErrorCode.TimedOut.wire,
                 message = "Venció el plazo de la herramienta",
             ),
         )
@@ -190,7 +204,7 @@ internal suspend fun handleBridgeCall(
         BridgeMessage(
             id = id,
             error = BridgeError(
-                code = "tool_failed",
+                code = BridgeErrorCode.ToolFailed.wire,
                 message = "Falló la herramienta",
             ),
         )

@@ -24,7 +24,10 @@ para marcar texto. Puedes combinar estos valores en un arreglo.
 
 `<DiagnosticsExplorer />` filtra por mensaje, grupo y severidad. Lee `src/data/diagnostics.json`, que se
 regenera con `npm run diagnostics` desde `site/`. Los enlaces directos usan las anclas del catálogo.
-El ancla de un mensaje se conserva al reordenar filas o editar la corrección. Si cambias el texto del
-mensaje, revisa también sus enlaces. Los avisos conservan la columna «Cuándo sale» del documento de origen.
+Cada mensaje de `doc/procesador.md` termina con un comentario como `<!-- kore-d0166 kore-e7c78b507995 -->`.
+Conserva el id y el ancla histórica al editar o mover la fila. Para un diagnóstico nuevo usa solo
+un id libre, por ejemplo `<!-- kore-d0216 -->`. En `doc/diagnostics.en.json` cada id admite un objeto
+con `message` (incluido `[Kore]`), `correction` y, para avisos, `context`. El explorador usa el español
+para cada campo que falte. Regenera el catálogo después de editar cualquiera de las dos fuentes.
 
 El explorador se puede probar en `/kore/referencia/errores/`.
