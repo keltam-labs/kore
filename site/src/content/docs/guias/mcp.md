@@ -147,14 +147,14 @@ En la app, `KoreDriver.call()` puede devolver únicamente un campo `error` con d
 `message`. Por ejemplo, si la app no encuentra una ruta al ejecutar `kore_navigate`, devuelve lo siguiente.
 
 ```json
-{"error":{"code":"unknown_route","message":"La ruta solicitada no está registrada"}}
+{"error":{"code":"unknown_route","message":"The requested route is not registered"}}
 ```
 
 El puente convierte ese resultado en un error MCP. El cliente recibe `isError: true` y, al decodificar
 `content[0].text`, obtiene el objeto interior.
 
 ```json
-{"code":"unknown_route","message":"La ruta solicitada no está registrada"}
+{"code":"unknown_route","message":"The requested route is not registered"}
 ```
 
 Si los argumentos llegan a la app y una restricción del destino falla, el cliente también recibe

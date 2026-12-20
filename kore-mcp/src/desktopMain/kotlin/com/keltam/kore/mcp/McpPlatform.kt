@@ -3,7 +3,7 @@ package com.keltam.kore.mcp
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 
-// CIO permite configurar el límite de 16 MiB por frame.
+// CIO supports setting a 16 MiB limit per frame.
 internal actual fun bridgeClient(): HttpClient =
     HttpClient(engineFactory = CIO) { configureBridge(engineFrameLimit = true) }
 

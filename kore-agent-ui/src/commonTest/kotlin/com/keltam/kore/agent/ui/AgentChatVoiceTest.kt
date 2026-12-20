@@ -35,14 +35,14 @@ class AgentChatVoiceTest {
     fun givenVoiceDisabled_whenStartingEitherMode_thenTextChatStillWorks(): TestResult {
         val speech = FakeSpeechRecognizer()
         return withChat(
-            llm = ScriptedClient(reply(text = "Respuesta")),
+            llm = ScriptedClient(reply(text = "Response")),
             config = AgentChatConfig(voiceEnabled = false),
             speech = speech,
         ) {
             execUiIntent(intent = AgentChatUiIntent.StartDictation)
             execUiIntent(intent = AgentChatUiIntent.EnableVoiceMode)
-            sendText(text = "Hola")
-            awaitCondition { uiState.items.lastOrNull() == AgentChatItem.Assistant(text = "Respuesta") }
+            sendText(text = "Hello")
+            awaitCondition { uiState.items.lastOrNull() == AgentChatItem.Assistant(text = "Response") }
             assertNull(actual = uiState.voice.availability)
             assertEquals(
                 expected = 0,
@@ -82,7 +82,7 @@ class AgentChatVoiceTest {
     fun givenVoiceError_whenTypingSendingOrStartingCapture_thenClearsTheError(): TestResult {
         val speech = FakeSpeechRecognizer()
         return withChat(
-            llm = ScriptedClient(reply(text = "Respuesta")),
+            llm = ScriptedClient(reply(text = "Response")),
             speech = speech,
         ) { clock ->
             fun failVoice() {
@@ -97,7 +97,7 @@ class AgentChatVoiceTest {
             }
 
             failVoice()
-            updateInput(intent = UpdateInput(text = "Borrador"))
+            updateInput(intent = UpdateInput(text = "Draft"))
             assertNull(actual = uiState.voice.error)
 
             failVoice()
@@ -105,7 +105,7 @@ class AgentChatVoiceTest {
             clock.runCurrent()
             assertNull(actual = uiState.voice.error)
             assertEquals(
-                expected = AgentChatItem.User(text = "Borrador"),
+                expected = AgentChatItem.User(text = "Draft"),
                 actual = uiState.items.first(),
             )
 
@@ -153,7 +153,7 @@ class AgentChatVoiceTest {
     @Test
     fun givenVoicePartial_whenNoSpeechArrives_thenListensAgainWithoutSendingOrStartingATurn(): TestResult {
         val speech = FakeSpeechRecognizer()
-        val llm = ScriptedClient(reply(text = "Respuesta"))
+        val llm = ScriptedClient(reply(text = "Response"))
         return withChat(
             llm = llm,
             speech = speech,
@@ -164,10 +164,10 @@ class AgentChatVoiceTest {
                 expected = 1,
                 actual = speech.listenCount,
             )
-            speech.emit(event = SpeechEvent.Partial(text = "Consulta incompleta"))
+            speech.emit(event = SpeechEvent.Partial(text = "Incomplete query"))
             clock.runCurrent()
             assertEquals(
-                expected = "Consulta incompleta",
+                expected = "Incomplete query",
                 actual = uiState.voice.partial,
             )
             speech.emit(event = SpeechEvent.Failure(error = SpeechError.NoSpeech))
@@ -220,7 +220,7 @@ class AgentChatVoiceTest {
     @Test
     fun givenConfirmedPrefix_whenReopenedSessionHearsSilence_thenSendsOnce(): TestResult {
         val speech = FakeSpeechRecognizer()
-        val llm = ScriptedClient(reply(text = "Respuesta"))
+        val llm = ScriptedClient(reply(text = "Response"))
         return withChat(
             llm = llm,
             speech = speech,
@@ -239,8 +239,8 @@ class AgentChatVoiceTest {
             )
             assertEquals(
                 expected = listOf(
-                    AgentChatItem.User(text = "Crea un contacto"),
-                    AgentChatItem.Assistant(text = "Respuesta"),
+                    AgentChatItem.User(text = "Create a contact"),
+                    AgentChatItem.Assistant(text = "Response"),
                 ),
                 actual = uiState.items,
             )
@@ -253,7 +253,7 @@ class AgentChatVoiceTest {
         finish: (FakeSpeechRecognizer, TestScope) -> Unit,
     ): TestResult {
         val speech = FakeSpeechRecognizer()
-        val llm = ScriptedClient(reply(text = "Respuesta"))
+        val llm = ScriptedClient(reply(text = "Response"))
         return withChat(
             llm = llm,
             speech = speech,
@@ -262,10 +262,10 @@ class AgentChatVoiceTest {
                 speech = speech,
                 clock = clock,
             )
-            speech.emit(event = SpeechEvent.Partial(text = "para mi empresa"))
+            speech.emit(event = SpeechEvent.Partial(text = "for my company"))
             clock.runCurrent()
             assertEquals(
-                expected = "Crea un contacto para mi empresa",
+                expected = "Create a contact for my company",
                 actual = uiState.voice.partial,
             )
 
@@ -299,8 +299,8 @@ class AgentChatVoiceTest {
         execUiIntent(intent = AgentChatUiIntent.EnableVoiceMode)
         clock.runCurrent()
         speech.emit(event = SpeechEvent.Listening)
-        speech.emit(event = SpeechEvent.Partial(text = "Crea un contacto"))
-        speech.emit(event = SpeechEvent.Final(text = "Crea un contacto"))
+        speech.emit(event = SpeechEvent.Partial(text = "Create a contact"))
+        speech.emit(event = SpeechEvent.Final(text = "Create a contact"))
         clock.runCurrent()
         clock.advanceTimeBy(delayTimeMillis = VoiceModeController.ReopenDelay.inWholeMilliseconds)
         clock.runCurrent()
@@ -311,7 +311,7 @@ class AgentChatVoiceTest {
         speech.emit(event = SpeechEvent.Listening)
         clock.runCurrent()
         assertEquals(
-            expected = "Crea un contacto",
+            expected = "Create a contact",
             actual = uiState.voice.partial,
         )
     }
@@ -326,7 +326,7 @@ class AgentChatVoiceTest {
             execUiIntent(intent = AgentChatUiIntent.EnableVoiceMode)
             clock.runCurrent()
             speech.emit(event = SpeechEvent.Listening)
-            speech.emit(event = SpeechEvent.Partial(text = "Crea"))
+            speech.emit(event = SpeechEvent.Partial(text = "Create"))
             clock.runCurrent()
 
             execUiIntent(intent = AgentChatUiIntent.CancelDictation)
@@ -337,14 +337,14 @@ class AgentChatVoiceTest {
             )
             assertTrue(actual = uiState.voice.listening)
             assertEquals(
-                expected = "Crea",
+                expected = "Create",
                 actual = uiState.voice.partial,
             )
 
-            speech.emit(event = SpeechEvent.Partial(text = "Crea un contacto"))
+            speech.emit(event = SpeechEvent.Partial(text = "Create a contact"))
             clock.runCurrent()
             assertEquals(
-                expected = "Crea un contacto",
+                expected = "Create a contact",
                 actual = uiState.voice.partial,
             )
             assertEquals(
@@ -371,13 +371,13 @@ class AgentChatVoiceTest {
             execUiIntent(intent = AgentChatUiIntent.EnableVoiceMode)
             awaitCondition { speech.listenCount == 2 }
             val oldVoice = speech.captureCallback()
-            oldDictation(SpeechEvent.Final(text = "Dictado anterior"))
+            oldDictation(SpeechEvent.Final(text = "Previous dictation"))
             assertFalse(actual = uiState.voice.dictating)
             assertTrue(actual = uiState.voice.modeActive)
             execUiIntent(intent = AgentChatUiIntent.StartDictation)
             awaitCondition { speech.listenCount == 3 }
             val cancelledDictation = speech.captureCallback()
-            oldVoice(SpeechEvent.Final(text = "Modo anterior"))
+            oldVoice(SpeechEvent.Final(text = "Previous mode"))
             assertTrue(actual = uiState.voice.dictating)
             assertFalse(actual = uiState.voice.modeActive)
 
@@ -391,7 +391,7 @@ class AgentChatVoiceTest {
             )
             execUiIntent(intent = AgentChatUiIntent.EnableVoiceMode)
             awaitCondition { speech.listenCount == 4 }
-            cancelledDictation(SpeechEvent.Final(text = "Dictado cancelado"))
+            cancelledDictation(SpeechEvent.Final(text = "Cancelled dictation"))
             awaitIdle(owner = this)
             assertEquals(
                 expected = "",
@@ -425,15 +425,15 @@ class AgentChatVoiceTest {
             },
             speech = speech,
         ) {
-            execUiIntent(intent = UpdateInput(text = "Borrador"))
+            execUiIntent(intent = UpdateInput(text = "Draft"))
             execUiIntent(intent = AgentChatUiIntent.EnableVoiceMode)
             awaitCondition { speech.listenCount == 1 }
             speech.emit(event = SpeechEvent.Listening)
-            speech.emit(event = SpeechEvent.Partial(text = "Consulta"))
+            speech.emit(event = SpeechEvent.Partial(text = "Query"))
             speech.emit(event = SpeechEvent.SpeechEnded)
             awaitCondition { speech.stopCount == 1 }
-            speech.emit(event = SpeechEvent.Final(text = "Consulta"))
-            speech.emit(event = SpeechEvent.Final(text = "Duplicada"))
+            speech.emit(event = SpeechEvent.Final(text = "Query"))
+            speech.emit(event = SpeechEvent.Final(text = "Duplicate"))
             awaitCondition { requests == 1 }
             assertEquals(
                 expected = VoiceModePhase.Paused,
@@ -445,7 +445,7 @@ class AgentChatVoiceTest {
                 expected = 1,
                 actual = speech.stopCount,
             )
-            response.complete(value = reply(text = "Respuesta"))
+            response.complete(value = reply(text = "Response"))
             awaitCondition { speech.listenCount == 2 }
             assertFalse(actual = uiState.running)
             assertEquals(
@@ -453,11 +453,11 @@ class AgentChatVoiceTest {
                 actual = requests,
             )
             assertEquals(
-                expected = "Borrador",
+                expected = "Draft",
                 actual = uiState.input,
             )
             assertEquals(
-                expected = listOf(AgentChatItem.User(text = "Consulta"), AgentChatItem.Assistant(text = "Respuesta")),
+                expected = listOf(AgentChatItem.User(text = "Query"), AgentChatItem.Assistant(text = "Response")),
                 actual = uiState.items,
             )
         }
@@ -466,7 +466,7 @@ class AgentChatVoiceTest {
     @Test
     fun givenQueuedVoiceFinal_whenChatIsHiddenBeforeStopRuns_thenStartsNoTurn(): TestResult {
         val speech = FakeSpeechRecognizer(endsWithUtterance = true)
-        val llm = ScriptedClient(reply(text = "Respuesta"))
+        val llm = ScriptedClient(reply(text = "Response"))
         return withChat(
             llm = llm,
             queueActions = true,
@@ -477,8 +477,8 @@ class AgentChatVoiceTest {
 
             onChatHidden()
             assertTrue(actual = uiState.voice.modeActive)
-            // El lector de intents agenda StopListening en otra corrutina, detrás del colector.
-            speech.emit(event = SpeechEvent.Final(text = "Consulta"))
+            // The intent reader schedules StopListening in another coroutine behind the collector.
+            speech.emit(event = SpeechEvent.Final(text = "Query"))
             clock.runCurrent()
 
             assertFalse(actual = uiState.voice.modeActive)
@@ -507,34 +507,34 @@ class AgentChatVoiceTest {
             },
             speech = speech,
         ) {
-            execUiIntent(intent = UpdateInput(text = "Borrador"))
+            execUiIntent(intent = UpdateInput(text = "Draft"))
             execUiIntent(intent = AgentChatUiIntent.EnableVoiceMode)
             awaitCondition { speech.listenCount == 1 }
             val callback = speech.captureCallback()
             if (manualFirst) {
                 execUiIntent(intent = Send)
                 awaitCondition { requests == 1 }
-                callback(SpeechEvent.Final(text = "Consulta"))
+                callback(SpeechEvent.Final(text = "Query"))
             } else {
-                callback(SpeechEvent.Final(text = "Consulta"))
+                callback(SpeechEvent.Final(text = "Query"))
                 awaitCondition { requests == 1 }
                 execUiIntent(intent = Send)
             }
             awaitIdle(owner = this)
-            response.complete(value = reply(text = "Respuesta"))
+            response.complete(value = reply(text = "Response"))
             awaitCondition { speech.listenCount == 2 }
             assertEquals(
                 expected = 1,
                 actual = requests,
             )
             assertEquals(
-                expected = if (manualFirst) "" else "Borrador",
+                expected = if (manualFirst) "" else "Draft",
                 actual = uiState.input,
             )
             assertEquals(
                 expected = listOf(
-                    AgentChatItem.User(text = if (manualFirst) "Borrador" else "Consulta"),
-                    AgentChatItem.Assistant(text = "Respuesta"),
+                    AgentChatItem.User(text = if (manualFirst) "Draft" else "Query"),
+                    AgentChatItem.Assistant(text = "Response"),
                 ),
                 actual = uiState.items,
             )
@@ -556,13 +556,13 @@ class AgentChatVoiceTest {
         ) {
             execUiIntent(intent = AgentChatUiIntent.EnableVoiceMode)
             awaitCondition { speech.listenCount == 1 }
-            speech.emit(event = SpeechEvent.Final(text = "Cambia la pantalla"))
+            speech.emit(event = SpeechEvent.Final(text = "Change the screen"))
             awaitCondition { uiState.pendingApproval != null }
             assertEquals(
                 expected = VoiceModePhase.Paused,
                 actual = uiState.voice.mode,
             )
-            speech.emit(event = SpeechEvent.Final(text = "Aprueba"))
+            speech.emit(event = SpeechEvent.Final(text = "Approve it"))
             assertNotNull(actual = uiState.pendingApproval)
             execUiIntent(intent = stop)
             awaitCondition { !uiState.running }

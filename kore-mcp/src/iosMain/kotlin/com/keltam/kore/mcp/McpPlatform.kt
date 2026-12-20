@@ -3,7 +3,7 @@ package com.keltam.kore.mcp
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 
-// Con Darwin, Kore comprueba el límite al decodificar el mensaje.
+// With Darwin, Kore checks the limit when decoding the message.
 internal actual fun bridgeClient(): HttpClient =
     HttpClient(engineFactory = Darwin) { configureBridge(engineFrameLimit = false) }
 

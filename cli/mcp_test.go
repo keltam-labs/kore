@@ -963,7 +963,7 @@ func TestGivenBridgeResponses_whenCallingMCP_thenOnlyStandaloneErrorsFail(t *tes
 		failure *bridgeError
 		result  string
 	}{
-		{"kore_navigate", &bridgeError{"unknown_route", "La ruta solicitada no está registrada"}, ""},
+		{"kore_navigate", &bridgeError{"unknown_route", "The requested route is not registered"}, ""},
 		{"kore_navigate", &bridgeError{"validation", "/id: Debe ser positivo"}, ""},
 		{"kore_dispatch", nil, `{"stateAvailable":false,"state":null,"effects":[],"navigation":[],"error":{"code":"execution","message":"Falló la acción"}}`},
 	} {

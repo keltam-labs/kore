@@ -3,16 +3,16 @@ package com.keltam.kore.navigation
 import kotlin.reflect.KClass
 
 /**
- * Comprueba si se puede entrar a una ruta o volver a activarla.
+ * Checks whether a route can be entered or reactivated.
  *
- * [check] puede suspender y llamar a [KoreNavigation.navigate] o [KoreNavigation.revalidate].
- * Si una orden anidada cambia el host, la orden que espera este check queda cancelada. Una
- * revalidación omite el check que ya está en curso. Evita navegar recursivamente a la misma
- * ruta. Devuelve [GuardResult.Redirect] para cambiar el destino y deja que Kore aplique la orden.
+ * [check] can suspend and call [KoreNavigation.navigate] or [KoreNavigation.revalidate].
+ * If a nested command changes the host, the command waiting for this check is cancelled.
+ * Revalidation skips the check already in progress. Avoid navigating recursively to the same
+ * route. Return [GuardResult.Redirect] to change the destination and let Kore apply the command.
  *
- * Si [check] lanza durante el arranque, Kore reporta el error y monta el inicio original como
- * con [GuardResult.Allow]. En una orden posterior, el error cancela la orden y conserva la pantalla.
- * La cancelación de la corrutina se propaga en ambos casos.
+ * If [check] throws during startup, Kore reports the error and mounts the original start destination
+ * as with [GuardResult.Allow]. On later commands, the error cancels the command and keeps the current screen.
+ * Coroutine cancellation propagates in both cases.
  */
 public fun interface Guard {
     public suspend fun check(route: Any): GuardResult
@@ -26,7 +26,7 @@ public sealed interface GuardResult {
     ) : GuardResult
 }
 
-/** Enlaza una clave con el proveedor generado para su implementación. */
+/** Binds a key to the generated provider for its implementation. */
 public class KoreGuardEntry(
     public val key: KClass<out KoreGuardKey>,
     internal val resolve: () -> Guard,

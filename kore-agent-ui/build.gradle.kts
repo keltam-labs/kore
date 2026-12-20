@@ -8,7 +8,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
-description = "Kore: componentes y ViewModel del chat del agente"
+description = "Kore: agent chat components and ViewModel"
 
 kotlin {
     sourceSets {
@@ -17,8 +17,8 @@ kotlin {
         }
         commonMain.dependencies {
             api(project(":kore"))
-            // La UI propia usa Foundation. Se conserva Material3 transitivo porque
-            // kore-compose lo necesita para BottomSheetUiSubstate.
+            // The UI uses Foundation. Keep the transitive Material3 dependency because
+            // kore-compose needs it for BottomSheetUiSubstate.
             api(project(":kore-agent"))
             api(project(":kore-speech"))
             api(libs.compose.foundation)
@@ -49,14 +49,14 @@ ksp {
 }
 
 tasks.configureEach {
-    // Compilaciones, otras tareas de KSP y los sources.jar publicados leen lo que genera KSP en commonMain.
+    // Compilations, other KSP tasks and published sources.jar files read KSP output from commonMain.
     val readsGenerated = this is KotlinCompilationTask<*> || name.startsWith("ksp") || name.endsWith("ourcesJar")
     if (name != "kspCommonMainKotlinMetadata" && readsGenerated) {
         dependsOn("kspCommonMainKotlinMetadata")
     }
 }
 
-// Las pruebas de interfaz de este módulo corren únicamente en escritorio.
+// UI tests in this module run only on desktop.
 disableWebComposeTestChecks()
 
 val checkNoMaterial = tasks.register("checkNoMaterial") {
@@ -76,7 +76,7 @@ val checkNoMaterial = tasks.register("checkNoMaterial") {
     doLast {
         val forbidden = sources.files.filter { materialImport.containsMatchIn(it.readText()) }.map { it.path } +
             directMaterial
-        check(forbidden.isEmpty()) { "Uso directo de Material en kore-agent-ui: " + forbidden.joinToString() }
+        check(forbidden.isEmpty()) { "Direct use of Material in kore-agent-ui: " + forbidden.joinToString() }
     }
 }
 

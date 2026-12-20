@@ -6,7 +6,7 @@ import android.util.Log
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 
-// CIO permite configurar el límite de 16 MiB por frame.
+// CIO supports setting a 16 MiB limit per frame.
 internal actual fun bridgeClient(): HttpClient =
     HttpClient(engineFactory = CIO) { configureBridge(engineFrameLimit = true) }
 
@@ -21,7 +21,7 @@ internal fun androidBridgeHosts(emulator: Boolean): List<String> =
 
 internal actual fun checkBridgeHost(host: String) {
     if (!NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted(host)) {
-        bridgeWarning(message = "La política de red de Android bloquea el tráfico sin TLS hacia $host.")
+        bridgeWarning(message = "Android network policy blocks traffic without TLS to $host.")
     }
 }
 

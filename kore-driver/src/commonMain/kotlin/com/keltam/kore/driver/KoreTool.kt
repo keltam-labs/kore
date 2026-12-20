@@ -13,7 +13,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Nombre, descripción y contrato JSON Schema de una herramienta del driver. */
+/** Name, description and JSON Schema contract of a driver tool. */
 @Serializable
 public data class KoreTool(
     public val name: String,
@@ -34,7 +34,7 @@ private val intentTypeSchema = buildJsonObject {
     )
     put(
         key = "description",
-        value = "Uno de los intents que kore_screen devuelve para el host.",
+        value = "One of the intents returned by kore_screen for the host.",
     )
 }
 private val screenSchema = buildJsonObject {
@@ -44,7 +44,7 @@ private val screenSchema = buildJsonObject {
     )
     put(
         key = "description",
-        value = "El identificador screen que kore_screen devuelve para el host.",
+        value = "The screen ID returned by kore_screen for the host.",
     )
 }
 private val jsonSchema = buildJsonObject {
@@ -132,7 +132,7 @@ private val backInputs = ToolInputs(host = true)
 
 private fun unknownTool(name: String) = KoreDriverException(
     code = DriverErrorCode.UnknownTool.wire,
-    message = "La herramienta «$name» no existe",
+    message = "Tool '$name' does not exist",
 )
 
 internal fun driverTools(
@@ -147,7 +147,7 @@ internal fun driverTools(
         add(
             element = KoreTool(
                 name = "kore_screen",
-                description = "Consulta las pantallas activas, sus descripciones, intents y destinos.",
+                description = "Query active screens, their descriptions, intents and destinations.",
                 inputSchema = noInputs.schema(),
             ),
         )
@@ -156,7 +156,7 @@ internal fun driverTools(
         add(
             element = KoreTool(
                 name = "kore_dispatch",
-                description = "Ejecuta un intent de la pantalla activa del host.",
+                description = "Dispatch an intent on the host's active screen.",
                 inputSchema = dispatchInputs.schema(),
             ),
         )
@@ -165,7 +165,7 @@ internal fun driverTools(
         add(
             element = KoreTool(
                 name = "kore_navigate",
-                description = "Abre un destino por nombre serial y argumentos. Consulta los destinos en type.",
+                description = "Open a destination by serial name and arguments. See type for the list of destinations.",
                 inputSchema = navigateInputs.schema(routes = navigate),
             ),
         )
@@ -174,7 +174,7 @@ internal fun driverTools(
         add(
             element = KoreTool(
                 name = "kore_back",
-                description = "Retrocede en el host indicado.",
+                description = "Go back on the specified host.",
                 inputSchema = backInputs.schema(),
             ),
         )
@@ -183,7 +183,7 @@ internal fun driverTools(
         add(
             element = KoreTool(
                 name = "kore_history",
-                description = "Consulta las últimas navegaciones del ámbito.",
+                description = "Query the most recent navigations in the scope.",
                 inputSchema = noInputs.schema(),
             ),
         )
@@ -192,7 +192,7 @@ internal fun driverTools(
         add(
             element = KoreTool(
                 name = "kore_spec",
-                description = "Consulta el Kore spec de la app.",
+                description = "Query the app's Kore spec.",
                 inputSchema = noInputs.schema(),
             ),
         )
@@ -303,7 +303,7 @@ internal suspend fun KoreDriver.executeTool(
 
 private fun invalidArguments() = KoreDriverException(
     code = DriverErrorCode.InvalidArguments.wire,
-    message = "Los argumentos no coinciden con el esquema de la herramienta",
+    message = "Arguments do not match the tool schema",
 )
 
 internal fun KoreObservedRoute.toDriverJson(): JsonObject = buildJsonObject {
@@ -481,6 +481,6 @@ private suspend fun KoreDriverNavigationResult.toDriverJson(driver: KoreDriver):
         KoreNavigationResult.UnknownLink, KoreNavigationResult.UnknownRoute ->
             KoreDriverException(
                 code = DriverErrorCode.UnknownRoute.wire,
-                message = "La ruta solicitada no está registrada",
+                message = "The requested route is not registered",
             ).toDriverJson()
     }

@@ -90,14 +90,14 @@ class AgentChatOwnerTest {
                             specJson = """{"modules":[]}""",
                         )
                     }
-                    single<LlmClient> { LlmClient { error(message = "El test no envía mensajes") } }
+                    single<LlmClient> { LlmClient { error(message = "This test does not send messages") } }
                 },
             )
         }
         var shown by mutableStateOf(value = true)
         lateinit var chat: AgentChatViewModel
         setContent {
-            // Compose Desktop aporta un propietario por defecto: se prueba directamente la rama sin propietario.
+            // Compose Desktop supplies a default owner, so test the branch without an owner directly.
             if (shown) {
                 chat = agentChatViewModel(owner = rememberAgentChatOwner(parent = null))
             }
@@ -124,7 +124,7 @@ class AgentChatOwnerTest {
     fun givenSameParent_whenNavigatingAndRecreatingContent_thenKeepsChatUntilParentClears() = runComposeUiTest {
         val registry =
             KoreDestinationRegistry(
-                destinations = listOf(destination<Home>(label = "Inicio"), destination<Details>(label = "Detalle")),
+                destinations = listOf(destination<Home>(label = "Home"), destination<Details>(label = "Details")),
             )
         val waiting = CompletableDeferred<Unit>()
         val cancelled = CompletableDeferred<Unit>()
@@ -140,7 +140,7 @@ class AgentChatOwnerTest {
                 AgentChatKore().koinModule,
                 module {
                     single { driver }
-                    single { AgentChatConfig(systemPrompt = "Instrucción de Koin") }
+                    single { AgentChatConfig(systemPrompt = "Koin instruction") }
                     single<LlmClient> {
                         LlmClient { request ->
                             requests++
@@ -154,7 +154,7 @@ class AgentChatOwnerTest {
                                 }
                             }
                             LlmResponse(
-                                content = listOf(element = LlmBlock.Text(text = "Respuesta")),
+                                content = listOf(element = LlmBlock.Text(text = "Response")),
                                 stopReason = LlmStopReason.EndTurn,
                             )
                         }
@@ -178,7 +178,7 @@ class AgentChatOwnerTest {
                 if (shown) {
                     controller = rememberNavController()
                     chatOwner = rememberAgentChatOwner()
-                    // Vuelve a pedir el ViewModel cuando cambia la entrada activa.
+                    // Request the ViewModel again when the active entry changes.
                     key(controller.currentBackStackEntryAsState().value) {
                         chat = agentChatViewModel(owner = chatOwner)
                     }
@@ -197,11 +197,11 @@ class AgentChatOwnerTest {
                             Box(
                                 modifier = Modifier
                                     .size(size = extent)
-                                    .testTag(tag = "zona-chat"),
+                                    .testTag(tag = "chat-area"),
                             ) {
                                 AgentChat(
                                     mode = mode,
-                                    config = AgentChatConfig(systemPrompt = "Instrucción de prueba"),
+                                    config = AgentChatConfig(systemPrompt = "Test instruction"),
                                 )
                             }
                         }
@@ -210,9 +210,9 @@ class AgentChatOwnerTest {
             }
         }
 
-        onNodeWithText(text = "Inicio").assertIsDisplayed()
-        val launcher = onNodeWithContentDescription(label = "Abrir chat")
-        val area = onNodeWithTag(testTag = "zona-chat")
+        onNodeWithText(text = "Home").assertIsDisplayed()
+        val launcher = onNodeWithContentDescription(label = "Open chat")
+        val area = onNodeWithTag(testTag = "chat-area")
 
         fun assertEdge(right: Boolean) {
             val bounds = launcher.fetchSemanticsNode().boundsInRoot
@@ -259,49 +259,49 @@ class AgentChatOwnerTest {
         runOnIdle { direction = LayoutDirection.Rtl }
         assertEdge(right = false)
         launcher.performClick()
-        onNodeWithContentDescription(label = "Minimizar chat").performClick()
-        onNodeWithContentDescription(label = "Restaurar burbuja del chat").performClick()
+        onNodeWithContentDescription(label = "Minimize chat").performClick()
+        onNodeWithContentDescription(label = "Restore chat bubble").performClick()
         launcher.performKeyInput { pressKey(key = Key.DirectionRight) }
         assertEdge(right = false)
         launcher.performKeyInput { withKeyDown(key = Key.AltLeft) { pressKey(key = Key.DirectionRight) } }
         assertEdge(right = true)
         launcher.performKeyInput { pressKey(key = Key.Enter) }
-        onNodeWithContentDescription(label = "Expandir a panel").performClick()
-        onNodeWithContentDescription(label = "Volver a la burbuja").assertIsDisplayed()
+        onNodeWithContentDescription(label = "Expand to panel").performClick()
+        onNodeWithContentDescription(label = "Return to bubble").assertIsDisplayed()
         runOnIdle {
             extent = 360.dp
             direction = LayoutDirection.Ltr
         }
-        onNodeWithContentDescription(label = "Mensaje").performTextInput(text = "Hola visible")
-        onNodeWithText(text = "Enviar").performClick()
+        onNodeWithContentDescription(label = "Message").performTextInput(text = "Visible greeting")
+        onNodeWithText(text = "Send").performClick()
         waitUntilExactlyOneExists(
-            matcher = hasText(text = "Respuesta"),
+            matcher = hasText(text = "Response"),
             timeoutMillis = 5_000,
         )
-        assertTrue(actual = runOnIdle { configuredPrompts.first().contains(other = "Instrucción de prueba") })
+        assertTrue(actual = runOnIdle { configuredPrompts.first().contains(other = "Test instruction") })
         for (target in listOf(AgentChatMode.Panel, AgentChatMode.Embedded)) {
             runOnIdle { mode = target }
-            onNodeWithText(text = "Hola visible").assertIsDisplayed()
-            onNodeWithText(text = "Respuesta").assertIsDisplayed()
+            onNodeWithText(text = "Visible greeting").assertIsDisplayed()
+            onNodeWithText(text = "Response").assertIsDisplayed()
         }
         runOnIdle { mode = AgentChatMode.Bubble }
-        onNodeWithContentDescription(label = "Abrir chat").assertIsDisplayed()
+        onNodeWithContentDescription(label = "Open chat").assertIsDisplayed()
 
         val originalChat = runOnIdle {
-            chat.execUiIntent(intent = AgentChatUiIntent.UpdateInput(text = "Hola"))
+            chat.execUiIntent(intent = AgentChatUiIntent.UpdateInput(text = "Hello"))
             chat.execUiIntent(intent = AgentChatUiIntent.Send)
             chat
         }
-        val conversation = listOf(AgentChatItem.User(text = "Hola"), AgentChatItem.Assistant(text = "Respuesta"))
+        val conversation = listOf(AgentChatItem.User(text = "Hello"), AgentChatItem.Assistant(text = "Response"))
         waitUntil(timeoutMillis = 5_000) { originalChat.uiState.items == conversation && !originalChat.uiState.running }
 
-        assertTrue(actual = runOnIdle { configuredPrompts[1].contains(other = "Instrucción de Koin") })
+        assertTrue(actual = runOnIdle { configuredPrompts[1].contains(other = "Koin instruction") })
         runOnIdle { controller.navigate(route = Details) }
-        onNodeWithText(text = "Detalle").assertIsDisplayed()
-        onNodeWithContentDescription(label = "Abrir chat").performClick()
-        onNodeWithText(text = "Hola visible").assertIsDisplayed()
-        onNodeWithText(text = "Respuesta").assertIsDisplayed()
-        onNodeWithContentDescription(label = "Cerrar chat").performClick()
+        onNodeWithText(text = "Details").assertIsDisplayed()
+        onNodeWithContentDescription(label = "Open chat").performClick()
+        onNodeWithText(text = "Visible greeting").assertIsDisplayed()
+        onNodeWithText(text = "Response").assertIsDisplayed()
+        onNodeWithContentDescription(label = "Close chat").performClick()
         runOnIdle {
             assertSame(
                 expected = originalChat,
@@ -314,15 +314,15 @@ class AgentChatOwnerTest {
         }
 
         val originalOwner = runOnIdle {
-            chat.execUiIntent(intent = AgentChatUiIntent.UpdateInput(text = "Pendiente"))
+            chat.execUiIntent(intent = AgentChatUiIntent.UpdateInput(text = "Pending"))
             chat.execUiIntent(intent = AgentChatUiIntent.Send)
             chatOwner
         }
         waitUntil(timeoutMillis = 5_000) {
-            waiting.isCompleted && originalChat.uiState.items.lastOrNull() == AgentChatItem.User(text = "Pendiente")
+            waiting.isCompleted && originalChat.uiState.items.lastOrNull() == AgentChatItem.User(text = "Pending")
         }
         runBlocking { driver.back() }
-        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Home").assertIsDisplayed()
         runOnIdle {
             assertSame(
                 expected = originalChat,
@@ -331,9 +331,9 @@ class AgentChatOwnerTest {
             assertFalse(actual = cancelled.isCompleted)
             shown = false
         }
-        onNodeWithText(text = "Inicio").assertDoesNotExist()
+        onNodeWithText(text = "Home").assertDoesNotExist()
         runOnIdle { shown = true }
-        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Home").assertIsDisplayed()
         runOnIdle {
             assertNotSame(
                 illegal = originalOwner,
@@ -344,7 +344,7 @@ class AgentChatOwnerTest {
                 actual = chat,
             )
             assertEquals(
-                expected = conversation + AgentChatItem.User(text = "Pendiente"),
+                expected = conversation + AgentChatItem.User(text = "Pending"),
                 actual = chat.uiState.items,
             )
             assertFalse(actual = cancelled.isCompleted)
@@ -368,7 +368,7 @@ class AgentChatOwnerTest {
                         )
                     }
                     single<SpeechRecognizer> { speech }
-                    single<LlmClient> { LlmClient { error(message = "El dictado no envía mensajes") } }
+                    single<LlmClient> { LlmClient { error(message = "Dictation does not send messages") } }
                 },
             )
         }
@@ -386,16 +386,16 @@ class AgentChatOwnerTest {
             }
         }
 
-        onNodeWithContentDescription(label = "Abrir chat").performClick()
-        onNodeWithContentDescription(label = "Iniciar dictado").performClick()
+        onNodeWithContentDescription(label = "Open chat").performClick()
+        onNodeWithContentDescription(label = "Start dictation").performClick()
         waitUntil(timeoutMillis = 5_000) { speech.listenCount == 1 }
-        runOnIdle { speech.emit(event = SpeechEvent.Partial(text = "una nota")) }
+        runOnIdle { speech.emit(event = SpeechEvent.Partial(text = "a note")) }
         waitUntilExactlyOneExists(
-            matcher = hasText(text = "Escuchando… · una nota"),
+            matcher = hasText(text = "Listening… · a note"),
             timeoutMillis = 5_000,
         )
-        onNodeWithContentDescription(label = "Cerrar chat").performClick()
-        onNodeWithContentDescription(label = "Abrir chat").assertIsDisplayed()
+        onNodeWithContentDescription(label = "Close chat").performClick()
+        onNodeWithContentDescription(label = "Open chat").assertIsDisplayed()
         runOnIdle {
             speech.stop()
             assertEquals(
@@ -404,8 +404,8 @@ class AgentChatOwnerTest {
             )
         }
 
-        onNodeWithContentDescription(label = "Abrir chat").performClick()
-        onNodeWithContentDescription(label = "Activar modo voz").performClick()
+        onNodeWithContentDescription(label = "Open chat").performClick()
+        onNodeWithContentDescription(label = "Enable voice mode").performClick()
         waitUntil(timeoutMillis = 5_000) { speech.listenCount == 2 }
         runOnIdle { parent.viewModelStore.clear() }
         runOnIdle {

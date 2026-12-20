@@ -27,7 +27,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-/** Error HTTP de Claude con el estado y el tipo que devolvió el servidor. */
+/** Claude HTTP error with the status and type returned by the server. */
 public class ClaudeApiException(
     public val status: Int,
     public val type: String,
@@ -35,18 +35,18 @@ public class ClaudeApiException(
 ) : IllegalStateException(message)
 
 /**
- * Cliente HTTP de la API de mensajes de Claude.
+ * HTTP client for the Claude Messages API.
  *
- * @param baseUrl URL base de la API o del backend de la app.
- * @param headers cabeceras de la app, resueltas una vez por llamada a [complete] y reutilizadas en sus reintentos.
- * @param apiKey clave directa solo para desarrollo. Queda expuesta en el navegador. En producción,
- * el backend conserva la clave y la app se autentica ante él con [headers].
- * @param model modelo que atiende la conversación.
- * @param maxTokens límite de tokens por respuesta.
- * @param effort esfuerzo opcional del modelo.
- * @param fallbacks activa el fallback del servidor.
- * @param httpClient cliente inyectado. Quien lo proporciona configura sus timeouts y lo cierra.
- * El cliente por defecto configura diez minutos para la petición y el socket donde el motor lo admite.
+ * @param baseUrl Base URL of the API or the app backend.
+ * @param headers App headers resolved once per [complete] call and reused on retries.
+ * @param apiKey Direct key for development only. The browser exposes it. In production,
+ * the backend keeps the key and the app authenticates with the backend using [headers].
+ * @param model Model that handles the conversation.
+ * @param maxTokens Token limit per response.
+ * @param effort Optional model effort.
+ * @param fallbacks Enables server fallback.
+ * @param httpClient Injected client. The provider configures its timeouts and closes it.
+ * The default client sets ten-minute request and socket timeouts where the engine supports them.
  */
 public class ClaudeClient(
     private val baseUrl: String = "https://api.anthropic.com",
@@ -62,7 +62,7 @@ public class ClaudeClient(
     private val ownsClient = httpClient == null
     private val client = httpClient ?: claudeHttpClient()
 
-    /** Envía la conversación y devuelve la respuesta. Reintenta hasta dos veces los errores transitorios. */
+    /** Sends the conversation and returns the response. Retries transient errors up to twice. */
     override suspend fun complete(request: LlmRequest): LlmResponse {
         val payload = payload(request = request).toString()
         val extraHeaders = headers().toMap()
@@ -131,7 +131,7 @@ public class ClaudeClient(
         }
     }
 
-    /** Cierra el cliente HTTP creado por ClaudeClient. */
+    /** Closes the HTTP client created by ClaudeClient. */
     override fun close() {
         if (ownsClient) {
             client.close()
@@ -316,7 +316,7 @@ private fun decodeError(
     return ClaudeApiException(
         status = status,
         type = error?.string(key = "type") ?: "http_error",
-        message = error?.string(key = "message") ?: "Claude devolvió HTTP $status",
+        message = error?.string(key = "message") ?: "Claude returned HTTP $status",
     )
 }
 
@@ -324,4 +324,4 @@ private fun JsonObject.string(key: String): String? =
     (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 
 private fun JsonObject.requiredString(key: String): String =
-    requireNotNull(value = string(key = key)) { "La respuesta de Claude requiere el campo «$key»" }
+    requireNotNull(value = string(key = key)) { "The Claude response requires the '$key' field" }

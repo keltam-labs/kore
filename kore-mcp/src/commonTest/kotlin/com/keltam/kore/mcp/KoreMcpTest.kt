@@ -120,19 +120,19 @@ class KoreMcpTest {
         )
         for (code in listOf("unknown_route", "validation")) {
             val reply = handleBridgeCall(request = request) { _, _ ->
-                bridgeJson.parseToJsonElement(string = """{"error":{"code":"$code","message":"detalle"}}""")
+                bridgeJson.parseToJsonElement(string = """{"error":{"code":"$code","message":"detail"}}""")
             }
             assertEquals(
                 expected = BridgeError(
                     code = code,
-                    message = "detalle",
+                    message = "detail",
                 ),
                 actual = reply.error,
             )
             assertNull(actual = reply.result)
         }
         val partial = bridgeJson.parseToJsonElement(
-            string = """{"state":null,"error":{"code":"execution","message":"detalle"}}""",
+            string = """{"state":null,"error":{"code":"execution","message":"detail"}}""",
         )
         val reply = handleBridgeCall(request = request.copy(name = "kore_dispatch")) { _, _ -> partial }
         assertNull(actual = reply.error)
@@ -180,7 +180,7 @@ class KoreMcpTest {
         val fallback = openBridge(hosts = hosts) { host ->
             attempts += host
             if (host == "127.0.0.1") {
-                error(message = "loopback no disponible")
+                error(message = "loopback unavailable")
             }
             host
         }
@@ -301,20 +301,20 @@ class KoreMcpTest {
                     protocol = BRIDGE_PROTOCOL,
                     error = BridgeError(
                         code = "wrong_project",
-                        message = "la app pertenece a otro proyecto",
+                        message = "the app belongs to another project",
                     ),
                 )
             }
         }
         assertEquals(
-            expected = "la CLI está conectada a otro proyecto",
+            expected = "the CLI is connected to another project",
             actual = bridgeFailureReason(error = rejected),
         )
         assertFailsWith<IllegalStateException> {
             handshake { checkNotNull(value = previousReply).copy(proof = "00".repeat(n = 32)) }
         }
         assertFailsWith<IllegalStateException> {
-            // La CLI repite el challenge y su respuesta anterior, pero la app genera otro nonce.
+            // The CLI repeats the challenge and its previous response, but the app generates a new nonce.
             handshake { checkNotNull(value = previousReply) }
         }
     }
@@ -384,16 +384,16 @@ class KoreMcpTest {
             actual = reply.result.toString(),
         )
         val denied = handleBridgeCall(request = request) { _, _ ->
-            bridgeJson.parseToJsonElement(string = """{"error":{"code":"denied","message":"sin permiso"}}""")
+            bridgeJson.parseToJsonElement(string = """{"error":{"code":"denied","message":"permission denied"}}""")
         }
         assertEquals(
             expected = BridgeError(
                 code = "denied",
-                message = "sin permiso",
+                message = "permission denied",
             ),
             actual = denied.error,
         )
-        val failed = handleBridgeCall(request = request) { _, _ -> error(message = "error interno") }
+        val failed = handleBridgeCall(request = request) { _, _ -> error(message = "internal error") }
         assertEquals(
             expected = "tool_failed",
             actual = failed.error?.code,
@@ -408,8 +408,8 @@ class KoreMcpTest {
             retryBridge { connected ->
                 attempts += currentTime
                 when (attempts.size) {
-                    1 -> error(message = "servidor apagado")
-                    2 -> throw CancellationException("sesión cancelada por el motor")
+                    1 -> error(message = "server offline")
+                    2 -> throw CancellationException("session cancelled by the engine")
                     3 -> connected()
                     else -> awaitCancellation()
                 }
@@ -427,7 +427,7 @@ class KoreMcpTest {
     @Test
     fun logsRepeatedFailuresSparinglyAndReportsChangesImmediately() = runTest {
         val reported = mutableListOf<Triple<String, String, Int>>()
-        var stage = "apertura"
+        var stage = "opening"
         var attempts = 0
         val job = launch {
             retryBridge(
@@ -443,12 +443,12 @@ class KoreMcpTest {
                 attempts++
                 if (attempts <= 11) {
                     connected()
-                    error(message = "mensaje que no debe aparecer en el log")
+                    error(message = "message that must not appear in the log")
                 }
-                stage = "autenticación"
+                stage = "authentication"
                 when (attempts) {
-                    12 -> error(message = "cambió la etapa")
-                    13 -> throw IllegalArgumentException("cambió el error")
+                    12 -> error(message = "stage changed")
+                    13 -> throw IllegalArgumentException("error changed")
                     else -> awaitCancellation()
                 }
             }
@@ -458,22 +458,22 @@ class KoreMcpTest {
         assertEquals(
             expected = listOf(
                 Triple(
-                    first = "apertura",
+                    first = "opening",
                     second = "IllegalStateException",
                     third = 1,
                 ),
                 Triple(
-                    first = "apertura",
+                    first = "opening",
                     second = "IllegalStateException",
                     third = 10,
                 ),
                 Triple(
-                    first = "autenticación",
+                    first = "authentication",
                     second = "IllegalStateException",
                     third = 1,
                 ),
                 Triple(
-                    first = "autenticación",
+                    first = "authentication",
                     second = "IllegalArgumentException",
                     third = 1,
                 ),

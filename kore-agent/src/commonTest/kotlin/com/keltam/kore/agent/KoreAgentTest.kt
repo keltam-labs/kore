@@ -33,18 +33,18 @@ class KoreAgentTest {
         specJson = "{}",
     )
     private val first = LlmBlock.ToolUse(
-        id = "primera",
+        id = "first",
         name = "kore_spec",
         input = JsonObject(content = emptyMap()),
     )
     private val second = LlmBlock.ToolUse(
-        id = "segunda",
+        id = "second",
         name = "kore_history",
         input = JsonObject(content = emptyMap()),
     )
     private val final =
         LlmResponse(
-            content = listOf(element = LlmBlock.Text(text = "Listo")),
+            content = listOf(element = LlmBlock.Text(text = "Ready")),
             stopReason = LlmStopReason.EndTurn,
         )
 
@@ -65,21 +65,21 @@ class KoreAgentTest {
         val agent = KoreAgent(
             driver = driver,
             llm = llm,
-            system = "Instrucciones",
+            system = "Instructions",
             beforeCall = {
                 permissions += it.id
                 true
             },
         )
 
-        agent.send(text = "Hola")
+        agent.send(text = "Hello")
 
         assertEquals(
             expected = listOf(first.id, second.id),
             actual = permissions,
         )
         assertEquals(
-            expected = "Instrucciones",
+            expected = "Instructions",
             actual = llm.requests.first().system,
         )
         assertEquals(
@@ -88,7 +88,7 @@ class KoreAgentTest {
         )
         assertEquals(
             expected = listOf(
-                user(text = "Hola"),
+                user(text = "Hello"),
                 LlmMessage(
                     role = LlmRole.Assistant,
                     content = blocks,
@@ -126,7 +126,7 @@ class KoreAgentTest {
                 .map { it.status },
         )
         assertEquals(
-            expected = KoreAgentMessage.Assistant(text = "Listo"),
+            expected = KoreAgentMessage.Assistant(text = "Ready"),
             actual = agent.messages.value.last(),
         )
     }
@@ -146,11 +146,11 @@ class KoreAgentTest {
             system = "",
             beforeCall = { false },
         )
-        agent.send(text = "Hola")
+        agent.send(text = "Hello")
         assertEquals(
             expected = LlmBlock.ToolResult(
                 toolUseId = first.id,
-                content = "El usuario no permitió la herramienta",
+                content = "The user denied permission to use the tool",
                 isError = true,
             ),
             actual = llm.requests
@@ -174,7 +174,7 @@ class KoreAgentTest {
         val llm =
             FakeLlm(
                 LlmResponse(
-                    content = listOf(element = first.copy(name = "desconocida")),
+                    content = listOf(element = first.copy(name = "unknown")),
                     stopReason = LlmStopReason.ToolUse,
                 ),
                 final,
@@ -184,7 +184,7 @@ class KoreAgentTest {
             llm = llm,
             system = "",
         )
-        agent.send(text = "Hola")
+        agent.send(text = "Hello")
         val result = assertIs<LlmBlock.ToolResult>(
             value = llm.requests
                 .last()
@@ -212,19 +212,19 @@ class KoreAgentTest {
             system = "",
             maxSteps = 1,
         )
-        agent.send(text = "Hola")
+        agent.send(text = "Hello")
         assertEquals(
             expected = 1,
             actual = llm.requests.size,
         )
         assertTrue(
             actual =
-                "límite de pasos" in assertIs<KoreAgentMessage.Error>(value = agent.messages.value.last()).message,
+                "step limit" in assertIs<KoreAgentMessage.Error>(value = agent.messages.value.last()).message,
         )
-        agent.send(text = "Sigue")
+        agent.send(text = "Continue")
         assertEquals(
             expected = listOf(
-                user(text = "Hola"),
+                user(text = "Hello"),
                 LlmMessage(
                     role = LlmRole.Assistant,
                     content = listOf(element = first),
@@ -237,7 +237,7 @@ class KoreAgentTest {
                             content = "{}",
                             isError = false,
                         ),
-                        LlmBlock.Text(text = "Sigue"),
+                        LlmBlock.Text(text = "Continue"),
                     ),
                 ),
             ),
@@ -249,7 +249,7 @@ class KoreAgentTest {
     fun givenRefusal_whenResponseIncludesATool_thenReportsRejectionWithoutExecuting() = runTest {
         assertStopsBeforeCalling(
             reason = LlmStopReason.Refusal,
-            errorText = "rechazó",
+            errorText = "refused",
         )
     }
 
@@ -257,7 +257,7 @@ class KoreAgentTest {
     fun givenMaxTokens_whenResponseIncludesATool_thenReportsLimitWithoutExecuting() = runTest {
         assertStopsBeforeCalling(
             reason = LlmStopReason.MaxTokens,
-            errorText = "límite de tokens",
+            errorText = "token limit",
         )
     }
 
@@ -265,13 +265,13 @@ class KoreAgentTest {
     fun givenUnknownStop_whenResponseIncludesTools_thenRetainsThemWithErrorResults() = runTest {
         assertStopsBeforeCalling(
             reason = LlmStopReason.Other,
-            errorText = "motivo desconocido",
+            errorText = "unknown reason",
         )
     }
 
     @Test
     fun givenStopWithoutCalls_whenUserSendsAgain_thenRetainsAssistantContent() = runTest {
-        val blocks = listOf(element = LlmBlock.Text(text = "Respuesta parcial"))
+        val blocks = listOf(element = LlmBlock.Text(text = "Partial response"))
         val reasons = listOf(
             LlmStopReason.Refusal,
             LlmStopReason.MaxTokens,
@@ -293,17 +293,17 @@ class KoreAgentTest {
                 system = "",
                 maxSteps = 1,
             )
-            agent.send(text = "Hola")
+            agent.send(text = "Hello")
             assertIs<KoreAgentMessage.Error>(value = agent.messages.value.last())
-            agent.send(text = "Sigue")
+            agent.send(text = "Continue")
             assertEquals(
                 expected = listOf(
-                    user(text = "Hola"),
+                    user(text = "Hello"),
                     LlmMessage(
                         role = LlmRole.Assistant,
                         content = blocks,
                     ),
-                    user(text = "Sigue"),
+                    user(text = "Continue"),
                 ),
                 actual = llm.requests.last().messages,
             )
@@ -318,25 +318,25 @@ class KoreAgentTest {
             llm = LlmClient { request ->
                 requests += request
                 if (requests.size == 1) {
-                    error(message = "Proveedor no disponible")
+                    error(message = "Provider unavailable")
                 }
                 final
             },
             system = "",
         )
 
-        agent.send(text = "Hola")
+        agent.send(text = "Hello")
         assertEquals(
-            expected = KoreAgentMessage.Error(message = "Proveedor no disponible"),
+            expected = KoreAgentMessage.Error(message = "Provider unavailable"),
             actual = agent.messages.value.last(),
         )
-        agent.send(text = "Sigue")
+        agent.send(text = "Continue")
 
         assertEquals(
             expected = listOf(
                 element = LlmMessage(
                     role = LlmRole.User,
-                    content = listOf(LlmBlock.Text(text = "Hola"), LlmBlock.Text(text = "Sigue")),
+                    content = listOf(LlmBlock.Text(text = "Hello"), LlmBlock.Text(text = "Continue")),
                 ),
             ),
             actual = requests.last().messages,
@@ -358,19 +358,19 @@ class KoreAgentTest {
             system = "",
         )
 
-        agent.send(text = "Hola")
+        agent.send(text = "Hello")
         assertTrue(
             actual =
                 "timed out" in assertIs<KoreAgentMessage.Error>(
                     value = agent.messages.value.last(),
                 ).message.lowercase(),
         )
-        agent.send(text = "Sigue")
+        agent.send(text = "Continue")
         assertEquals(
             expected = listOf(
                 element = LlmMessage(
                     role = LlmRole.User,
-                    content = listOf(LlmBlock.Text(text = "Hola"), LlmBlock.Text(text = "Sigue")),
+                    content = listOf(LlmBlock.Text(text = "Hello"), LlmBlock.Text(text = "Continue")),
                 ),
             ),
             actual = requests.last().messages,
@@ -394,7 +394,7 @@ class KoreAgentTest {
             beforeCall = { withTimeout(timeMillis = 1) { awaitCancellation() } },
         )
 
-        agent.send(text = "Hola")
+        agent.send(text = "Hello")
         val call = agent.messages.value
             .filterIsInstance<KoreAgentMessage.ToolCall>()
             .single()
@@ -403,11 +403,11 @@ class KoreAgentTest {
             actual = call.status,
         )
         assertIs<KoreAgentMessage.Error>(value = agent.messages.value.last())
-        agent.send(text = "Sigue")
+        agent.send(text = "Continue")
 
         assertEquals(
             expected = listOf(
-                user(text = "Hola"),
+                user(text = "Hello"),
                 LlmMessage(
                     role = LlmRole.Assistant,
                     content = blocks,
@@ -417,15 +417,15 @@ class KoreAgentTest {
                     content = listOf(
                         LlmBlock.ToolResult(
                             toolUseId = first.id,
-                            content = "Tanda interrumpida por un error",
+                            content = "Batch interrupted by an error",
                             isError = true,
                         ),
                         LlmBlock.ToolResult(
                             toolUseId = second.id,
-                            content = "Tanda interrumpida por un error",
+                            content = "Batch interrupted by an error",
                             isError = true,
                         ),
-                        LlmBlock.Text(text = "Sigue"),
+                        LlmBlock.Text(text = "Continue"),
                     ),
                 ),
             ),
@@ -451,24 +451,24 @@ class KoreAgentTest {
 
         val turn = launch {
             cancelCaller = { cancel() }
-            agent.send(text = "Hola")
+            agent.send(text = "Hello")
         }
         turn.join()
         assertTrue(actual = turn.isCancelled)
         assertEquals(
-            expected = KoreAgentMessage.Error(message = "Turno cancelado"),
+            expected = KoreAgentMessage.Error(message = "Turn cancelled"),
             actual = agent.messages.value.last(),
         )
-        agent.send(text = "Sigue")
+        agent.send(text = "Continue")
 
         assertEquals(
             expected = listOf(
-                user(text = "Hola"),
+                user(text = "Hello"),
                 LlmMessage(
                     role = LlmRole.Assistant,
                     content = final.content,
                 ),
-                user(text = "Sigue"),
+                user(text = "Continue"),
             ),
             actual = requests.last().messages,
         )
@@ -494,10 +494,10 @@ class KoreAgentTest {
             llm = llm,
             system = "",
         )
-        agent.send(text = "Hola")
+        agent.send(text = "Hello")
         assertEquals(
             expected = listOf(
-                user(text = "Hola"),
+                user(text = "Hello"),
                 LlmMessage(
                     role = LlmRole.Assistant,
                     content = blocks,
@@ -517,7 +517,7 @@ class KoreAgentTest {
                     content = listOf(element = first),
                     stopReason = LlmStopReason.ToolUse,
                 )
-                2 -> error(message = "Proveedor no disponible")
+                2 -> error(message = "Provider unavailable")
                 else -> final
             }
         }
@@ -532,12 +532,12 @@ class KoreAgentTest {
             },
         )
 
-        agent.send(text = "Hola")
+        agent.send(text = "Hello")
         assertEquals(
-            expected = KoreAgentMessage.Error(message = "Proveedor no disponible"),
+            expected = KoreAgentMessage.Error(message = "Provider unavailable"),
             actual = agent.messages.value.last(),
         )
-        agent.send(text = "Sigue")
+        agent.send(text = "Continue")
 
         val result = LlmBlock.ToolResult(
             toolUseId = first.id,
@@ -546,7 +546,7 @@ class KoreAgentTest {
         )
         val expected =
             listOf(
-                user(text = "Hola"),
+                user(text = "Hello"),
                 LlmMessage(
                     role = LlmRole.Assistant,
                     content = listOf(element = first),
@@ -563,7 +563,7 @@ class KoreAgentTest {
             expected =
                 expected + LlmMessage(
                     role = LlmRole.User,
-                    content = listOf(result, LlmBlock.Text(text = "Sigue")),
+                    content = listOf(result, LlmBlock.Text(text = "Continue")),
                 ),
             actual = requests[2].messages,
         )
@@ -575,7 +575,7 @@ class KoreAgentTest {
 
     @Test
     fun givenPendingSecondCall_whenCancelled_thenNextTurnKeepsAllToolResults() = runTest {
-        val third = first.copy(id = "tercera")
+        val third = first.copy(id = "third")
         val calls = listOf(first, second, third)
         val llm = FakeLlm(
             final,
@@ -601,10 +601,10 @@ class KoreAgentTest {
             },
         )
 
-        agent.send(text = "Antes")
-        val turn = launch { agent.send(text = "Cancelar") }
+        agent.send(text = "Before")
+        val turn = launch { agent.send(text = "Cancel") }
         entered.await()
-        assertFailsWith<IllegalStateException> { agent.send(text = "Simultáneo") }
+        assertFailsWith<IllegalStateException> { agent.send(text = "Concurrent") }
         agent.cancel()
         turn.join()
         assertTrue(actual = turn.isCancelled)
@@ -615,7 +615,7 @@ class KoreAgentTest {
                 .last()
                 .status,
         )
-        agent.send(text = "Después")
+        agent.send(text = "After")
 
         val results = listOf(
             LlmBlock.ToolResult(
@@ -625,30 +625,30 @@ class KoreAgentTest {
             ),
             LlmBlock.ToolResult(
                 toolUseId = second.id,
-                content = "No se ejecutó: turno cancelado",
+                content = "Not executed: turn cancelled",
                 isError = true,
             ),
             LlmBlock.ToolResult(
                 toolUseId = third.id,
-                content = "No se ejecutó: turno cancelado",
+                content = "Not executed: turn cancelled",
                 isError = true,
             ),
         )
         assertEquals(
             expected = listOf(
-                user(text = "Antes"),
+                user(text = "Before"),
                 LlmMessage(
                     role = LlmRole.Assistant,
                     content = final.content,
                 ),
-                user(text = "Cancelar"),
+                user(text = "Cancel"),
                 LlmMessage(
                     role = LlmRole.Assistant,
                     content = calls,
                 ),
                 LlmMessage(
                     role = LlmRole.User,
-                    content = results + LlmBlock.Text(text = "Después"),
+                    content = results + LlmBlock.Text(text = "After"),
                 ),
             ),
             actual = llm.requests.last().messages,
@@ -689,7 +689,7 @@ class KoreAgentTest {
                 },
             )
 
-            val turn = launch { agent.send(text = "Despacha") }
+            val turn = launch { agent.send(text = "Dispatch") }
             turn.join()
 
             assertTrue(actual = turn.isCancelled)
@@ -707,7 +707,7 @@ class KoreAgentTest {
             assertEquals(
                 expected = LlmBlock.ToolResult(
                     toolUseId = dispatch.id,
-                    content = "No se ejecutó: turno cancelado",
+                    content = "Not executed: turn cancelled",
                     isError = true,
                 ),
                 actual = result,
@@ -757,7 +757,7 @@ class KoreAgentTest {
                     system = "",
                 )
 
-                val turn = launch { agent.send(text = "Navega") }
+                val turn = launch { agent.send(text = "Navigate") }
                 turn.join()
 
                 assertTrue(actual = turn.isCancelled)
@@ -783,7 +783,7 @@ class KoreAgentTest {
                     actual = error["code"],
                 )
                 assertEquals(
-                    expected = JsonPrimitive(value = "El ámbito de navegación no está montado"),
+                    expected = JsonPrimitive(value = "The navigation scope is not mounted"),
                     actual = error["message"],
                 )
                 assertEquals(
@@ -800,7 +800,7 @@ class KoreAgentTest {
         reason: LlmStopReason,
         errorText: String,
     ) {
-        val blocks = listOf(LlmBlock.Text(text = "Respuesta parcial"), first, second)
+        val blocks = listOf(LlmBlock.Text(text = "Partial response"), first, second)
         val llm = FakeLlm(
             LlmResponse(
                 content = blocks,
@@ -812,9 +812,9 @@ class KoreAgentTest {
             driver = driver,
             llm = llm,
             system = "",
-            beforeCall = { error(message = "La herramienta no debe ejecutarse") },
+            beforeCall = { error(message = "The tool must not run") },
         )
-        agent.send(text = "Hola")
+        agent.send(text = "Hello")
         assertEquals(
             expected = 1,
             actual = llm.requests.size,
@@ -822,10 +822,10 @@ class KoreAgentTest {
         assertTrue(actual = agent.messages.value.none { it is KoreAgentMessage.ToolCall })
         val error = assertIs<KoreAgentMessage.Error>(value = agent.messages.value.last())
         assertTrue(actual = errorText in error.message)
-        agent.send(text = "Sigue")
+        agent.send(text = "Continue")
         assertEquals(
             expected = listOf(
-                user(text = "Hola"),
+                user(text = "Hello"),
                 LlmMessage(
                     role = LlmRole.Assistant,
                     content = blocks,
@@ -835,15 +835,15 @@ class KoreAgentTest {
                     content = listOf(
                         LlmBlock.ToolResult(
                             toolUseId = first.id,
-                            content = "No se ejecutó: ${error.message}",
+                            content = "Not executed: ${error.message}",
                             isError = true,
                         ),
                         LlmBlock.ToolResult(
                             toolUseId = second.id,
-                            content = "No se ejecutó: ${error.message}",
+                            content = "Not executed: ${error.message}",
                             isError = true,
                         ),
-                        LlmBlock.Text(text = "Sigue"),
+                        LlmBlock.Text(text = "Continue"),
                     ),
                 ),
             ),

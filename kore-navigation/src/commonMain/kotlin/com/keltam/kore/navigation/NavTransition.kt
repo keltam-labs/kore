@@ -14,7 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.NavBackStackEntry
 import kotlin.reflect.KClass
 
-/** Una transición de Navigation Compose. Un resultado nulo conserva el valor por defecto del host. */
+/** A Navigation Compose transition. A null result keeps the host default. */
 public interface NavTransition {
     public fun AnimatedContentTransitionScope<NavBackStackEntry>.enter(): EnterTransition? = null
 
@@ -25,13 +25,13 @@ public interface NavTransition {
     public fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit(): ExitTransition? = exit()
 }
 
-/** Registro generado de una transición. */
+/** Generated transition registration. */
 public class KoreTransitionEntry(
     public val key: KClass<out KoreTransitionKey>,
     public val transition: NavTransition,
 )
 
-/** Registro generado de una Shell. */
+/** Generated shell registration. */
 public class KoreShellEntry(
     public val key: KClass<out KoreShellKey>,
     public val content: @Composable (@Composable () -> Unit) -> Unit,

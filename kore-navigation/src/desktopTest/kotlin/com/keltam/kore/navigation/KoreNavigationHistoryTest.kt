@@ -25,7 +25,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class KoreNavigationHistoryTest {
     @AfterTest
-    fun cerrarKoin() = cerrarNavegacion()
+    fun closeKoin() = closeNavigation()
 
     @Test
     @OptIn(KoreInternalApi::class)
@@ -33,51 +33,51 @@ class KoreNavigationHistoryTest {
         val navigation = KoreNavigation()
         lateinit var mainController: NavHostController
         lateinit var panelController: NavHostController
-        lateinit var mainModel: Modelo
-        lateinit var panelModel: Modelo
+        lateinit var mainModel: Model
+        lateinit var panelModel: Model
         val registry = KoreDestinationRegistry(
             destinations = listOf(
-                destino<Inicio>(serialName = "inicio") {
-                    val model = modeloDeEntrada()
+                testDestination<Home>(serialName = "home") {
+                    val model = entryModel()
                     mainModel = model
                     BasicText(
-                        text = "Inicio",
-                        modifier = Modifier.clickable { model.abrir(route = DetallePanel) },
+                        text = "Home",
+                        modifier = Modifier.clickable { model.openRoute(route = PanelDetails) },
                     )
                 },
-                destino<Ficha>(serialName = "ficha") {
-                    val model = modeloDeEntrada()
+                testDestination<RecordRoute>(serialName = "record") {
+                    val model = entryModel()
                     BasicText(
-                        text = "Ficha",
-                        modifier = Modifier.clickable { model.volver() },
+                        text = "Record",
+                        modifier = Modifier.clickable { model.goBack() },
                     )
                 },
-                destino<Seccion>(
-                    serialName = "seccion",
-                    guards = listOf(element = Pantalla::class),
-                ) { BasicText(text = "Protegida") },
-                destino<Salida>(serialName = "salida") { BasicText(text = "Salida") },
-                destino<PanelInicio>(
+                testDestination<Section>(
+                    serialName = "section",
+                    guards = listOf(element = ScreenGuard::class),
+                ) { BasicText(text = "Protected screen") },
+                testDestination<Exit>(serialName = "exit") { BasicText(text = "Exit") },
+                testDestination<PanelHome>(
                     serialName = "panel",
-                    graph = GrafoPanel,
+                    graph = PanelGraph,
                 ) { BasicText(text = "Panel") },
-                destino<DetallePanel>(
-                    serialName = "detalle",
-                    graph = GrafoPanel,
+                testDestination<PanelDetails>(
+                    serialName = "detail",
+                    graph = PanelGraph,
                 ) {
-                    val model = modeloDeEntrada()
+                    val model = entryModel()
                     panelModel = model
                     BasicText(
-                        text = "Detalle",
-                        modifier = Modifier.clickable { model.volver() },
+                        text = "Details",
+                        modifier = Modifier.clickable { model.goBack() },
                     )
                 },
             ),
             guards = listOf(
-                element = KoreGuardEntry(key = Pantalla::class) { Guard { GuardResult.Redirect(route = Salida) } },
+                element = KoreGuardEntry(key = ScreenGuard::class) { Guard { GuardResult.Redirect(route = Exit) } },
             ),
         )
-        iniciarKoin(registry = registry)
+        startTestKoin(registry = registry)
         setContent {
             mainController = rememberNavController()
             panelController = rememberNavController()
@@ -87,18 +87,18 @@ class KoreNavigationHistoryTest {
             ) {
                 Row {
                     KoreNavHost(
-                        start = Inicio,
+                        start = Home,
                         navController = mainController,
                     )
                     KoreNavHost(
-                        start = PanelInicio,
+                        start = PanelHome,
                         navController = panelController,
                         host = Panel,
                     )
                 }
             }
         }
-        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Home").assertIsDisplayed()
         onNodeWithText(text = "Panel").assertIsDisplayed()
         assertTrue(actual = navigation.history.value.isEmpty())
         assertSame(
@@ -106,15 +106,15 @@ class KoreNavigationHistoryTest {
             actual = navigation.activeScreen(host = MainHost)?.viewModel,
         )
 
-        onNodeWithText(text = "Inicio").performSemanticsAction(key = SemanticsActions.OnClick)
-        onNodeWithText(text = "Detalle").assertIsDisplayed()
+        onNodeWithText(text = "Home").performSemanticsAction(key = SemanticsActions.OnClick)
+        onNodeWithText(text = "Details").assertIsDisplayed()
         assertSame(
             expected = mainModel,
             actual = navigation.activeScreen(host = MainHost)?.viewModel,
         )
         val detail = checkNotNull(value = navigation.activeScreen(host = Panel))
         assertEquals(
-            expected = "detalle",
+            expected = "detail",
             actual = detail.route.type,
         )
         assertSame(
@@ -122,34 +122,34 @@ class KoreNavigationHistoryTest {
             actual = detail.viewModel,
         )
 
-        onNodeWithText(text = "Detalle").performSemanticsAction(key = SemanticsActions.OnClick)
+        onNodeWithText(text = "Details").performSemanticsAction(key = SemanticsActions.OnClick)
         onNodeWithText(text = "Panel").assertIsDisplayed()
         assertIs<KoreNavigationResult.Navigated>(
             value = navigation.navigate(
-                type = "ficha",
+                type = "record",
                 json = """{"id":17}""",
             ),
         )
-        onNodeWithText(text = "Ficha").assertIsDisplayed()
-        val ficha = checkNotNull(value = navigation.activeScreen(host = MainHost))
+        onNodeWithText(text = "Record").assertIsDisplayed()
+        val record = checkNotNull(value = navigation.activeScreen(host = MainHost))
         assertEquals(
             expected = JsonPrimitive(value = 17),
-            actual = ficha.route.arguments["id"],
+            actual = record.route.arguments["id"],
         )
         assertNotSame(
             illegal = mainModel,
-            actual = ficha.viewModel,
+            actual = record.viewModel,
         )
 
         runOnIdle { assertTrue(actual = mainController.popBackStack()) }
-        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Home").assertIsDisplayed()
         assertIs<KoreNavigationResult.Navigated>(
             value = navigation.navigate(
-                type = "seccion",
+                type = "section",
                 json = "{}",
             ),
         )
-        onNodeWithText(text = "Salida").assertIsDisplayed()
+        onNodeWithText(text = "Exit").assertIsDisplayed()
 
         val events = navigation.history.value
         assertEquals(
@@ -167,23 +167,23 @@ class KoreNavigationHistoryTest {
             actual = events.map { it.cause },
         )
         assertEquals(
-            expected = listOf("inicio", "detalle", "inicio", "ficha", "inicio"),
+            expected = listOf("home", "detail", "home", "record", "home"),
             actual = events.map { it.from?.type },
         )
         assertEquals(
-            expected = listOf("detalle", "panel", "ficha", "inicio", "salida"),
+            expected = listOf("detail", "panel", "record", "home", "exit"),
             actual = events.map { it.to.type },
         )
         assertEquals(
-            expected = "Modelo",
+            expected = "Model",
             actual = events.first().viewModel,
         )
         assertEquals(
-            expected = "abrir",
+            expected = "openRoute",
             actual = events.first().action,
         )
         assertEquals(
-            expected = "volver",
+            expected = "goBack",
             actual = events[1].action,
         )
     }
@@ -191,10 +191,10 @@ class KoreNavigationHistoryTest {
     @Test
     fun givenLinkBeforeMount_whenMainHostMounts_thenOpensAndRecordsDeepLink() = runComposeUiTest {
         val navigation = KoreNavigation()
-        val registry = registro()
-        iniciarKoin(registry = registry)
+        val registry = testRegistry()
+        startTestKoin(registry = registry)
         lateinit var controller: NavHostController
-        KoreDeepLinks.open(url = "/fichas/42?titulo=Nota")
+        KoreDeepLinks.open(url = "/records/42?titulo=Note")
         setContent {
             controller = rememberNavController()
             KoreNavigationScope(
@@ -202,13 +202,13 @@ class KoreNavigationHistoryTest {
                 navigation = navigation,
             ) {
                 KoreNavHost(
-                    start = Inicio,
+                    start = Home,
                     navController = controller,
                 )
             }
         }
 
-        onNodeWithText(text = "42: Nota").assertIsDisplayed()
+        onNodeWithText(text = "42: Note").assertIsDisplayed()
         assertEquals(
             expected = KoreNavigationCause.DeepLink,
             actual = navigation.history.value
@@ -216,13 +216,13 @@ class KoreNavigationHistoryTest {
                 .cause,
         )
         assertEquals(
-            expected = "ficha",
+            expected = "record",
             actual = navigation.history.value
                 .single()
                 .to.type,
         )
         runOnIdle { assertTrue(actual = controller.popBackStack()) }
-        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Home").assertIsDisplayed()
     }
 
     @Test
@@ -230,15 +230,15 @@ class KoreNavigationHistoryTest {
         val navigation = KoreNavigation()
         val registry = KoreDestinationRegistry(
             destinations = listOf(
-                destino<Inicio>(serialName = "inicio") { BasicText(text = "Inicio") },
-                destino<Seccion>(serialName = "seccion") { BasicText(text = "Sección") },
-                destino<Ficha>(
-                    serialName = "ficha",
-                    deepLink = "fichas/{id}",
-                ) { BasicText(text = "Ficha") },
+                testDestination<Home>(serialName = "home") { BasicText(text = "Home") },
+                testDestination<Section>(serialName = "section") { BasicText(text = "Section") },
+                testDestination<RecordRoute>(
+                    serialName = "record",
+                    deepLink = "records/{id}",
+                ) { BasicText(text = "Record") },
             ),
         )
-        iniciarKoin(registry = registry)
+        startTestKoin(registry = registry)
         lateinit var controller: NavHostController
         setContent {
             controller = rememberNavController()
@@ -247,28 +247,28 @@ class KoreNavigationHistoryTest {
                 navigation = navigation,
             ) {
                 KoreNavHost(
-                    start = Inicio,
+                    start = Home,
                     navController = controller,
                 )
             }
         }
 
-        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Home").assertIsDisplayed()
         runOnIdle {
-            controller.navigate(route = Seccion) { popUpTo(id = controller.graph.id) { inclusive = true } }
+            controller.navigate(route = Section) { popUpTo(id = controller.graph.id) { inclusive = true } }
             assertEquals(
                 expected = null,
                 actual = controller.previousBackStackEntry,
             )
         }
-        onNodeWithText(text = "Sección").assertIsDisplayed()
+        onNodeWithText(text = "Section").assertIsDisplayed()
         assertEquals(
-            expected = KoreNavigationResult.Navigated(route = Ficha(id = 5)),
-            actual = navigation.open(url = "fichas/5"),
+            expected = KoreNavigationResult.Navigated(route = RecordRoute(id = 5)),
+            actual = navigation.open(url = "records/5"),
         )
-        onNodeWithText(text = "Ficha").assertIsDisplayed()
+        onNodeWithText(text = "Record").assertIsDisplayed()
         runOnIdle { assertTrue(actual = controller.popBackStack()) }
-        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Home").assertIsDisplayed()
     }
 
     @Test
@@ -276,35 +276,35 @@ class KoreNavigationHistoryTest {
         val navigation = KoreNavigation()
         val registry = KoreDestinationRegistry(
             destinations = listOf(
-                destino<Inicio>(serialName = "inicio") { BasicText(text = "Inicio") },
-                destino<Seccion>(
-                    serialName = "seccion",
-                    guards = listOf(element = Pantalla::class),
-                    deepLink = "privado",
-                ) { BasicText(text = "Privado") },
-                destino<Salida>(serialName = "salida") { BasicText(text = "Salida") },
+                testDestination<Home>(serialName = "home") { BasicText(text = "Home") },
+                testDestination<Section>(
+                    serialName = "section",
+                    guards = listOf(element = ScreenGuard::class),
+                    deepLink = "private",
+                ) { BasicText(text = "Private") },
+                testDestination<Exit>(serialName = "exit") { BasicText(text = "Exit") },
             ),
             guards = listOf(
-                element = KoreGuardEntry(key = Pantalla::class) { Guard { GuardResult.Redirect(route = Salida) } },
+                element = KoreGuardEntry(key = ScreenGuard::class) { Guard { GuardResult.Redirect(route = Exit) } },
             ),
         )
-        iniciarKoin(registry = registry)
+        startTestKoin(registry = registry)
         setContent {
             KoreNavigationScope(
                 registry = registry,
                 navigation = navigation,
-            ) { KoreNavHost(start = Inicio) }
+            ) { KoreNavHost(start = Home) }
         }
-        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Home").assertIsDisplayed()
         assertEquals(
             expected = KoreNavigationResult.UnknownLink,
-            actual = navigation.open(url = "/desconocida"),
+            actual = navigation.open(url = "/unknown"),
         )
         assertEquals(
-            expected = KoreNavigationResult.Navigated(route = Salida),
-            actual = navigation.open(url = "/privado"),
+            expected = KoreNavigationResult.Navigated(route = Exit),
+            actual = navigation.open(url = "/private"),
         )
-        onNodeWithText(text = "Salida").assertIsDisplayed()
+        onNodeWithText(text = "Exit").assertIsDisplayed()
         assertEquals(
             expected = KoreNavigationCause.DeepLink,
             actual = navigation.history.value
@@ -312,7 +312,7 @@ class KoreNavigationHistoryTest {
                 .cause,
         )
         assertEquals(
-            expected = "salida",
+            expected = "exit",
             actual = navigation.history.value
                 .single()
                 .to.type,
@@ -322,8 +322,8 @@ class KoreNavigationHistoryTest {
     @Test
     fun givenHost_whenControllerNavigatesDirectly_thenRecordsExternal() = runComposeUiTest {
         val navigation = KoreNavigation()
-        val registry = registro()
-        iniciarKoin(registry = registry)
+        val registry = testRegistry()
+        startTestKoin(registry = registry)
         lateinit var controller: NavHostController
         setContent {
             controller = rememberNavController()
@@ -332,15 +332,15 @@ class KoreNavigationHistoryTest {
                 navigation = navigation,
             ) {
                 KoreNavHost(
-                    start = Inicio,
+                    start = Home,
                     navController = controller,
                 )
             }
         }
-        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Home").assertIsDisplayed()
 
-        runOnIdle { controller.navigate(route = Ficha(id = 7)) }
-        onNodeWithText(text = "7: Nueva").assertIsDisplayed()
+        runOnIdle { controller.navigate(route = RecordRoute(id = 7)) }
+        onNodeWithText(text = "7: New").assertIsDisplayed()
 
         val event = navigation.history.value.single()
         assertEquals(
@@ -348,11 +348,11 @@ class KoreNavigationHistoryTest {
             actual = event.cause,
         )
         assertEquals(
-            expected = "inicio",
+            expected = "home",
             actual = event.from?.type,
         )
         assertEquals(
-            expected = "ficha",
+            expected = "record",
             actual = event.to.type,
         )
         assertEquals(
@@ -364,8 +364,8 @@ class KoreNavigationHistoryTest {
     @Test
     fun givenHostWithPreviousEntry_whenSystemPops_thenRecordsSystemBack() = runComposeUiTest {
         val navigation = KoreNavigation()
-        val registry = registro()
-        iniciarKoin(registry = registry)
+        val registry = testRegistry()
+        startTestKoin(registry = registry)
         lateinit var controller: NavHostController
         setContent {
             controller = rememberNavController()
@@ -374,22 +374,22 @@ class KoreNavigationHistoryTest {
                 navigation = navigation,
             ) {
                 KoreNavHost(
-                    start = Inicio,
+                    start = Home,
                     navController = controller,
                 )
             }
         }
-        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Home").assertIsDisplayed()
         assertIs<KoreNavigationResult.Navigated>(
             value = navigation.navigate(
-                type = "ficha",
+                type = "record",
                 json = """{"id":7}""",
             ),
         )
-        onNodeWithText(text = "7: Nueva").assertIsDisplayed()
+        onNodeWithText(text = "7: New").assertIsDisplayed()
 
         runOnIdle { assertTrue(actual = controller.popBackStack()) }
-        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Home").assertIsDisplayed()
 
         val event = navigation.history.value.last()
         assertEquals(
@@ -397,11 +397,11 @@ class KoreNavigationHistoryTest {
             actual = event.cause,
         )
         assertEquals(
-            expected = "ficha",
+            expected = "record",
             actual = event.from?.type,
         )
         assertEquals(
-            expected = "inicio",
+            expected = "home",
             actual = event.to.type,
         )
     }
@@ -409,20 +409,20 @@ class KoreNavigationHistoryTest {
     @Test
     fun givenMoreThanFiftyNavigations_whenReadingHistory_thenReturnsLatestInOrder() = runComposeUiTest {
         val navigation = KoreNavigation()
-        val registry = registro()
-        iniciarKoin(registry = registry)
+        val registry = testRegistry()
+        startTestKoin(registry = registry)
         setContent {
             KoreNavigationScope(
                 registry = registry,
                 navigation = navigation,
-            ) { KoreNavHost(start = Inicio) }
+            ) { KoreNavHost(start = Home) }
         }
-        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Home").assertIsDisplayed()
 
         repeat(times = 55) { id ->
             assertIs<KoreNavigationResult.Navigated>(
                 value = navigation.navigate(
-                    type = "ficha",
+                    type = "record",
                     json = """{"id":$id}""",
                 ),
             )

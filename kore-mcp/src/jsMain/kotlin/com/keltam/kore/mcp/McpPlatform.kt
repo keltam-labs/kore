@@ -3,7 +3,7 @@ package com.keltam.kore.mcp
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.js.Js
 
-// El motor Js rechaza el límite de frame al abrir el WebSocket. Kore lo comprueba al decodificar.
+// The Js engine rejects the frame limit when opening the WebSocket. Kore checks it when decoding.
 internal actual fun bridgeClient(): HttpClient =
     HttpClient(engineFactory = Js) { configureBridge(engineFrameLimit = false) }
 

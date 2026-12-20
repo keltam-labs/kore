@@ -49,7 +49,7 @@ private val headingPattern = Regex(pattern = """(#{1,6})\s+(.+)""")
 private val listPattern = Regex(pattern = """([-+*]|[0-9]+[.)])\s+(.+)""")
 private val fencePattern = Regex(pattern = """(`{3,}|~{3,})(.*)""")
 
-// Un delimitador ocupa toda su secuencia. Así una negrita abierta no se convierte en cursiva.
+// A delimiter spans the entire run so an unmatched bold delimiter cannot turn into italics.
 private val inlinePattern = Regex(
     pattern = """`([^`]+)`|\*\*([^*\s](?:[^*]*[^*\s])?)\*\*(?!\*)""" + """|__([^_\s](?:[^_]*[^_\s])?)__(?![\w_])""" +
         """|\*([^*\s](?:[^*]*[^*\s])?)\*(?!\*)""" + """|_([^_\s](?:[^_]*[^_\s])?)_(?![\w_])""",

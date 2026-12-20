@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Apariencia de los componentes por defecto del chat. */
+/** Appearance of the default chat components. */
 public data class AgentChatStyle(
     val surface: Color = Color(color = 0xFFF8FAFC),
     val text: Color = Color(color = 0xFF182536),
@@ -40,7 +40,7 @@ public data class AgentChatStyle(
     val controlSize: Dp = 48.dp,
 ) {
     public companion object {
-        /** Elige la variante clara u oscura según el sistema. */
+        /** Selects the light or dark variant based on the system setting. */
         @Composable
         public fun system(): AgentChatStyle = if (isSystemInDarkTheme()) {
             AgentChatStyle(
@@ -58,47 +58,47 @@ public data class AgentChatStyle(
     }
 }
 
-/** Textos visibles y etiquetas de accesibilidad de los componentes por defecto. */
+/** Visible text and accessibility labels for the default components. */
 public data class AgentChatStrings(
-    val title: String = "Chat del agente",
-    val empty: String = "Escribe un mensaje para empezar.",
-    val waiting: String = "Esperando respuesta…",
-    val approval: String = "Se requiere tu confirmación",
-    val approve: String = "Aprobar",
-    val reject: String = "Rechazar",
-    val input: String = "Mensaje",
-    val send: String = "Enviar",
-    val cancel: String = "Cancelar",
-    val error: String = "Error del agente",
-    val pending: String = "Pendiente",
-    val running: String = "En ejecución",
-    val succeeded: String = "Completada",
-    val failed: String = "Fallida",
-    val denied: String = "Rechazada",
-    val cancelled: String = "Cancelada",
-    val open: String = "Abrir chat",
-    val restore: String = "Restaurar burbuja del chat",
-    val minimize: String = "Minimizar chat",
-    val expand: String = "Expandir a panel",
-    val collapse: String = "Volver a la burbuja",
-    val close: String = "Cerrar chat",
-    val dockLeft: String = "Anclar a la izquierda",
-    val dockRight: String = "Anclar a la derecha",
-    val moveUp: String = "Subir burbuja",
-    val moveDown: String = "Bajar burbuja",
+    val title: String = "Agent chat",
+    val empty: String = "Type a message to get started.",
+    val waiting: String = "Waiting for a response…",
+    val approval: String = "Your confirmation is required",
+    val approve: String = "Approve",
+    val reject: String = "Reject",
+    val input: String = "Message",
+    val send: String = "Send",
+    val cancel: String = "Cancel",
+    val error: String = "Agent error",
+    val pending: String = "Pending",
+    val running: String = "Running",
+    val succeeded: String = "Completed",
+    val failed: String = "Failed",
+    val denied: String = "Rejected",
+    val cancelled: String = "Cancelled",
+    val open: String = "Open chat",
+    val restore: String = "Restore chat bubble",
+    val minimize: String = "Minimize chat",
+    val expand: String = "Expand to panel",
+    val collapse: String = "Return to bubble",
+    val close: String = "Close chat",
+    val dockLeft: String = "Dock left",
+    val dockRight: String = "Dock right",
+    val moveUp: String = "Move bubble up",
+    val moveDown: String = "Move bubble down",
     val bubbleLabel: String = "Chat",
-    val startDictation: String = "Iniciar dictado",
-    val stopDictation: String = "Detener dictado",
-    val enableVoiceMode: String = "Activar modo voz",
-    val disableVoiceMode: String = "Desactivar modo voz",
-    val voicePreparing: String = "Preparando voz…",
-    val voiceListening: String = "Escuchando…",
-    val voiceTranscribing: String = "Transcribiendo…",
-    val voicePaused: String = "Modo voz en pausa",
-    val voicePermissionDenied: String = "Permiso de micrófono denegado",
-    val voiceNoMicrophone: String = "Micrófono no disponible",
-    val voiceNoSpeech: String = "No se reconoció voz",
-    val voiceUnsupportedLanguage: String = "Idioma de voz no admitido",
-    val voiceUnavailable: String = "Reconocimiento de voz no disponible",
-    val voiceFailed: String = "Falló el reconocimiento de voz",
+    val startDictation: String = "Start dictation",
+    val stopDictation: String = "Stop dictation",
+    val enableVoiceMode: String = "Enable voice mode",
+    val disableVoiceMode: String = "Disable voice mode",
+    val voicePreparing: String = "Preparing voice…",
+    val voiceListening: String = "Listening…",
+    val voiceTranscribing: String = "Transcribing…",
+    val voicePaused: String = "Voice mode paused",
+    val voicePermissionDenied: String = "Microphone permission denied",
+    val voiceNoMicrophone: String = "Microphone unavailable",
+    val voiceNoSpeech: String = "No speech detected",
+    val voiceUnsupportedLanguage: String = "Unsupported speech language",
+    val voiceUnavailable: String = "Speech recognition unavailable",
+    val voiceFailed: String = "Speech recognition failed",
 )

@@ -20,7 +20,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.reflect.KClass
 
-/** Un destino generado y los metadatos que identifican su ruta y su ViewModel. */
+/** A generated destination and the metadata identifying its route and ViewModel. */
 public class KoreDestination(
     public val route: KClass<*>,
     public val name: String,
@@ -43,21 +43,21 @@ public class KoreDestination(
     public val guards: List<KClass<out KoreGuardKey>> = (graph.guards.map { it::class } + screenGuards).distinct()
 }
 
-/** Resultado de resolver o abrir una ruta mediante argumentos JSON o una URL. */
+/** Result of resolving or opening a route using JSON arguments or a URL. */
 public sealed interface KoreNavigationResult {
     public data class Navigated(
         public val route: Any,
     ) : KoreNavigationResult
 
-    /** La navegación se aplicó, pero la ruta final no pudo describirse. */
+    /** Navigation succeeded, but the final route could not be described. */
     public data object Applied : KoreNavigationResult
 
     public data object UnknownRoute : KoreNavigationResult
 
-    /** La URL no coincide con un patrón registrado. */
+    /** The URL does not match any registered pattern. */
     public data object UnknownLink : KoreNavigationResult
 
-    /** Otra orden o el sistema cambiaron el host antes de que se pudiera aplicar esta orden. */
+    /** Another command or the system changed the host before this command could take effect. */
     public data object Cancelled : KoreNavigationResult
 
     public data class Failed(
@@ -69,7 +69,7 @@ public sealed interface KoreNavigationResult {
     ) : KoreNavigationResult
 }
 
-/** Reúne los destinos que la app descubrió al compilar. */
+/** Collects the destinations the app discovered at compile time. */
 public class KoreDestinationRegistry(
     destinations: List<KoreDestination>,
     shells: List<KoreShellEntry> = emptyList(),
@@ -117,10 +117,10 @@ public class KoreDestinationRegistry(
     internal val shellsByKey = shells.associateBy { it.key }
     private val transitionsByKey = builtinTransitions + transitions.associate { it.key to it.transition }
 
-    /** Inventario de destinos, en el orden en que los reúne la app. */
+    /** Destination inventory in the order the app collects them. */
     public val destinations: List<KoreDestination> = destinations.toList()
 
-    /** Grafos con al menos un destino registrado. */
+    /** Graphs with at least one registered destination. */
     public val graphs: List<KoreGraph> = this.destinations.map { it.graph }.distinct()
     private val bySerialName = this.destinations.associateBy { it.serialName }
 
@@ -154,13 +154,13 @@ public class KoreDestinationRegistry(
     init {
         links.groupBy { it.shape }.values.firstOrNull { it.size > 1 }?.let { duplicates ->
             val names = duplicates.joinToString { "'${it.pattern}' (${it.destination.name})" }
-            throw IllegalArgumentException("Patrones deepLink duplicados: $names")
+            throw IllegalArgumentException("Duplicate deepLink patterns: $names")
         }
-        require(value = guardsByKey.size == guards.size) { "Hay implementaciones de guard duplicadas" }
+        require(value = guardsByKey.size == guards.size) { "Duplicate guard implementations" }
         graphs.forEach { graph ->
             graph.guards.forEach { key ->
                 require(value = key::class in guardsByKey) {
-                    "El grafo ${graph::class} requiere el guard ${key::class}, que no tiene implementación"
+                    "Graph ${graph::class} requires guard ${key::class}, which has no implementation"
                 }
             }
         }
@@ -168,32 +168,32 @@ public class KoreDestinationRegistry(
             destination.guards.forEach { key ->
                 require(
                     value = key in guardsByKey,
-                ) { "La ruta ${destination.name} requiere el guard $key, que no tiene implementación" }
+                ) { "Route ${destination.name} requires guard $key, which has no implementation" }
             }
         }
-        require(value = shellsByKey.size == shells.size) { "Hay implementaciones de Shell duplicadas" }
+        require(value = shellsByKey.size == shells.size) { "Duplicate shell implementations" }
         require(value = transitionsByKey.size == transitions.size + builtinTransitions.size) {
-            "Hay implementaciones de transición duplicadas"
+            "Duplicate transition implementations"
         }
         val shellKeys =
             graphs.mapNotNull { it.shell?.let { key -> key::class } } + this.destinations.mapNotNull { it.shell }
         val screens = this.destinations.filter { it.kind == DestinationKind.Screen }
         val transitionKeys = screens.mapNotNull { it.graph.transition?.let { key -> key::class } } +
             screens.mapNotNull { it.transition }
-        shellKeys.forEach { require(value = it in shellsByKey) { "Falta la implementación de Shell para $it" } }
+        shellKeys.forEach { require(value = it in shellsByKey) { "Missing shell implementation for $it" } }
         transitionKeys.forEach {
-            require(value = it in transitionsByKey) { "Falta la implementación de transición para $it" }
+            require(value = it in transitionsByKey) { "Missing transition implementation for $it" }
         }
-        require(value = bySerialName.size == this.destinations.size) { "Hay nombres seriales de ruta duplicados" }
+        require(value = bySerialName.size == this.destinations.size) { "Duplicate route serial names" }
         require(value = this.destinations.distinctBy { it.route }.size == this.destinations.size) {
-            "Hay rutas registradas más de una vez"
+            "Routes registered more than once"
         }
     }
 
     /**
-     * Construye una URL si al resolverla se recuperan el mismo destino y argumentos.
-     * Ante varios patrones compatibles, gana el que tiene un literal en el primer
-     * segmento en que difieren un literal y un marcador.
+     * Builds a URL if resolving it yields the same destination and arguments.
+     * When several patterns match, the pattern with a literal wins at the first
+     * segment where a literal and a placeholder differ.
      */
     public fun urlFor(route: KoreObservedRoute): String? {
         val link = linksByType[route.type] ?: return null
@@ -286,7 +286,7 @@ public class KoreDestinationRegistry(
         )
     }
 
-    /** Decodifica los argumentos de [type]. La orden de navegación se aplica por separado. */
+    /** Decodes the arguments of [type]. The navigation command is applied separately. */
     public fun resolveRoute(
         type: String,
         json: String,
@@ -307,7 +307,7 @@ public class KoreDestinationRegistry(
                     field = "",
                     rule = "json",
                     message =
-                        error.message ?: "Argumentos inválidos",
+                        error.message ?: "Invalid arguments",
                 ),
             ),
         )

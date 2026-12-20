@@ -27,7 +27,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class AgentChatBubbleSizeTest {
     @Test
-    fun conservaLosControlesAlReducirElChatAbiertoPorDebajoDe160Dp() = runComposeUiTest {
+    fun keepsControlsWhenShrinkingOpenChatBelow160Dp() = runComposeUiTest {
         val strings = AgentChatStrings()
         var height by mutableStateOf(value = 280.dp)
         setContent {
@@ -66,7 +66,7 @@ class AgentChatBubbleSizeTest {
     }
 
     @Test
-    fun mueveLaBurbujaSoloConAltYFlechas() = runComposeUiTest {
+    fun movesBubbleOnlyWithAltAndArrowKeys() = runComposeUiTest {
         val strings = AgentChatStrings()
         setContent {
             Box(
@@ -104,7 +104,7 @@ class AgentChatBubbleSizeTest {
     }
 
     @Test
-    fun respetaInsetsAlReducirCadaEjeYMoverConAccionesSemanticas() = runComposeUiTest {
+    fun respectsInsetsWhenShrinkingEachAxisAndMovingWithSemanticActions() = runComposeUiTest {
         val strings = AgentChatStrings()
         val left = 11
         val top = 13
@@ -119,7 +119,7 @@ class AgentChatBubbleSizeTest {
                         width = width,
                         height = height,
                     )
-                    .testTag(tag = "zona"),
+                    .testTag(tag = "area"),
             ) {
                 ChatBubble(
                     state = AgentChatUiState(),
@@ -144,7 +144,7 @@ class AgentChatBubbleSizeTest {
         ) {
             launcher.assertIsDisplayed()
             val bounds = launcher.fetchSemanticsNode().boundsInRoot
-            val zone = onNodeWithTag(testTag = "zona").fetchSemanticsNode().boundsInRoot
+            val zone = onNodeWithTag(testTag = "area").fetchSemanticsNode().boundsInRoot
             assertEquals(
                 expected = if (dockedRight) zone.right - right else zone.left + left,
                 actual = if (dockedRight) bounds.right else bounds.left,

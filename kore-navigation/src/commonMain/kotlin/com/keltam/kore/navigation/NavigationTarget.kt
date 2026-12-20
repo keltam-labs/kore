@@ -31,5 +31,5 @@ internal fun KoreDestinationRegistry.guardedRoute(entry: NavBackStackEntry): Any
     if (destination.guards.isEmpty()) {
         return null
     }
-    return checkNotNull(value = destination.readRoute) { "Falta el lector de la ruta ${destination.name}" }(entry)
+    return checkNotNull(value = destination.readRoute) { "Missing reader for route ${destination.name}" }(entry)
 }

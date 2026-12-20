@@ -8,7 +8,7 @@ import com.keltam.kore.speech.SpeechAvailability
 import com.keltam.kore.speech.SpeechError
 import com.keltam.kore.speech.VoiceModePhase
 
-/** Estado del chat durante la vida de su ViewModel. */
+/** Chat state over the lifetime of its ViewModel. */
 public data class AgentChatUiState(
     val items: List<AgentChatItem> = emptyList(),
     val input: String = "",
@@ -19,7 +19,7 @@ public data class AgentChatUiState(
     val voice: AgentChatVoiceState = AgentChatVoiceState(),
 ) : UiState
 
-/** Estado de voz del chat. [availability] es nula cuando la configuración apaga la voz. */
+/** Chat voice state. [availability] is null when the configuration disables voice. */
 public data class AgentChatVoiceState(
     val availability: SpeechAvailability? = null,
     val dictating: Boolean = false,
@@ -33,7 +33,7 @@ public data class AgentChatVoiceState(
     public val modeActive: Boolean get() = mode != VoiceModePhase.Off
 }
 
-/** Entradas visibles de la conversación. */
+/** Visible conversation entries. */
 public sealed interface AgentChatItem {
     public data class User(
         val text: String,
@@ -50,15 +50,15 @@ public sealed interface AgentChatItem {
     ) : AgentChatItem
 }
 
-/** Identifica una llamada incluso si el modelo vuelve a usar su ID en el mismo turno o en otro. */
+/** Identifies a call even if the model reuses its ID in the same turn or a later one. */
 public data class AgentChatApprovalId(
     val turn: Long,
     val call: Int,
 )
 
 /**
- * Confirmación que los controles del chat pueden aprobar o rechazar por [id].
- * [description] incluye los argumentos del intent o la ruta y sus argumentos, según la herramienta.
+ * Confirmation request that chat controls can approve or reject by [id].
+ * Depending on the tool, [description] includes the intent arguments or the route and its arguments.
  */
 public data class AgentChatApproval(
     val id: AgentChatApprovalId,
@@ -66,7 +66,7 @@ public data class AgentChatApproval(
     val description: String,
 )
 
-/** Acciones del chat, independientes de las rutas de la app. */
+/** Chat actions independent of app routes. */
 public sealed interface AgentChatUiIntent : UiIntent {
     public data class UpdateInput(
         val text: String,
@@ -96,6 +96,6 @@ public sealed interface AgentChatUiIntent : UiIntent {
 
     public data object DisableVoiceMode : AgentChatUiIntent
 
-    /** Cierra la captura al ocultar el chat y conserva su sesión de conversación. */
+    /** Stops capture when the chat is hidden and preserves the conversation session. */
     public data object StopListening : AgentChatUiIntent
 }

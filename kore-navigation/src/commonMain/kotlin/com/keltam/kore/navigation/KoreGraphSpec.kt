@@ -13,7 +13,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlin.reflect.KClass
 
-/** Incorpora al fragmento del spec las claves declaradas en los objetos de grafo. */
+/** Adds the keys declared in graph objects to the spec fragment. */
 @KoreInternalApi
 public fun koreGraphSpec(
     moduleJson: String,
@@ -32,10 +32,10 @@ public fun koreGraphSpec(
 
     fun nameOf(type: KClass<*>): String {
         val name = checkNotNull(value = keyNames[type] ?: builtins[type] ?: type.simpleName) {
-            "Falta el nombre de la clave de navegación $type"
+            "Missing name for navigation key $type"
         }
         val previous = typesByName.getOrPut(key = name) { type }
-        check(value = previous == type) { "Hay claves de navegación distintas con el mismo nombre: $name" }
+        check(value = previous == type) { "Distinct navigation keys share the same name: $name" }
         return name
     }
     val module = Json.parseToJsonElement(string = moduleJson).jsonObject
@@ -139,7 +139,7 @@ public fun koreGraphSpec(
     }.toString()
 }
 
-/** Arma el spec de la app y aplica las descripciones de pantalla a ViewModels de cualquier módulo. */
+/** Assembles the app spec and applies screen descriptions to ViewModels from any module. */
 @KoreInternalApi
 public fun koreAppSpec(moduleSpecs: Map<String, String>): String {
     val modules = moduleSpecs.entries.sortedBy { it.key }.map { normalizeKoreSpecModule(json = it.value) }

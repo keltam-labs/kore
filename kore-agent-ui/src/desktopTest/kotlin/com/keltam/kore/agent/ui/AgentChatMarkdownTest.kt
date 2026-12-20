@@ -22,14 +22,14 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class AgentChatMarkdownTest {
     @Test
-    fun aplicaEnfasisPegadoAlTextoYConservaMarcasSueltas() {
+    fun appliesEmphasisNextToTextAndPreservesLooseMarkers() {
         val style = AgentChatStyle()
         val text = markdownInline(
-            text = "*uno* __dos__ **tres** _cuatro_ `*código*`",
+            text = "*one* __two__ **three** _four_ `*code*`",
             style = style,
         )
         assertEquals(
-            expected = "uno dos tres cuatro *código*",
+            expected = "one two three four *code*",
             actual = text.text,
         )
         assertEquals(
@@ -40,7 +40,7 @@ class AgentChatMarkdownTest {
             expected = listOf(null, FontWeight.Bold, FontWeight.Bold, null, null),
             actual = text.spanStyles.map { it.item.fontWeight },
         )
-        for (source in listOf("* a *", "** a **", "*a *", "__ a__", "_a _", "Marcas: * _ ** __", "**sin cerrar *")) {
+        for (source in listOf("* a *", "** a **", "*a *", "__ a__", "_a _", "Markers: * _ ** __", "**unclosed *")) {
             val literal = markdownInline(
                 text = source,
                 style = style,
@@ -55,11 +55,11 @@ class AgentChatMarkdownTest {
             )
         }
         val mixed = markdownInline(
-            text = "**sin cerrar * y *válido*",
+            text = "**unclosed * and *valid*",
             style = style,
         )
         assertEquals(
-            expected = "**sin cerrar * y válido",
+            expected = "**unclosed * and valid",
             actual = mixed.text,
         )
         assertEquals(
@@ -69,15 +69,15 @@ class AgentChatMarkdownTest {
     }
 
     @Test
-    fun compruebaElCaracterAnteriorDeCadaDelimitador() {
+    fun checksCharacterBeforeEachDelimiter() {
         val style = AgentChatStyle()
-        val source = "a__literal__ b_c_d ***literal***; _válido_, **también**"
+        val source = "a__literal__ b_c_d ***literal***; _valid_, **also**"
         val text = markdownInline(
             text = source,
             style = style,
         )
         assertEquals(
-            expected = "a__literal__ b_c_d ***literal***; válido, también",
+            expected = "a__literal__ b_c_d ***literal***; valid, also",
             actual = text.text,
         )
         assertEquals(
@@ -87,7 +87,7 @@ class AgentChatMarkdownTest {
     }
 
     @Test
-    fun dibujaTituloConPesoYSinTamanoDeFuente() = runComposeUiTest {
+    fun rendersHeadingWithWeightAndNoFontSize() = runComposeUiTest {
         var body by mutableStateOf(value = AgentChatStyle().body)
         setContent {
             val style = AgentChatStyle(
@@ -95,31 +95,31 @@ class AgentChatMarkdownTest {
                 body = body,
             )
             AgentChatDefaults.AssistantMessage(
-                item = AgentChatItem.Assistant(text = "# Título"),
+                item = AgentChatItem.Assistant(text = "# Heading"),
                 style = style,
             )
         }
-        onNodeWithText(text = "Título").assertIsDisplayed()
+        onNodeWithText(text = "Heading").assertIsDisplayed()
         runOnIdle { body = TextStyle.Default }
-        onNodeWithText(text = "Título").assertIsDisplayed()
+        onNodeWithText(text = "Heading").assertIsDisplayed()
     }
 
     @Test
-    fun dibujaListasYConservaTodasLasLineasDeLaCercaAbierta() = runComposeUiTest {
-        val source = "# Título\n- **Elemento**\n2. _Segundo_\n\n```kt\n  uno()\n```\n\n  ~~~kt\n  dos()\n\n  tres()\n"
+    fun rendersListsAndPreservesAllLinesOfAnUnclosedFence() = runComposeUiTest {
+        val source = "# Heading\n- **Item**\n2. _Second_\n\n```kt\n  one()\n```\n\n  ~~~kt\n  two()\n\n  three()\n"
         setContent {
             AgentChatDefaults.AssistantMessage(
                 item = AgentChatItem.Assistant(text = source),
                 style = AgentChatStyle(),
             )
         }
-        listOf("Título", "•", "Elemento", "2.", "Segundo", "  uno()", "  ~~~kt\n  dos()\n\n  tres()\n")
+        listOf("Heading", "•", "Item", "2.", "Second", "  one()", "  ~~~kt\n  two()\n\n  three()\n")
             .forEach { onNodeWithText(text = it).assertIsDisplayed() }
     }
 
     @Test
-    fun conservaLosBloquesDeUnaRespuestaLargaAlCambiarOtroContenido() = runComposeUiTest {
-        val source = (1..240).joinToString(separator = "\n\n") { "Párrafo **$it**" }
+    fun keepsLongResponseBlocksWhenOtherContentChanges() = runComposeUiTest {
+        val source = (1..240).joinToString(separator = "\n\n") { "Paragraph **$it**" }
         var draft by mutableStateOf(value = "")
         setContent {
             Column(modifier = Modifier.verticalScroll(state = rememberScrollState())) {
@@ -130,11 +130,11 @@ class AgentChatMarkdownTest {
                 )
             }
         }
-        onNodeWithText(text = "Párrafo 1").assertIsDisplayed()
-        onNodeWithText(text = "Párrafo 240").assertExists()
-        runOnIdle { draft = "Borrador nuevo" }
-        onNodeWithText(text = "Borrador nuevo").assertIsDisplayed()
-        onNodeWithText(text = "Párrafo 1").assertIsDisplayed()
-        onNodeWithText(text = "Párrafo 240").assertExists()
+        onNodeWithText(text = "Paragraph 1").assertIsDisplayed()
+        onNodeWithText(text = "Paragraph 240").assertExists()
+        runOnIdle { draft = "New draft" }
+        onNodeWithText(text = "New draft").assertIsDisplayed()
+        onNodeWithText(text = "Paragraph 1").assertIsDisplayed()
+        onNodeWithText(text = "Paragraph 240").assertExists()
     }
 }

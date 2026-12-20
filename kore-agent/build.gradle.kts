@@ -1,11 +1,11 @@
 plugins {
     id("kore.kmp-library")
-    // kore-driver trae Compose: el plugin prepara Skiko para las pruebas de navegador.
+    // kore-driver brings in Compose. The plugin sets up Skiko for browser tests.
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
 }
 
-description = "Kore: agente embebido para operar la app"
+description = "Kore: embedded agent for operating the app"
 
 kotlin {
     sourceSets {
@@ -13,7 +13,7 @@ kotlin {
             api(project(":kore-driver"))
             api(libs.kotlinx.serialization.json)
             api(libs.kotlinx.coroutines.core)
-            // Ktor incluye el motor Js en las variantes JS y Wasm de core.
+            // Ktor includes the Js engine in the JS and Wasm variants of core.
             api(libs.ktor.client.core)
         }
         commonTest.dependencies {
@@ -33,5 +33,5 @@ kotlin {
     }
 }
 
-// Las pruebas no componen UI: Compose llega por kore-driver y no hace falta un binario JS ejecutable.
+// Tests do not compose UI. Compose comes from kore-driver and no executable JS binary is needed.
 disableWebComposeTestChecks()

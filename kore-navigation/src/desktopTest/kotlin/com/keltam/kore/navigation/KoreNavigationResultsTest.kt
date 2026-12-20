@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class KoreNavigationResultsTest {
     @AfterTest
-    fun cerrarKoin() = cerrarNavegacion()
+    fun closeKoin() = closeNavigation()
 
     @Test
     @OptIn(KoreInternalApi::class)
@@ -28,64 +28,64 @@ class KoreNavigationResultsTest {
         val errors = mutableListOf<Throwable>()
         UncaughtIntentErrors.install { errors.add(element = it) }
         val received = mutableListOf<Intent>()
-        lateinit var receiver: Modelo
+        lateinit var receiver: Model
         lateinit var nav: NavHostController
         val registry = KoreDestinationRegistry(
             destinations = listOf(
-                destino<Inicio>(serialName = "inicio") {
-                    receiver = modeloDeEntrada()
-                    BasicText(text = "Inicio")
+                testDestination<Home>(serialName = "home") {
+                    receiver = entryModel()
+                    BasicText(text = "Home")
                 },
-                destino<Seccion>(serialName = "seccion") { BasicText(text = "Sección") },
+                testDestination<Section>(serialName = "section") { BasicText(text = "Section") },
             ),
         )
-        iniciarKoin(registry = registry) { model ->
+        startTestKoin(registry = registry) { model ->
             model.bindKoreIntents(
                 decoder = null,
                 acceptsResult = { it is Intent },
             ) {
-                assertTrue(actual = nav.currentDestination?.hasRoute<Inicio>() == true)
+                assertTrue(actual = nav.currentDestination?.hasRoute<Home>() == true)
                 received.add(element = it)
             }
         }
         setContent {
             nav = rememberNavController()
             KoreNavHost(
-                start = Inicio,
+                start = Home,
                 navController = nav,
             )
         }
-        onNodeWithText(text = "Inicio").assertIsDisplayed()
-        runOnIdle { nav.apply(command = abrir(route = Seccion)) }
-        onNodeWithText(text = "Sección").assertIsDisplayed()
+        onNodeWithText(text = "Home").assertIsDisplayed()
+        runOnIdle { nav.apply(command = openRoute(route = Section)) }
+        onNodeWithText(text = "Section").assertIsDisplayed()
         runOnIdle {
             nav.apply(
                 command = NavCommand.Back(
-                    viewModel = "Productor",
-                    action = "cerrar",
-                    result = Intent.Recibido,
+                    viewModel = "Producer",
+                    action = "close",
+                    result = Intent.Received,
                 ),
             )
-            receiver.execUiIntent(intent = Intent.Posterior)
+            receiver.execUiIntent(intent = Intent.Subsequent)
         }
         waitUntil { received.size == 2 }
         runOnIdle {
             assertEquals(
-                expected = listOf(Intent.Recibido, Intent.Posterior),
+                expected = listOf(Intent.Received, Intent.Subsequent),
                 actual = received,
             )
-            nav.apply(command = abrir(route = Seccion))
+            nav.apply(command = openRoute(route = Section))
         }
-        onNodeWithText(text = "Sección").assertIsDisplayed()
+        onNodeWithText(text = "Section").assertIsDisplayed()
         runOnIdle {
             nav.apply(
                 command = NavCommand.Back(
-                    viewModel = "Productor",
-                    action = "cerrar",
+                    viewModel = "Producer",
+                    action = "close",
                     result = Unit,
                 ),
             )
-            assertTrue(actual = "Productor.cerrar" in errors.single().message.orEmpty())
+            assertTrue(actual = "Producer.close" in errors.single().message.orEmpty())
         }
     }
 
@@ -94,7 +94,7 @@ class KoreNavigationResultsTest {
         val received = mutableListOf<Intent>()
         val errors = mutableListOf<Throwable>()
         UncaughtIntentErrors.install { errors.add(element = it) }
-        iniciarKoin(registry = registro()) { model ->
+        startTestKoin(registry = testRegistry()) { model ->
             bindResults(
                 model = model,
                 received = received,
@@ -104,29 +104,29 @@ class KoreNavigationResultsTest {
         setContent {
             nav = rememberNavController()
             KoreNavHost(
-                start = Inicio,
+                start = Home,
                 navController = nav,
             )
         }
-        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Home").assertIsDisplayed()
         runOnIdle {
-            nav.navigate(route = Seccion)
-            nav.navigate(route = Ficha(id = 1))
+            nav.navigate(route = Section)
+            nav.navigate(route = RecordRoute(id = 1))
             nav.apply(
                 command = NavCommand.Back(
-                    viewModel = "Productor",
-                    action = "cerrar",
-                    result = Intent.Recibido,
+                    viewModel = "Producer",
+                    action = "close",
+                    result = Intent.Received,
                 ),
             )
             assertTrue(actual = errors.isEmpty())
             assertTrue(actual = received.isEmpty())
         }
         waitUntil { received.isNotEmpty() }
-        onNodeWithText(text = "Sección").assertIsDisplayed()
+        onNodeWithText(text = "Section").assertIsDisplayed()
         runOnIdle {
             assertEquals(
-                expected = listOf<Intent>(element = Intent.Recibido),
+                expected = listOf<Intent>(element = Intent.Received),
                 actual = received,
             )
             assertTrue(actual = errors.isEmpty())
@@ -142,26 +142,26 @@ class KoreNavigationResultsTest {
         lateinit var navigate: (NavCommand) -> Unit
         val registry = KoreDestinationRegistry(
             destinations = listOf(
-                destino<Seccion>(
-                    serialName = "seccion",
-                    guards = listOf(element = Pantalla::class),
-                ) { BasicText(text = "Protegida") },
-                destino<Inicio>(serialName = "inicio") {
+                testDestination<Section>(
+                    serialName = "section",
+                    guards = listOf(element = ScreenGuard::class),
+                ) { BasicText(text = "Protected screen") },
+                testDestination<Home>(serialName = "home") {
                     navigate = LocalKoreNavigation.current
-                    BasicText(text = "Inicio")
+                    BasicText(text = "Home")
                 },
-                destino<PanelInicio>(
+                testDestination<PanelHome>(
                     serialName = "panel",
-                    graph = GrafoPanel,
+                    graph = PanelGraph,
                 ) { BasicText(text = "Panel") },
-                destino<DetallePanel>(
-                    serialName = "detalle",
-                    graph = GrafoPanel,
-                ) { BasicText(text = "Detalle") },
+                testDestination<PanelDetails>(
+                    serialName = "detail",
+                    graph = PanelGraph,
+                ) { BasicText(text = "Details") },
             ),
-            guards = listOf(element = KoreGuardEntry(key = Pantalla::class) { Guard { decision } }),
+            guards = listOf(element = KoreGuardEntry(key = ScreenGuard::class) { Guard { decision } }),
         )
-        iniciarKoin(registry = registry) { model ->
+        startTestKoin(registry = registry) { model ->
             bindResults(
                 model = model,
                 received = received,
@@ -175,43 +175,43 @@ class KoreNavigationResultsTest {
             KoreNavigationScope(registry = registry) {
                 Row {
                     KoreNavHost(
-                        start = Seccion,
+                        start = Section,
                         navController = main,
                     )
                     KoreNavHost(
-                        start = PanelInicio,
+                        start = PanelHome,
                         navController = panel,
                         host = Panel,
                     )
                 }
             }
         }
-        onNodeWithText(text = "Protegida").assertIsDisplayed()
-        runOnIdle { main.navigate(route = Inicio) }
-        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Protected screen").assertIsDisplayed()
+        runOnIdle { main.navigate(route = Home) }
+        onNodeWithText(text = "Home").assertIsDisplayed()
         runOnIdle {
-            decision = GuardResult.Redirect(route = DetallePanel)
+            decision = GuardResult.Redirect(route = PanelDetails)
             navigate(
                 NavCommand.Back(
-                    viewModel = "Productor",
-                    action = "cerrar",
-                    result = Intent.Recibido,
+                    viewModel = "Producer",
+                    action = "close",
+                    result = Intent.Received,
                 ),
             )
         }
-        onNodeWithText(text = "Detalle").assertIsDisplayed()
-        onNodeWithText(text = "Inicio").assertIsDisplayed()
+        onNodeWithText(text = "Details").assertIsDisplayed()
+        onNodeWithText(text = "Home").assertIsDisplayed()
         runOnIdle {
             assertNull(actual = panel.previousBackStackEntry)
-            assertTrue(actual = main.previousBackStackEntry?.destination?.hasRoute<Seccion>() == true)
-            assertTrue(actual = "descartó el resultado" in errors.single().message.orEmpty())
+            assertTrue(actual = main.previousBackStackEntry?.destination?.hasRoute<Section>() == true)
+            assertTrue(actual = "discarded result" in errors.single().message.orEmpty())
             assertTrue(actual = received.isEmpty())
         }
     }
 
     @OptIn(KoreInternalApi::class)
     private fun bindResults(
-        model: Modelo,
+        model: Model,
         received: MutableList<Intent>,
     ) {
         model.bindKoreIntents(

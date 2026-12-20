@@ -61,7 +61,7 @@ class AgentChatApprovalTest {
         val input = buildJsonObject {
             put(
                 key = "type",
-                value = "notas.detalle",
+                value = "notes.detail",
             )
             put(
                 key = "json",
@@ -84,13 +84,13 @@ class AgentChatApprovalTest {
                 ),
                 stopReason = LlmStopReason.ToolUse,
             ),
-            reply(text = "Cancelado"),
+            reply(text = "Call cancelled"),
         )
         return withChat(llm = llm) {
-            sendText(text = "Abre el detalle")
+            sendText(text = "Open details")
             awaitCondition { uiState.pendingApproval != null }
             val approval = assertNotNull(actual = uiState.pendingApproval)
-            assertTrue(actual = approval.description.endsWith(suffix = " · notas.detalle · id: 3"))
+            assertTrue(actual = approval.description.endsWith(suffix = " · notes.detail · id: 3"))
             execUiIntent(intent = Reject(id = approval.id))
             awaitCondition { !uiState.running }
         }
@@ -100,10 +100,10 @@ class AgentChatApprovalTest {
     fun givenToolBatch_whenApprovingOneAndRejectingAnother_thenTheModelGetsBothResults(): TestResult {
         val llm = ScriptedClient(
             calls("kore_spec", "kore_back", "new_tool"),
-            reply(text = "Terminé"),
+            reply(text = "Done"),
         )
         return withChat(llm = llm) {
-            sendText(text = "Opera")
+            sendText(text = "Operate")
             awaitCondition { uiState.pendingApproval != null }
             val first = assertNotNull(actual = uiState.pendingApproval)
             assertEquals(
@@ -157,7 +157,7 @@ class AgentChatApprovalTest {
             )
             assertTrue(actual = results.last().isError)
             assertEquals(
-                expected = "El usuario no permitió la herramienta",
+                expected = "The user denied permission to use the tool",
                 actual = results.last().content,
             )
         }
@@ -168,7 +168,7 @@ class AgentChatApprovalTest {
         val llm = ScriptedClient(calls("kore_spec"))
         val config =
             AgentChatConfig(
-                systemPrompt = "Instrucciones de la app",
+                systemPrompt = "App instructions",
                 maxSteps = 1,
                 approvalPolicy = AgentChatApprovalPolicy { true },
             )
@@ -176,7 +176,7 @@ class AgentChatApprovalTest {
             llm = llm,
             config = config,
         ) {
-            sendText(text = "Consulta")
+            sendText(text = "Query")
             awaitCondition { uiState.pendingApproval != null }
             val pending = assertNotNull(actual = uiState.pendingApproval)
             execUiIntent(intent = Reject(id = pending.id))
@@ -193,7 +193,7 @@ class AgentChatApprovalTest {
                     .status,
             )
             assertEquals(
-                expected = "El agente alcanzó el límite de pasos (1)",
+                expected = "The agent reached the step limit (1)",
                 actual = uiState.error,
             )
         }
@@ -201,9 +201,9 @@ class AgentChatApprovalTest {
 
     @Test
     fun givenPendingApproval_whenCancelledAndSentAgain_thenIgnoresThePreviousTurn(): TestResult {
-        val llm = ScriptedClient(calls("kore_back"), calls("kore_back"), reply(text = "Listo"))
+        val llm = ScriptedClient(calls("kore_back"), calls("kore_back"), reply(text = "Ready"))
         return withChat(llm = llm) {
-            sendText(text = "Primero")
+            sendText(text = "First")
             awaitCondition { uiState.pendingApproval != null }
             val first = assertNotNull(actual = uiState.pendingApproval)
             execUiIntent(intent = Cancel)
@@ -217,7 +217,7 @@ class AgentChatApprovalTest {
                     .single()
                     .status,
             )
-            sendText(text = "Segundo")
+            sendText(text = "Second")
             awaitCondition { uiState.pendingApproval?.id != first.id && uiState.pendingApproval != null }
             val second = assertNotNull(actual = uiState.pendingApproval)
             assertEquals(
@@ -242,9 +242,9 @@ class AgentChatApprovalTest {
 
     @Test
     fun givenApprovalWait_whenClearing_thenRejectsTheOldApprovalEvenIfTheModelReusesItsId(): TestResult {
-        val llm = ScriptedClient(calls("kore_back"), calls("kore_back"), reply(text = "Listo"))
+        val llm = ScriptedClient(calls("kore_back"), calls("kore_back"), reply(text = "Ready"))
         return withChat(llm = llm) {
-            sendText(text = "Primero")
+            sendText(text = "First")
             awaitCondition { uiState.pendingApproval != null }
             val previous = assertNotNull(actual = uiState.pendingApproval)
             execUiIntent(intent = Clear)
@@ -253,7 +253,7 @@ class AgentChatApprovalTest {
                 expected = AgentChatUiState(),
                 actual = uiState.copy(voice = AgentChatVoiceState()),
             )
-            sendText(text = "Segundo")
+            sendText(text = "Second")
             awaitCondition { uiState.pendingApproval != null }
             val current = assertNotNull(actual = uiState.pendingApproval)
             assertEquals(
@@ -267,7 +267,7 @@ class AgentChatApprovalTest {
                 actual = uiState.pendingApproval,
             )
             assertEquals(
-                expected = listOf(element = LlmBlock.Text(text = "Segundo")),
+                expected = listOf(element = LlmBlock.Text(text = "Second")),
                 actual = llm.requests
                     .last()
                     .messages
@@ -283,7 +283,7 @@ class AgentChatApprovalTest {
     @Test
     fun givenApprovalWait_whenViewModelScopeEnds_thenCancelsTheCall(): TestResult =
         withChat(llm = ScriptedClient(calls("kore_back"))) {
-            sendText(text = "Atrás")
+            sendText(text = "Back")
             awaitCondition { uiState.pendingApproval != null }
             viewModelScope.cancel()
             viewModelScope.coroutineContext[Job]?.join()

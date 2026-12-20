@@ -7,7 +7,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
-description = "Kore: puente MCP para aplicaciones depurables"
+description = "Kore: MCP bridge for debuggable apps"
 
 kotlin {
     sourceSets {
@@ -19,7 +19,7 @@ kotlin {
             implementation("dev.whyoleg.cryptography:cryptography-core:0.6.0")
             implementation("dev.whyoleg.cryptography:cryptography-provider-optimal:0.6.0")
             implementation("dev.whyoleg.cryptography:cryptography-random:0.6.0")
-            // WebSockets forma parte de ktor-client-core.
+            // WebSockets is part of ktor-client-core.
         }
         named("androidMain").dependencies { implementation(libs.ktor.client.cio) }
         matching { it.name == "iosMain" }.configureEach {

@@ -6,11 +6,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** Entrega enlaces al [MainHost] exterior, incluso si llegan antes de que se monte. */
+/** Delivers links to the outer [MainHost], even if they arrive before it is mounted. */
 public object KoreDeepLinks {
     internal val queue = KoreDeepLinkQueue(readInitialUrl = browserInitialUrl)
 
-    /** Encola una URL para abrirla en el host principal. */
+    /** Queues a URL to open on the main host. */
     public fun open(url: String): Unit = queue.open(url = url)
 }
 

@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.keltam.kore.agent.ui.AgentChatItem
+import com.keltam.kore.agent.ui.AgentChatStrings
 import com.keltam.kore.agent.ui.AgentChatViewModel
 import com.keltam.kore.agent.ui.agentChatViewModel
 import com.keltam.kore.agent.ui.rememberAgentChatOwner
@@ -42,6 +43,7 @@ import kotlin.time.Duration
 
 @OptIn(ExperimentalTestApi::class)
 class AppChatTest {
+    private val strings = AgentChatStrings()
     private lateinit var koin: Koin
 
     @AfterTest
@@ -108,7 +110,7 @@ class AppChatTest {
             json = """{"text":"Otro borrador"}""",
         )
         assertNull(actual = draft.error)
-        onNodeWithText(text = "Aprobar").performClick()
+        onNodeWithText(text = strings.approve).performClick()
         awaitText(text = "Nota añadida: compras")
         val stored = assertNotNull(actual = koin.get<NotesRepository>().notes().getOrNull())
         assertTrue(actual = stored.any { it.text == "compras" })
@@ -121,8 +123,8 @@ class AppChatTest {
 
         waitUntil(timeoutMillis = 5_000) { runOnUiThread { !chat.uiState.running } }
         sendChat(text = "Añade: Rechazada")
-        awaitText(text = "Aprobar")
-        onNodeWithText(text = "Rechazar").performClick()
+        awaitText(text = strings.approve)
+        onNodeWithText(text = strings.reject).performClick()
         awaitText(text = "Una operación quedó sin completar.")
         assertTrue(
             actual = notesResource().getValue(key = "data").jsonArray.none {
@@ -146,7 +148,7 @@ class AppChatTest {
 
         sendChat(text = "Limpia las notas")
         for (text in listOf("Comprar pan", "Llamar a Ana", "Pagar la luz")) {
-            awaitText(text = "Aprobar")
+            awaitText(text = strings.approve)
             val approval = runOnUiThread { assertNotNull(actual = chat.uiState.pendingApproval) }
             val note = approval.call.input
                 .getValue(key = "json")
@@ -162,7 +164,8 @@ class AppChatTest {
                 actual = approval.description,
             )
             awaitText(text = approval.description)
-            val decision = if (approval.description.contains(other = "Llamar a Ana")) "Rechazar" else "Aprobar"
+            val reject = approval.description.contains(other = "Llamar a Ana")
+            val decision = if (reject) strings.reject else strings.approve
             if (text == "Pagar la luz") {
                 onNodeWithText(text = decision).performClick()
             } else {
@@ -202,8 +205,8 @@ class AppChatTest {
 
         val text = "Primera línea | detalle\nSegunda línea"
         sendChat(text = "Añade: $text")
-        awaitText(text = "Aprobar")
-        onNodeWithText(text = "Aprobar").performClick()
+        awaitText(text = strings.approve)
+        onNodeWithText(text = strings.approve).performClick()
         // La respuesta pasa por Markdown y reparte las líneas en nodos distintos: el contenido exacto lo comprueba el repositorio.
         waitUntil(timeoutMillis = 5_000) {
             onAllNodesWithText(
@@ -274,7 +277,7 @@ class AppChatTest {
         chat: AgentChatViewModel,
         decision: String,
     ) {
-        awaitText(text = "Aprobar")
+        awaitText(text = strings.approve)
         val currentApproval = runOnUiThread { assertNotNull(actual = chat.uiState.pendingApproval).id }
         onNodeWithText(text = decision).performClick()
         waitUntil(timeoutMillis = 5_000) {
@@ -287,7 +290,7 @@ class AppChatTest {
     }
 
     private fun ComposeUiTest.sendChat(text: String) {
-        onNodeWithContentDescription(label = "Mensaje").performTextInput(text = text)
-        onNodeWithText(text = "Enviar").performClick()
+        onNodeWithContentDescription(label = strings.input).performTextInput(text = text)
+        onNodeWithText(text = strings.send).performClick()
     }
 }

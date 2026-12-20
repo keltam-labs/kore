@@ -19,7 +19,7 @@ class KoreDeepLinkTest {
     @Test
     fun givenPathAndQuery_whenResolving_thenConvertsTypesAndDecodesUtf8() {
         val result = registry.resolveLink(
-            url = "https://ejemplo.test/notes/42?slug=a%2Fb+caf%C3%A9&visible=true&mode=edit#ignorado",
+            url = "https://example.test/notes/42?slug=a%2Fb+caf%C3%A9&visible=true&mode=edit#ignored",
         )
 
         assertEquals(
@@ -60,7 +60,7 @@ class KoreDeepLinkTest {
         val registry = KoreDestinationRegistry(destinations = listOf(element = destination))
         val route = Search(
             term = "a/b+ñ",
-            label = "café & té",
+            label = "café & tea",
         )
         val observed =
             KoreObservedRoute(
@@ -74,7 +74,7 @@ class KoreDeepLinkTest {
 
         val url = registry.urlFor(route = observed)
         assertEquals(
-            expected = "/search/a%2Fb%2B%C3%B1?label=caf%C3%A9%20%26%20t%C3%A9",
+            expected = "/search/a%2Fb%2B%C3%B1?label=caf%C3%A9%20%26%20tea",
             actual = url,
         )
         assertEquals(
@@ -203,7 +203,7 @@ class KoreDeepLinkTest {
             )
         }
         assertEquals(
-            expected = "Patrones deepLink duplicados: 'notes/{id}' (note), 'notes/{term}' (search)",
+            expected = "Duplicate deepLink patterns: 'notes/{id}' (note), 'notes/{term}' (search)",
             actual = error.message,
         )
     }
@@ -211,9 +211,9 @@ class KoreDeepLinkTest {
     @Test
     fun givenMatchingPath_whenArgumentsAreInvalid_thenReportsInvalidArguments() {
         for (url in listOf(
-            "notes/no-numero?slug=test",
+            "notes/not-a-number?slug=test",
             "notes/1?slug=test&visible=yes",
-            "notes/1?slug=test&mode=otro",
+            "notes/1?slug=test&mode=other",
             "notes/1?slug=%FF",
             "notes/1?slug=a&id=2",
         )) {
@@ -243,10 +243,10 @@ class KoreDeepLinkTest {
             expected = KoreNavigationResult.Navigated(
                 route = Note(
                     id = 42,
-                    slug = "conservar",
+                    slug = "keep",
                 ),
             ),
-            actual = registry.resolveLink(url = "/notes/42?utm_source=correo&fbclid=%FF&slug=conservar"),
+            actual = registry.resolveLink(url = "/notes/42?utm_source=email&fbclid=%FF&slug=keep"),
         )
     }
 
@@ -279,7 +279,7 @@ class KoreDeepLinkTest {
 
     @Test
     fun givenCustomScheme_whenResolving_thenKeepsTheHostAsFirstSegment() {
-        for (url in listOf("notasapp://notes/42", "notasapp:///notes/42")) {
+        for (url in listOf("notesapp://notes/42", "notesapp:///notes/42")) {
             assertEquals(
                 expected = KoreNavigationResult.Navigated(route = Note(id = 42)),
                 actual = registry.resolveLink(url = url),

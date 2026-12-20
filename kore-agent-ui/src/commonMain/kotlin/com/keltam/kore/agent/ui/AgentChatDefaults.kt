@@ -64,9 +64,9 @@ import com.keltam.kore.agent.KoreAgentToolStatus
 import com.keltam.kore.speech.SpeechError
 import com.keltam.kore.speech.SpeechUnavailableReason
 
-/** Piezas reutilizables del chat hechas con Compose Foundation. */
+/** Reusable chat components built with Compose Foundation. */
 public object AgentChatDefaults {
-    /** Título de la conversación. */
+    /** Conversation title. */
     @Composable
     public fun Header(
         style: AgentChatStyle = AgentChatStyle.system(),
@@ -79,7 +79,7 @@ public object AgentChatDefaults {
         )
     }
 
-    /** Historial desplazable y estados del turno, con confirmación al final. */
+    /** Scrollable history and turn states, with confirmation at the end. */
     @Composable
     public fun Messages(
         state: AgentChatUiState,
@@ -143,7 +143,7 @@ public object AgentChatDefaults {
         val itemCount = state.items.size + (if (state.thinking) 1 else 0) +
             (if (state.error != null) 1 else 0) + (if (approvalId != null) 1 else 0)
         val tail = itemCount + (if (showEmpty) 1 else 0) - 1
-        // Captura la posición antes de que LazyColumn mida los elementos nuevos.
+        // Capture the position before LazyColumn measures the new items.
         val followTail = remember(list, state.items.size, state.thinking, state.error, approvalId) {
             Snapshot.withoutReadObservation {
                 val layout = list.layoutInfo
@@ -199,7 +199,7 @@ public object AgentChatDefaults {
         }
     }
 
-    /** Mensaje del usuario, alineado al final según la dirección de lectura. */
+    /** User message aligned to the end in the current reading direction. */
     @Composable
     public fun UserMessage(
         item: AgentChatItem.User,
@@ -221,9 +221,9 @@ public object AgentChatDefaults {
     }
 
     /**
-     * Renderiza párrafos, títulos, listas planas, cercas de código, código en línea, cursiva y
-     * negrita. Los delimitadores de énfasis deben tocar el texto. Una cerca abierta conserva
-     * todas sus líneas como código, incluida la apertura. Los enlaces y el HTML son texto.
+     * Renders paragraphs, headings, flat lists, fenced code blocks, inline code, italics and
+     * bold text. Emphasis delimiters must touch the text. An unclosed fence preserves
+     * all lines as code, including the opening fence. Links and HTML appear as plain text.
      */
     @Composable
     public fun AssistantMessage(
@@ -236,7 +236,7 @@ public object AgentChatDefaults {
         )
     }
 
-    /** Descripción de la herramienta y estado actual de su ejecución. */
+    /** Tool description and current execution status. */
     @Composable
     public fun ToolCall(
         item: AgentChatItem.Step,
@@ -270,7 +270,7 @@ public object AgentChatDefaults {
         }
     }
 
-    /** Describe la acción que espera confirmación y responde con el identificador de la solicitud. */
+    /** Describes the action awaiting confirmation and responds with the request ID. */
     @Composable
     public fun Approval(
         approval: AgentChatApproval,
@@ -302,7 +302,7 @@ public object AgentChatDefaults {
             }
             var viewport by remember { mutableStateOf(value = IntSize.Zero) }
             var firstLineHeight by remember { mutableStateOf(value = 0f) }
-            // El texto desplazable puede medirse aunque su ventana no deje ver una línea.
+            // Scrollable text can be measured even when the viewport cannot show a single line.
             val canApprove = approval.description.isNotBlank() && viewport.width > 0 &&
                 firstLineHeight > 0f && firstLineHeight <= viewport.height
             val description: @Composable (Modifier) -> Unit = { modifier ->
@@ -396,8 +396,8 @@ public object AgentChatDefaults {
     }
 
     /**
-     * En el teclado físico, Enter envía y Shift+Enter inserta un salto de línea.
-     * El teclado en pantalla ofrece la acción Enviar.
+     * On a physical keyboard, Enter sends and Shift+Enter inserts a line break.
+     * The on-screen keyboard offers the Send action.
      */
     @Composable
     public fun Input(
@@ -569,7 +569,7 @@ public object AgentChatDefaults {
         }
     }
 
-    /** Estado de una conversación nueva. */
+    /** State of a new conversation. */
     @Composable
     public fun Empty(
         style: AgentChatStyle = AgentChatStyle.system(),
@@ -581,7 +581,7 @@ public object AgentChatDefaults {
         )
     }
 
-    /** Aviso de espera anunciado a las tecnologías de asistencia. */
+    /** Waiting message announced to assistive technologies. */
     @Composable
     public fun Waiting(
         style: AgentChatStyle = AgentChatStyle.system(),
@@ -594,7 +594,7 @@ public object AgentChatDefaults {
         )
     }
 
-    /** Error del turno con su descripción. */
+    /** Turn error and its description. */
     @Composable
     public fun Error(
         message: String,

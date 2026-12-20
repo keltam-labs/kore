@@ -4,12 +4,12 @@ import com.keltam.kore.KoreModule
 import com.keltam.kore.agent.KoreAgentToolCall
 import kotlin.time.Duration
 
-/** Decide qué llamadas deben esperar la confirmación del usuario antes de llegar al driver. */
+/** Decides which calls must wait for user confirmation before reaching the driver. */
 public fun interface AgentChatApprovalPolicy {
     public fun requiresApproval(call: KoreAgentToolCall): Boolean
 
     public companion object {
-        /** Permite las lecturas del driver y pide confirmación para las demás herramientas. */
+        /** Allows driver reads and requests confirmation for all other tools. */
         public val Default: AgentChatApprovalPolicy = AgentChatApprovalPolicy { call ->
             call.name !in setOf("kore_screen", "kore_history", "kore_spec")
         }
@@ -17,14 +17,14 @@ public fun interface AgentChatApprovalPolicy {
 }
 
 /**
- * Configuración opcional que la app puede registrar en Koin junto con su cliente del modelo.
+ * Optional configuration the app can register in Koin alongside its model client.
  *
- * @property voiceFinalTimeout Plazo de parada y espera del resultado final en dictado y modo voz.
- * Si es nulo, se usa el plazo del motor según su cadencia de parciales.
+ * @property voiceFinalTimeout Time allowed to stop and wait for the final result in dictation and voice mode.
+ * If null, the engine sets the timeout based on how often it produces partial results.
  */
 public data class AgentChatConfig(
-    val systemPrompt: String = "Ayuda al usuario a operar la app con las herramientas disponibles. " +
-        "Consulta la pantalla activa antes de despachar un intent y respeta las denegaciones.",
+    val systemPrompt: String = "Help the user operate the app with the available tools. " +
+        "Check the active screen before dispatching an intent and respect denials.",
     val maxSteps: Int = 10,
     val approvalPolicy: AgentChatApprovalPolicy = AgentChatApprovalPolicy.Default,
     val voiceEnabled: Boolean = true,
@@ -33,9 +33,9 @@ public data class AgentChatConfig(
 )
 
 /**
- * Permite cargar el módulo del chat con `modules(AgentChatKore().koinModule)` en un arranque propio de Koin.
- * Si también cargas los módulos descubiertos por Kore, excluye la pista
- * `com.keltam.kore.agent.ui.AgentChatKore` para que el arranque manual cargue el chat una sola vez.
+ * Loads the chat module with `modules(AgentChatKore().koinModule)` during custom Koin startup.
+ * If you also load modules discovered by Kore, exclude the
+ * `com.keltam.kore.agent.ui.AgentChatKore` hint so manual startup loads the chat only once.
  */
 @KoreModule
 public class AgentChatKore
