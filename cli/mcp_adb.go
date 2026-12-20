@@ -36,7 +36,7 @@ func localSDKDir(root string, log func(string)) string {
 		if ok && strings.TrimSpace(key) == "sdk.dir" {
 			dir := strings.NewReplacer(`\\`, `\`, `\:`, ":", `\ `, " ").Replace(strings.TrimSpace(value))
 			if dir != "" && !filepath.IsAbs(dir) {
-				log("MCP: se ignora sdk.dir en local.properties porque la ruta debe ser absoluta.")
+				log("MCP: ignoring sdk.dir in local.properties because the path must be absolute.")
 				return ""
 			}
 			return dir
@@ -85,7 +85,7 @@ func reverseADB(ctx context.Context, address string, mapped map[string]bool, run
 	output, err := run(ctx, "devices")
 	if err != nil {
 		if ctx.Err() == nil {
-			log("MCP: no se pudo consultar adb devices.")
+			log("MCP: could not run adb devices.")
 		}
 		return mapped
 	}
@@ -102,12 +102,12 @@ func reverseADB(ctx context.Context, address string, mapped map[string]bool, run
 		}
 		if _, err := run(ctx, "-s", serial, "reverse", address, address); err != nil {
 			if ctx.Err() == nil {
-				log(fmt.Sprintf("MCP: no se pudo configurar adb reverse %s para %s.", address, serial))
+				log(fmt.Sprintf("MCP: could not set up adb reverse %s for %s.", address, serial))
 			}
 			continue
 		}
 		current[serial] = true
-		log(fmt.Sprintf("MCP: adb reverse %s configurado para %s.", address, serial))
+		log(fmt.Sprintf("MCP: set up adb reverse %s for %s.", address, serial))
 	}
 	return current
 }
@@ -115,7 +115,7 @@ func reverseADB(ctx context.Context, address string, mapped map[string]bool, run
 func startADBReverse(ctx context.Context, root string, port int, log func(string)) {
 	adb := findADB(root, log)
 	if adb == "" {
-		log("MCP: adb no está disponible para configurar la conexión Android.")
+		log("MCP: adb is unavailable for Android connection setup.")
 		return
 	}
 	watchADB(ctx, port, 5*time.Second, func(ctx context.Context, args ...string) ([]byte, error) {

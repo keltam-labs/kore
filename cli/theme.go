@@ -13,7 +13,7 @@ import (
 const materialTheme = "androidx.compose.material3.MaterialTheme"
 const themeAnnotation = "com.keltam.kore.KoreTheme"
 
-// Solo admite anotaciones y modificadores entre @KoreTheme y la función.
+// Allow only annotations and modifiers between @KoreTheme and the function.
 func themeFunction(code string) *regexp.Regexp {
 	names := []string{regexp.QuoteMeta(themeAnnotation)}
 	wildcard, shadowed := false, false
@@ -52,7 +52,7 @@ func (g *generator) projectTheme() string {
 		}
 	})
 	if g.err == nil && len(files) > 1 {
-		g.err = fmt.Errorf("Hay más de un @KoreTheme: %s", strings.Join(files, ", "))
+		g.err = fmt.Errorf("Multiple @KoreTheme declarations: %s", strings.Join(files, ", "))
 	}
 	if g.err == nil && len(files) == 1 {
 		g.themeProject, g.err = g.themeModule(files[0])
@@ -74,7 +74,7 @@ func (g *generator) themeModule(file string) (string, error) {
 			return "", err
 		}
 		if !info.Mode().IsRegular() {
-			return "", fmt.Errorf("%s/build.gradle.kts debe ser un archivo regular", dir)
+			return "", fmt.Errorf("%s/build.gradle.kts must be a regular file", dir)
 		}
 		id := projectPath(dir)
 		if id != ":core:design" {
@@ -83,7 +83,7 @@ func (g *generator) themeModule(file string) (string, error) {
 				return "", err
 			}
 			if !ok {
-				return "", fmt.Errorf("@KoreTheme debe estar en un módulo design (%s). Muévelo a :core:design o declara kore { design() } o kore { layer(KoreLayer.Design) } en su módulo.", file)
+				return "", fmt.Errorf("@KoreTheme must be in a design module (%s). Move it to :core:design or declare kore { design() } or kore { layer(KoreLayer.Design) } in its module.", file)
 			}
 		}
 		entry := g.editable(settings, "include("+kotlinString(id)+")")
@@ -91,11 +91,11 @@ func (g *generator) themeModule(file string) (string, error) {
 			return "", g.err
 		}
 		if !includesProject(string(entry.data), id) {
-			return "", fmt.Errorf("el módulo de @KoreTheme %s no está incluido en %s: agrega include(%s)", id, settings, kotlinString(id))
+			return "", fmt.Errorf("@KoreTheme module %s is missing from %s: add include(%s)", id, settings, kotlinString(id))
 		}
 		return id, nil
 	}
-	return "", fmt.Errorf("no se encontró un módulo con build.gradle.kts para @KoreTheme en %s", file)
+	return "", fmt.Errorf("could not find a module with build.gradle.kts for @KoreTheme in %s", file)
 }
 
 var koreBlock = regexp.MustCompile(`\bkore\s*\{`)
@@ -132,7 +132,7 @@ func (g *generator) isDesignModule(dir, id string) (bool, error) {
 	return false, nil
 }
 
-// start apunta justo después de la llave de apertura.
+// start points just past the opening brace.
 func blockEnd(code string, start int) int {
 	depth := 1
 	for i, ch := range code[start:] {
@@ -149,7 +149,7 @@ func blockEnd(code string, start int) int {
 	return -1
 }
 
-// Conserva el literal del proyecto sin confundir comentarios ni ejemplos con código.
+// Preserve the project's literal without treating comments or examples as code.
 func projectCode(body, id string) string {
 	literal := kotlinString(id)
 	return kotlinNonCode.ReplaceAllStringFunc(body, func(match string) string {
@@ -184,7 +184,7 @@ func (g *generator) ensureThemeDependency(dir string) {
 	}
 	end := blockEnd(code, start)
 	if end < 0 {
-		g.err = fmt.Errorf("falta cerrar commonMain.dependencies en %s", file)
+		g.err = fmt.Errorf("missing closing brace for commonMain.dependencies in %s", file)
 		return
 	}
 	literal := kotlinString(id)

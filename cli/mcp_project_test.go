@@ -26,7 +26,7 @@ func TestGivenValidatedSpec_whenIndexIsMissing_thenReusesDocumentWithoutRenderin
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Solo se conserva el documento validado para detectar una segunda lectura del JSON.
+	// Keep only the validated document to detect a second JSON read.
 	load := &specLoad{file: file, spec: &projectSpec{doc: doc}}
 	p := mcpProject{root: t.TempDir(), current: load}
 	entries, err := p.index(t.Context(), false)
@@ -42,10 +42,10 @@ func TestGivenValidatedSpec_whenIndexIsMissing_thenReusesDocumentWithoutRenderin
 		t.Fatal(err)
 	}
 	if !bytes.Equal(got, golden) {
-		t.Fatal("el índice de MCP difiere del de kore docs")
+		t.Fatal("MCP index differs from the kore docs index")
 	}
 
-	// Una entrada que no se puede serializar delata un paso por renderDocs o por JSONL.
+	// An unserializable entry exposes any round trip through renderDocs or JSONL.
 	for _, module := range doc.Modules {
 		if len(module.Screens) > 0 {
 			module.Screens[0].InputSchema = json.RawMessage("{")
@@ -62,7 +62,7 @@ func TestGivenValidatedSpec_whenIndexIsMissing_thenReusesDocumentWithoutRenderin
 			break
 		}
 	}
-	t.Fatal("no se devolvió el esquema en memoria")
+	t.Fatal("did not return the in-memory schema")
 }
 
 func TestGivenCachedJSONL_whenRestoredAfterSpecFallback_thenReadsNewIndex(t *testing.T) {
@@ -79,7 +79,7 @@ func TestGivenCachedJSONL_whenRestoredAfterSpecFallback_thenReadsNewIndex(t *tes
 	modified := time.Now().Truncate(time.Second)
 	writeIndex := func(id string) {
 		t.Helper()
-		if err := os.WriteFile(path, []byte(`{"id":"`+id+`","text":"disco"}`), 0644); err != nil {
+		if err := os.WriteFile(path, []byte(`{"id":"`+id+`","text":"disk"}`), 0644); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.Chtimes(path, modified, modified); err != nil {
@@ -90,7 +90,7 @@ func TestGivenCachedJSONL_whenRestoredAfterSpecFallback_thenReadsNewIndex(t *tes
 		t.Helper()
 		entries, err := p.index(t.Context(), false)
 		if err != nil || len(entries) != 1 || entries[0].ID != want {
-			t.Fatalf("índice esperado %q, obtenido %v, error %v", want, entries, err)
+			t.Fatalf("expected index %q, got %v, error %v", want, entries, err)
 		}
 	}
 
@@ -123,7 +123,7 @@ func TestGivenLargeEntry_whenLoadingIndexFromSpecOrDisk_thenSameLimit(t *testing
 		}
 		return data
 	}
-	// El salto de línea también ocupa un byte del búfer del scanner.
+	// The newline also takes one byte of the scanner buffer.
 	graphs[0].Shell += strings.Repeat("a", (16<<20)-len(encode()))
 	for _, want := range []error{nil, bufio.ErrTooLong} {
 		root := t.TempDir()
@@ -138,7 +138,7 @@ func TestGivenLargeEntry_whenLoadingIndexFromSpecOrDisk_thenSameLimit(t *testing
 		}
 		_, diskErr := p.index(t.Context(), false)
 		if specErr != want || diskErr != want {
-			t.Fatalf("spec: %v, index.jsonl: %v, esperado: %v", specErr, diskErr, want)
+			t.Fatalf("spec: %v, index.jsonl: %v, want: %v", specErr, diskErr, want)
 		}
 		graphs[0].Shell += "a"
 	}
@@ -155,7 +155,7 @@ func TestGivenSlowIndex_whenConcurrentRefreshes_thenShareNextBuild(t *testing.T)
 		go func() {
 			_, err := p.cachedIndex(t.Context(), file, nil, true, func() ([]docsEntry, error) {
 				<-release
-				return []docsEntry{{ID: "anterior"}}, nil
+				return []docsEntry{{ID: "previous"}}, nil
 			})
 			if err != nil {
 				t.Error(err)
@@ -163,15 +163,15 @@ func TestGivenSlowIndex_whenConcurrentRefreshes_thenShareNextBuild(t *testing.T)
 		}()
 		synctest.Wait()
 
-		// Si se cancela quien reservó la recarga, otro debe poder iniciarla.
+		// If the caller that reserved the reload cancels, another must be able to start it.
 		ctx, cancel := context.WithCancel(t.Context())
 		go func() {
 			_, err := p.cachedIndex(ctx, file, nil, true, func() ([]docsEntry, error) {
-				t.Error("el refresco cancelado construyó el índice")
+				t.Error("canceled refresh built the index")
 				return nil, nil
 			})
 			if err != context.Canceled {
-				t.Errorf("error al cancelar el refresco: %v", err)
+				t.Errorf("refresh cancellation error: %v", err)
 			}
 		}()
 		synctest.Wait()
@@ -182,10 +182,10 @@ func TestGivenSlowIndex_whenConcurrentRefreshes_thenShareNextBuild(t *testing.T)
 		refresh := func() {
 			entries, err := p.cachedIndex(t.Context(), file, nil, true, func() ([]docsEntry, error) {
 				calls++
-				return []docsEntry{{ID: "nuevo"}}, nil
+				return []docsEntry{{ID: "new"}}, nil
 			})
-			if err != nil || len(entries) != 1 || entries[0].ID != "nuevo" {
-				t.Errorf("índice: %v, error: %v", entries, err)
+			if err != nil || len(entries) != 1 || entries[0].ID != "new" {
+				t.Errorf("index: %v, error: %v", entries, err)
 			}
 		}
 		for range 8 {
@@ -193,15 +193,15 @@ func TestGivenSlowIndex_whenConcurrentRefreshes_thenShareNextBuild(t *testing.T)
 			synctest.Wait()
 		}
 		if calls != 0 {
-			t.Errorf("empezaron %d refrescos mientras se construía el índice anterior", calls)
+			t.Errorf("%d refreshes started while building the previous index", calls)
 		}
 		close(release)
 		synctest.Wait()
 		if calls != 1 {
-			t.Errorf("se reconstruyó el índice %d veces", calls)
+			t.Errorf("rebuilt the index %d times", calls)
 		}
-		if p.jsonlIndex == nil || len(p.jsonlIndex.entries) != 1 || p.jsonlIndex.entries[0].ID != "nuevo" {
-			t.Fatalf("índice obsoleto: %v", p.jsonlIndex)
+		if p.jsonlIndex == nil || len(p.jsonlIndex.entries) != 1 || p.jsonlIndex.entries[0].ID != "new" {
+			t.Fatalf("stale index: %v", p.jsonlIndex)
 		}
 	})
 }
@@ -215,22 +215,22 @@ func TestGivenPendingIndex_whenSpecIsReplaced_thenDoesNotPublishOldEntries(t *te
 	p := mcpProject{current: load}
 	_, err = p.cachedIndex(t.Context(), file, load, false, func() ([]docsEntry, error) {
 		if !p.mu.TryLock() {
-			t.Fatal("el cálculo del índice retiene el mutex")
+			t.Fatal("index computation holds the mutex")
 		}
 		p.current = &specLoad{file: file}
 		p.mu.Unlock()
-		return []docsEntry{{ID: "anterior"}}, nil
+		return []docsEntry{{ID: "previous"}}, nil
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if p.current.index != nil || p.jsonlIndex != nil {
-		t.Fatal("se publicó el índice de un spec sustituido")
+		t.Fatal("published the index of a replaced spec")
 	}
 }
 
 func TestProjectIndexColdCache(t *testing.T) {
-	for _, source := range []string{"jsonl", "spec", "spec sustituido"} {
+	for _, source := range []string{"jsonl", "spec", "replaced spec"} {
 		t.Run(source, func(t *testing.T) {
 			file, err := statProjectFile("testdata/docs/spec.json")
 			if err != nil {
@@ -241,8 +241,8 @@ func TestProjectIndexColdCache(t *testing.T) {
 				p.current = &specLoad{file: file}
 			}
 			load := p.current
-			if source == "spec sustituido" {
-				// El refresco ocurre entre diskSpec y la primera consulta del índice.
+			if source == "replaced spec" {
+				// Refresh between diskSpec and the first index lookup.
 				p.current = &specLoad{file: file}
 			}
 			synctest.Test(t, func(t *testing.T) {
@@ -252,10 +252,10 @@ func TestProjectIndexColdCache(t *testing.T) {
 					entries, err := p.cachedIndex(t.Context(), file, load, false, func() ([]docsEntry, error) {
 						calls++
 						<-release
-						return []docsEntry{{ID: "compartido"}}, nil
+						return []docsEntry{{ID: "shared"}}, nil
 					})
-					if err != nil || len(entries) != 1 || entries[0].ID != "compartido" {
-						t.Errorf("índice: %v, error: %v", entries, err)
+					if err != nil || len(entries) != 1 || entries[0].ID != "shared" {
+						t.Errorf("index: %v, error: %v", entries, err)
 					}
 				}
 				for range 8 {
@@ -266,10 +266,10 @@ func TestProjectIndexColdCache(t *testing.T) {
 				synctest.Wait()
 				query()
 				if load != p.current && (p.current.index != nil || p.jsonlIndex != nil) {
-					t.Error("se publicó el índice de la generación anterior")
+					t.Error("published the previous generation's index")
 				}
 				if calls != 1 {
-					t.Fatalf("se construyó el índice %d veces", calls)
+					t.Fatalf("built the index %d times", calls)
 				}
 			})
 		})
@@ -286,12 +286,12 @@ func TestProjectIndexCanceledWaiter(t *testing.T) {
 		release := make(chan struct{})
 		build := func() ([]docsEntry, error) {
 			<-release
-			return []docsEntry{{ID: "compartido"}}, nil
+			return []docsEntry{{ID: "shared"}}, nil
 		}
 		query := func() {
 			entries, err := p.cachedIndex(t.Context(), file, nil, false, build)
-			if err != nil || len(entries) != 1 || entries[0].ID != "compartido" {
-				t.Errorf("índice: %v, error: %v", entries, err)
+			if err != nil || len(entries) != 1 || entries[0].ID != "shared" {
+				t.Errorf("index: %v, error: %v", entries, err)
 			}
 		}
 		go query()
@@ -309,10 +309,10 @@ func TestProjectIndexCanceledWaiter(t *testing.T) {
 		select {
 		case err := <-done:
 			if err != context.Canceled {
-				t.Errorf("error al cancelar la espera: %v", err)
+				t.Errorf("error canceling wait: %v", err)
 			}
 		default:
-			t.Error("la espera siguió bloqueada tras cancelar el contexto")
+			t.Error("wait remained blocked after context cancellation")
 		}
 		close(release)
 		synctest.Wait()

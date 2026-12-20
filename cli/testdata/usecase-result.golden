@@ -1,5 +1,5 @@
-Creados: 2
-Modificados: 0
+Created: 2
+Modified: 0
 === features/notes/domain/src/commonMain/kotlin/com/ejemplo/notas/features/notes/domain/usecase/CargarUC.kt ===
 package com.ejemplo.notas.features.notes.domain.usecase
 

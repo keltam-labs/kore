@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Configuración del proyecto Kore",
+  "title": "Kore project configuration",
   "type": "object",
   "required": ["basePackage", "koreVersion"],
   "properties": {
-    "name": { "type": "string", "description": "Nombre opcional para la identidad MCP del proyecto." },
+    "name": { "type": "string", "description": "Optional name for the project's MCP identity." },
     "basePackage": {
       "type": "string",
-      "description": "Cada segmento debe evitar las palabras reservadas de Kotlin y Java.",
+      "description": "Segments must avoid Kotlin and Java reserved words.",
       "not": { "pattern": "(^|\\.)(as|break|class|continue|do|else|false|for|fun|if|in|interface|is|null|object|package|return|super|this|throw|true|try|typealias|typeof|val|var|when|while|abstract|assert|boolean|byte|case|catch|char|const|default|double|enum|extends|final|finally|float|goto|implements|import|instanceof|int|long|native|new|private|protected|public|record|short|static|strictfp|switch|synchronized|throws|transient|void|volatile)(\\.|$)" },
       "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
     },
@@ -20,7 +20,7 @@
           "type": "string",
           "default": "/",
           "pattern": "^/([^/?#\\\\\u0000-\u001f\u007f][^?#\\\\\u0000-\u001f\u007f]*/)?$",
-          "description": "Ruta del sitio donde se publica la app web. Empieza y termina en /."
+          "description": "Site path where the web app is published. Starts and ends with /."
         }
       }
     },
@@ -31,7 +31,7 @@
           "type": "string",
           "pattern": "^([a-z][a-z0-9+.-]*)?$",
           "not": { "enum": ["http", "https"] },
-          "description": "Esquema propio. Si se omite o está vacío, se deriva de basePackage sustituyendo _ por -."
+          "description": "Custom scheme. If omitted or empty, defaults to basePackage with underscores replaced by hyphens."
         },
         "domains": {
           "type": "array",
@@ -51,7 +51,7 @@
         "port": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 37941 },
         "module": {
           "type": "string",
-          "description": "Una cadena vacía usa el módulo predeterminado.",
+          "description": "An empty string selects the default module.",
           "pattern": "^([A-Za-z][A-Za-z0-9_-]*(/[A-Za-z][A-Za-z0-9_-]*)*)?$"
         }
       }

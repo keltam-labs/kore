@@ -29,7 +29,7 @@ func runMCP(o options, cwd string, stdout, stderr io.Writer) error {
 	}
 	for _, flag := range []string{"dry-run", "json", "force"} {
 		if o.has(flag) {
-			return fmt.Errorf("--%s no corresponde a kore mcp", flag)
+			return fmt.Errorf("--%s is not valid for kore mcp", flag)
 		}
 	}
 	root, project, err := findProject(docsPath(cwd, o.flags["dir"]))
@@ -77,17 +77,17 @@ func (b *appBridge) serveLocal(server *http.Server, listen func() (net.Listener,
 		if err == nil {
 			b.bindFailed.Store(false)
 			reported = false
-			b.log("MCP: WebSocket en " + listener.Addr().String())
+			b.log("MCP: WebSocket at " + listener.Addr().String())
 			err = server.Serve(listener)
 			b.bindFailed.Store(true)
 			if errors.Is(err, http.ErrServerClosed) {
 				return
 			}
-			b.log("MCP: terminó el listener local, se reintentará: " + err.Error())
+			b.log("MCP: local listener stopped, retrying: " + err.Error())
 		} else {
 			b.bindFailed.Store(true)
 			if !reported {
-				b.log("MCP: no se pudo abrir el puente local, se reintentará: " + err.Error())
+				b.log("MCP: could not open the local bridge, retrying: " + err.Error())
 				reported = true
 			}
 		}
@@ -153,7 +153,7 @@ func (t mcpTool) appSchema(apps []*bridgeApp) map[string]any {
 	alternatives := make(map[string][]any)
 	requiredCounts := make(map[string]int)
 	schemaCount := 0
-	// kore_spec se atiende en la CLI y conserva sus propios argumentos.
+	// The CLI handles kore_spec with its own arguments.
 	if t.name != "kore_spec" {
 		for _, app := range apps {
 			_, published := app.toolCatalog(t.name)
@@ -214,18 +214,18 @@ func validateAppArguments(schema map[string]any, payload json.RawMessage) error 
 	compiler := jsonschema.NewCompiler()
 	compiler.UseLoader(jsonschema.SchemeURLLoader{})
 	if err := compiler.AddResource(uri, schema); err != nil {
-		return fmt.Errorf("esquema de la app inválido: %w", err)
+		return fmt.Errorf("invalid app schema: %w", err)
 	}
 	compiled, err := compiler.Compile(uri)
 	if err != nil {
-		return fmt.Errorf("esquema de la app inválido: %w", err)
+		return fmt.Errorf("invalid app schema: %w", err)
 	}
 	value, err := jsonschema.UnmarshalJSON(bytes.NewReader(payload))
 	if err != nil {
 		return err
 	}
 	if err := compiled.Validate(value); err != nil {
-		return &bridgeError{"invalid_arguments", "los argumentos no coinciden con el esquema de la app: " + err.Error()}
+		return &bridgeError{"invalid_arguments", "arguments do not match the app schema: " + err.Error()}
 	}
 	return nil
 }
@@ -263,7 +263,7 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 				return nil, app.specErr
 			}
 			if len(app.spec) == 0 {
-				return nil, errors.New("la app aún no publicó su spec")
+				return nil, errors.New("the app has not published its spec yet")
 			}
 			return app.spec, nil
 		}
@@ -311,7 +311,7 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 					return nil, err
 				}
 				if tool.mutates() && id == "" {
-					return nil, errors.New("app es obligatorio para esta herramienta, consulta kore_screen")
+					return nil, errors.New("app is required for this tool, see kore_screen")
 				}
 				app, err := bridge.selectApp(id)
 				if err != nil {
@@ -319,7 +319,7 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 				}
 				published, appSchema := app.toolCatalog(tool.name)
 				if published == nil {
-					return nil, &bridgeError{"forbidden", "la app " + app.ID + " no ofrece " + tool.name}
+					return nil, &bridgeError{"forbidden", "the app " + app.ID + " does not provide " + tool.name}
 				}
 				delete(args, "app")
 				if args == nil {
@@ -338,7 +338,7 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 				}
 				var screen map[string]json.RawMessage
 				if err := json.Unmarshal(result, &screen); err != nil || screen == nil {
-					return nil, errors.New("respuesta inválida de kore_screen")
+					return nil, errors.New("invalid kore_screen response")
 				}
 				screen["app"], _ = json.Marshal(app.ID)
 				return screen, nil
@@ -377,7 +377,7 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 				return nil, err
 			}
 			if strings.TrimSpace(value) == "" {
-				return nil, fmt.Errorf("%s es obligatorio", key)
+				return nil, fmt.Errorf("%s is required", key)
 			}
 			refresh, err := mcpRefresh(args)
 			if err != nil {
@@ -393,7 +393,7 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 						return entry, nil
 					}
 				}
-				return nil, fmt.Errorf("entrada desconocida: %s", value)
+				return nil, fmt.Errorf("unknown entry: %s", value)
 			}
 			matches := make([]docsEntry, 0)
 			query := strings.ToLower(strings.TrimSpace(value))
@@ -427,7 +427,7 @@ func mcpRefresh(args map[string]json.RawMessage) (bool, error) {
 	}
 	var value *bool
 	if err := json.Unmarshal(raw, &value); err != nil || value == nil {
-		return false, errors.New("refresh debe ser booleano")
+		return false, errors.New("refresh must be a boolean")
 	}
 	return *value, nil
 }
@@ -439,7 +439,7 @@ func mcpString(args map[string]json.RawMessage, key string) (string, error) {
 	}
 	var value *string
 	if err := json.Unmarshal(raw, &value); err != nil || value == nil || *value == "" {
-		return "", fmt.Errorf("%s debe ser un texto no vacío", key)
+		return "", fmt.Errorf("%s must be a nonempty string", key)
 	}
 	return *value, nil
 }

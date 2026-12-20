@@ -81,7 +81,7 @@ Los argumentos se pasan como un objeto JSON. Los campos entre paréntesis son op
 ### Elegir la sesión
 
 - **Sin apps.** Omite `app` en `kore_spec` para consultar el spec del proyecto. `kore_screen` y
-  `kore_history` devuelven `no hay una app conectada` si el puente está disponible.
+  `kore_history` devuelven `no app connected` si el puente está disponible.
 - **Una app.** Puedes omitir `app` en `kore_screen`, `kore_history` y `kore_spec`. Usan la sesión conectada.
 - **Varias apps.** Pasa el ID de sesión en `app` para esas tres herramientas. Obtén el ID con `kore_apps`.
 
@@ -161,7 +161,7 @@ Si los argumentos llegan a la app y una restricción del destino falla, el clien
 `isError: true`. Por ejemplo, para un identificador que debe ser positivo, el texto decodificado puede ser
 
 ```json
-{"code":"validation","message":"/id: Debe ser positivo"}
+{"code":"validation","message":"/id: Must be positive"}
 ```
 
 En cambio, si `kore_dispatch` devuelve otros campos junto con `error`, el puente conserva el resultado
@@ -173,7 +173,7 @@ completo. Con `isError` ausente o en `false`, revisa tanto `error` como las órd
   "state": null,
   "effects": [],
   "navigation": [],
-  "error": {"code": "execution", "message": "Falló la acción"}
+  "error": {"code": "execution", "message": "Action failed"}
 }
 ```
 
@@ -214,7 +214,7 @@ Puedes añadir este bloque a tu `kore.json` y volver a arrancar la CLI y compila
 `mcp.module` identifica el módulo que genera el spec, relativo a la raíz. Omítelo en proyectos de
 `kore init` o con la app en la raíz. El mismo directorio se usa en `kore docs --observed`.
 Para el spec del proyecto, la CLI ejecuta `koreSpec` en Gradle. Si la tarea emite
-`kore-spec: sin-jvm`, lee `build/kore/kore-spec-captured.json` del módulo, que contiene el spec
+`kore-spec: no-jvm`, lee `build/kore/kore-spec-captured.json` del módulo, que contiene el spec
 capturado al conectar la app. Los fallos de Gradle se informan al cliente.
 Los eventos de navegación se agregan a `build/kore/observed.jsonl`. Ejecuta `kore docs --observed`
 para incorporarlos a los diagramas.

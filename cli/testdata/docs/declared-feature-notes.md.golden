@@ -6,24 +6,24 @@
 
 Consulta la nota seleccionada.
 
-- Ruta serializada: `detail`
-- Tipo: Screen
-- Grafo: Session (`com.ejemplo.routes.Session`)
+- Serialized route: `detail`
+- Type: Screen
+- Graph: Session (`com.ejemplo.routes.Session`)
 - Shell: —
 - Guards: Auth (`com.ejemplo.routes.Auth`), NoteExists (`com.ejemplo.routes.NoteExists`)
-- Transición: com.keltam.kore.navigation.SlideHorizontal
+- Transition: com.keltam.kore.navigation.SlideHorizontal
 - Deep link: notes/{id}
 
-### Argumentos
+### Arguments
 
-| Campo | Tipo o restricción JSON | Obligatorio | Descripción |
+| Field | JSON type or constraint | Required | Description |
 | --- | --- | --- | --- |
-| id | integer | Sí | Identificador de la nota. |
+| id | integer | Yes | Identificador de la nota. |
 | preview | {"default":false,"type":"boolean"} | No |  |
 
-### Estado de com.ejemplo.notes.NotesViewModel
+### com.ejemplo.notes.NotesViewModel state
 
-| Campo | Tipo Kotlin | Descripción |
+| Field | Kotlin type | Description |
 | --- | --- | --- |
 | notes | List&lt;Note&gt; | Notas cargadas. |
 
@@ -33,33 +33,33 @@ Consulta la nota seleccionada.
 
 Consulta la lista de notas.
 
-- Ruta serializada: `notes`
-- Tipo: Screen
-- Grafo: Session (`com.ejemplo.routes.Session`)
+- Serialized route: `notes`
+- Type: Screen
+- Graph: Session (`com.ejemplo.routes.Session`)
 - Shell: SessionShell (`com.ejemplo.routes.SessionShell`)
 - Guards: Auth (`com.ejemplo.routes.Auth`)
-- Transición: com.keltam.kore.navigation.SlideHorizontal
+- Transition: com.keltam.kore.navigation.SlideHorizontal
 - Deep link: notes
 
-### Argumentos
+### Arguments
 
-Sin argumentos.
+No arguments.
 
-### Estado de com.ejemplo.notes.NotesViewModel
+### com.ejemplo.notes.NotesViewModel state
 
-| Campo | Tipo Kotlin | Descripción |
+| Field | Kotlin type | Description |
 | --- | --- | --- |
 | notes | List&lt;Note&gt; | Notas cargadas. |
 
-## Caso de uso com.ejemplo.notes.LoadNote
+## com.ejemplo.notes.LoadNote use case
 
-Devuelve com.ejemplo.notes.Note.
+Returns com.ejemplo.notes.Note.
 
-| Campo | Tipo Kotlin | Descripción |
+| Field | Kotlin type | Description |
 | --- | --- | --- |
 | id | Int |  |
 
-## Intents de com.ejemplo.notes.NotesViewModel
+## com.ejemplo.notes.NotesViewModel intents
 
 Consulta las notas.
 
@@ -69,12 +69,12 @@ Consulta las notas.
 
 Selecciona la nota indicada.
 
-- Tipo serializado: `open_note`
-- Acción: open
-- Destinos declarados: DetailRoute (`com.ejemplo.routes.DetailRoute`)
-- Resultados: com.ejemplo.routes.NoteResult
+- Serialized type: `open_note`
+- Action: open
+- Declared destinations: DetailRoute (`com.ejemplo.routes.DetailRoute`)
+- Results: com.ejemplo.routes.NoteResult
 
-| Campo | Tipo o restricción JSON | Obligatorio | Descripción |
+| Field | JSON type or constraint | Required | Description |
 | --- | --- | --- | --- |
-| id | integer | Sí | Identificador de la nota. |
+| id | integer | Yes | Identificador de la nota. |
 | preview | {"default":false,"type":"boolean"} | No |  |

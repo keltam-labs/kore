@@ -6,14 +6,14 @@
 
 Inicia sesión.
 
-- Ruta serializada: `login`
-- Tipo: Screen
-- Grafo: Public (`com.ejemplo.routes.Public`)
+- Serialized route: `login`
+- Type: Screen
+- Graph: Public (`com.ejemplo.routes.Public`)
 - Shell: —
 - Guards: —
-- Transición: —
+- Transition: —
 - Deep link: login
 
-### Argumentos
+### Arguments
 
-Sin argumentos.
+No arguments.

@@ -1,4 +1,4 @@
-# Documentación de Kore
+# Kore documentation
 
 ## Features
 
@@ -6,7 +6,7 @@
 - [apps.main](feature-apps.main.md)
 - [notes](feature-notes.md)
 
-## Grafos
+## Graphs
 
 ### Public
 
@@ -15,8 +15,8 @@
 - Shell: —
 - Guards: —
 - Host: com.keltam.kore.navigation.MainHost
-- Host compacto: —
-- Transición: —
+- Compact host: —
+- Transition: —
 
 ### Session
 
@@ -25,10 +25,10 @@
 - Shell: SessionShell (`com.ejemplo.routes.SessionShell`)
 - Guards: Auth (`com.ejemplo.routes.Auth`)
 - Host: com.keltam.kore.navigation.MainHost
-- Host compacto: com.ejemplo.routes.Compact
-- Transición: com.keltam.kore.navigation.SlideHorizontal
+- Compact host: com.ejemplo.routes.Compact
+- Transition: com.keltam.kore.navigation.SlideHorizontal
 
-## Navegación general
+## Navigation overview
 
 ```mermaid
 flowchart LR
@@ -41,7 +41,7 @@ flowchart LR
   n3 --> |"open"| n1
 ```
 
-### Flujo de Public
+### Public flow
 
 `com.ejemplo.routes.Public`
 
@@ -52,7 +52,7 @@ flowchart LR
   n0 --> |"signOut"| n1
 ```
 
-### Flujo de Session
+### Session flow
 
 `com.ejemplo.routes.Session`
 

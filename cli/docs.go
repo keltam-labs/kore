@@ -22,15 +22,15 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
-const docsUsage = `Uso:
-  kore docs [--spec <archivo>] [--out <directorio>] [--observed[=<archivo>]] [--check] [--force]
+const docsUsage = `Usage:
+  kore docs [--spec <file>] [--out <directory>] [--observed[=<file>]] [--check] [--force]
 
-  --spec       Kore spec v4 (también lee v2 y v3). Si se omite, ejecuta koreSpec en Gradle y lee la ruta informada.
-  --out        Directorio de salida. Por defecto, docs/kore en la raíz del proyecto.
-  --observed   Agrega navegaciones JSONL. Usa --observed=<archivo> para indicar la ruta.
-               Sin valor, lee build/kore/observed.jsonl de la app si existe.
-  --check      Compara los archivos generados y .kore-docs.json, sin escribir.
-  --force      Permite reemplazar archivos ajenos, retirar páginas editadas y rehacer un manifiesto inválido.
+  --spec       Kore spec v4 (also reads v2 and v3). If omitted, run the koreSpec Gradle task and read the reported path.
+  --out        Output directory. Defaults to docs/kore under the project root.
+  --observed   Include navigation events from JSONL. Use --observed=<file> to specify the path.
+               Without a value, read the app's build/kore/observed.jsonl if present.
+  --check      Compare generated files and .kore-docs.json without writing changes.
+  --force      Allow overwriting unrelated files, removing edited pages and rebuilding an invalid manifest.
 `
 
 //go:generate cp ../doc/kore-spec.schema.json kore-spec.schema.json
@@ -172,7 +172,7 @@ func upgradeV2Clients(document map[string]any) {
 	}
 }
 
-var errSpecWithoutJVM = errors.New("kore-spec: sin-jvm")
+var errSpecWithoutJVM = errors.New("kore-spec: no-jvm")
 
 func runSpecGradle(ctx context.Context, root, task string) (string, error) {
 	cmd := exec.CommandContext(ctx, filepath.Join(root, "gradlew"), task, "-q", "--console=plain")
@@ -183,7 +183,7 @@ func runSpecGradle(ctx context.Context, root, task string) (string, error) {
 		return "", ctx.Err()
 	}
 	if err != nil {
-		return "", fmt.Errorf("./gradlew %s falló: %w\n%s\nPasa el spec con --spec o conecta la app depurable a kore mcp para exportarlo sin JVM", task, err, output)
+		return "", fmt.Errorf("./gradlew %s failed: %w\n%s\nPass the spec with --spec or connect the debuggable app to kore mcp to export it without a JVM", task, err, output)
 	}
 	var specPath string
 	withoutJVM := false
@@ -192,12 +192,13 @@ func runSpecGradle(ctx context.Context, root, task string) (string, error) {
 		if !ok {
 			continue
 		}
-		if path == "sin-jvm" && specPath == "" && !withoutJVM {
+		// Older Kore Gradle plugins emit sin-jvm.
+		if (path == "no-jvm" || path == "sin-jvm") && specPath == "" && !withoutJVM {
 			withoutJVM = true
 			continue
 		}
 		if !filepath.IsAbs(path) || specPath != "" || withoutJVM {
-			return "", fmt.Errorf("./gradlew %s informó una ruta kore-spec inválida o ambigua: %q", task, path)
+			return "", fmt.Errorf("./gradlew %s reported an invalid or ambiguous kore-spec path: %q", task, path)
 		}
 		specPath = path
 	}
@@ -205,7 +206,7 @@ func runSpecGradle(ctx context.Context, root, task string) (string, error) {
 		return "", errSpecWithoutJVM
 	}
 	if specPath == "" {
-		return "", fmt.Errorf("./gradlew %s no informó la ruta del spec (kore-spec: <ruta absoluta>); usa --spec para indicar el archivo", task)
+		return "", fmt.Errorf("./gradlew %s did not report the spec path (kore-spec: <absolute path>). Use --spec to specify the file", task)
 	}
 	return specPath, nil
 }
@@ -216,7 +217,7 @@ func runDocs(o options, cwd string, r report) (report, error) {
 	}
 	for _, flag := range []string{"dry-run", "json"} {
 		if o.has(flag) {
-			return r, fmt.Errorf("--%s no corresponde a kore docs", flag)
+			return r, fmt.Errorf("--%s is not valid for kore docs", flag)
 		}
 	}
 	root, project, projectErr := findProject(cwd)
@@ -237,11 +238,11 @@ func runDocs(o options, cwd string, r report) (report, error) {
 	}
 	data, err := os.ReadFile(specPath)
 	if err != nil {
-		return r, fmt.Errorf("no se pudo leer el spec %s: %w", specPath, err)
+		return r, fmt.Errorf("could not read spec %s: %w", specPath, err)
 	}
 	spec, err := readSpec(data)
 	if err != nil {
-		return r, fmt.Errorf("spec inválido (%s): %w", specPath, err)
+		return r, fmt.Errorf("invalid spec (%s): %w", specPath, err)
 	}
 	var observed []observedEvent
 	if o.has("observed") {
@@ -286,7 +287,7 @@ func runDocs(o options, cwd string, r report) (report, error) {
 			return r, err
 		}
 		if !o.has("force") || o.has("check") {
-			return r, fmt.Errorf("%w. Ejecuta kore docs con --force o borra %s", err, filepath.Join(out, docsManifestName))
+			return r, fmt.Errorf("%w. Run kore docs with --force or delete %s", err, filepath.Join(out, docsManifestName))
 		}
 		previous = docsManifest{}
 	}
@@ -311,7 +312,7 @@ func runDocs(o options, cwd string, r report) (report, error) {
 	if err := p.prepare(o.has("force"), &r); err != nil {
 		return r, err
 	}
-	// Publica el manifiesto después de actualizar las páginas que registra.
+	// Publish the manifest after updating the pages it tracks.
 	if i := slices.Index(p.paths, docsManifestName); i >= 0 {
 		p.paths = append(slices.Delete(p.paths, i, i+1), docsManifestName)
 	}
@@ -344,7 +345,7 @@ func projectSpecPath(ctx context.Context, root, build, task string) (string, err
 	}
 	captured := filepath.Join(build, "kore-spec-captured.json")
 	if _, statErr := os.Stat(captured); statErr != nil {
-		return "", fmt.Errorf("%w: conecta la app depurable a kore mcp para capturar el spec: %w", err, statErr)
+		return "", fmt.Errorf("%w. Connect the debuggable app to kore mcp to capture the spec: %w", err, statErr)
 	}
 	return captured, nil
 }
@@ -356,7 +357,7 @@ func docsPath(cwd, path string) string {
 	return filepath.Join(cwd, path)
 }
 
-// resolveDocsOutput resuelve los alias del sistema, como /var en macOS, antes de planificar escrituras.
+// resolveDocsOutput resolves system aliases such as /var on macOS before planning writes.
 func resolveDocsOutput(path string) (string, error) {
 	resolved, err := filepath.EvalSymlinks(path)
 	if err == nil {
@@ -376,7 +377,7 @@ const docsManifestName = ".kore-docs.json"
 
 var encodedFeatureFile = regexp.MustCompile(`^feature-~([a-f0-9]{2})*\.md$`)
 
-var errInvalidDocsManifest = errors.New("manifiesto inválido")
+var errInvalidDocsManifest = errors.New("invalid manifest")
 var docsHash = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
 type docsManifest struct {
@@ -396,7 +397,7 @@ func readDocsManifest(out string) (docsManifest, []byte, error) {
 		return manifest, nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return manifest, nil, fmt.Errorf("%s debe ser un archivo regular", path)
+		return manifest, nil, fmt.Errorf("%s must be a regular file", path)
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -407,10 +408,10 @@ func readDocsManifest(out string) (docsManifest, []byte, error) {
 		return manifest, data, fmt.Errorf("%w: %v", invalid, err)
 	}
 	if (manifest.Version != 1 && manifest.Version != 2) || manifest.Files == nil {
-		return manifest, data, fmt.Errorf("%w: versión o lista de archivos inválida", invalid)
+		return manifest, data, fmt.Errorf("%w: invalid version or file list", invalid)
 	}
 	if manifest.Version == 2 && (manifest.Hashes == nil || len(manifest.Hashes) != len(manifest.Files)) {
-		return manifest, data, fmt.Errorf("%w: falta un hash por archivo", invalid)
+		return manifest, data, fmt.Errorf("%w: expected one hash per file", invalid)
 	}
 	if manifest.Version == 1 {
 		manifest.Hashes = nil
@@ -418,11 +419,11 @@ func readDocsManifest(out string) (docsManifest, []byte, error) {
 	seen := make(map[string]bool)
 	for _, name := range manifest.Files {
 		if seen[name] {
-			return manifest, data, fmt.Errorf("%w: ruta repetida %q", invalid, name)
+			return manifest, data, fmt.Errorf("%w: duplicate path %q", invalid, name)
 		}
 		seen[name] = true
 		if manifest.Version == 2 && !docsHash.MatchString(manifest.Hashes[name]) {
-			return manifest, data, fmt.Errorf("%w: hash inválido para %q", invalid, name)
+			return manifest, data, fmt.Errorf("%w: invalid hash for %q", invalid, name)
 		}
 		switch name {
 		case "index.md", "llms.txt", "index.jsonl":
@@ -432,7 +433,7 @@ func readDocsManifest(out string) (docsManifest, []byte, error) {
 		if name == featureFile(feature) || encodedFeatureFile.MatchString(name) {
 			continue
 		}
-		return manifest, data, fmt.Errorf("%w: ruta generada inválida %q", invalid, name)
+		return manifest, data, fmt.Errorf("%w: invalid generated path %q", invalid, name)
 	}
 	return manifest, data, nil
 }
@@ -443,7 +444,7 @@ func checkDocs(out string, files map[string][]byte, previous []string) error {
 		path := filepath.Join(out, name)
 		info, err := os.Lstat(path)
 		if errors.Is(err, fs.ErrNotExist) {
-			differences = append(differences, "falta "+name)
+			differences = append(differences, "missing "+name)
 			continue
 		}
 		if err != nil {
@@ -458,21 +459,21 @@ func checkDocs(out string, files map[string][]byte, previous []string) error {
 				continue
 			}
 		}
-		differences = append(differences, "modificado "+name)
+		differences = append(differences, "modified "+name)
 	}
 	for _, name := range previous {
 		if _, keep := files[name]; keep {
 			continue
 		}
 		if _, err := os.Lstat(filepath.Join(out, name)); err == nil {
-			differences = append(differences, "sobra "+name)
+			differences = append(differences, "extra "+name)
 		} else if !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 	}
 	if len(differences) > 0 {
 		slices.Sort(differences)
-		return fmt.Errorf("la documentación en %s difiere:\n%s", out, strings.Join(differences, "\n"))
+		return fmt.Errorf("documentation in %s differs:\n%s", out, strings.Join(differences, "\n"))
 	}
 	return nil
 }
@@ -509,7 +510,7 @@ func readObserved(path string) ([]observedEvent, error) {
 			return nil, fmt.Errorf("%s:%d: %w", path, line, err)
 		}
 		if !validObserved(event) {
-			return nil, fmt.Errorf("%s:%d: evento de navegación incompleto", path, line)
+			return nil, fmt.Errorf("%s:%d: incomplete navigation event", path, line)
 		}
 		events = append(events, event)
 	}

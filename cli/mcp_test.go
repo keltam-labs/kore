@@ -69,13 +69,13 @@ func callTestMCP(t *testing.T, session *mcp.ClientSession, name string, args map
 
 func TestMCPProjectWithoutApp(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("requiere un gradlew simulado con sh")
+		t.Skip("requires a mock gradlew with sh")
 	}
 	bridge := testBridge(t)
 	if err := bridge.writeEvent("kore-spec-captured.json", testSpec(t)); err != nil {
 		t.Fatal(err)
 	}
-	writeSpecGradle(t, bridge.root, "echo 'kore-spec: sin-jvm'")
+	writeSpecGradle(t, bridge.root, "echo 'kore-spec: no-jvm'")
 	session := connectTestMCP(t, newKoreMCP(bridge, ":koreSpec"))
 	for _, tool := range []struct {
 		name   string
@@ -94,26 +94,26 @@ func TestMCPProjectWithoutApp(t *testing.T) {
 	}
 	resource, err := session.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: specURI})
 	if err != nil || !json.Valid([]byte(resource.Contents[0].Text)) {
-		t.Fatalf("recurso spec: %v", err)
+		t.Fatalf("spec resource: %v", err)
 	}
 	got, failed := callTestMCP(t, session, "kore_screen", nil)
-	if !failed || !strings.Contains(got, "no hay una app conectada") {
+	if !failed || !strings.Contains(got, "no app connected") {
 		t.Fatal(got)
 	}
 	indexDir := filepath.Join(bridge.root, "docs", "kore")
 	if err := os.MkdirAll(indexDir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(indexDir, "index.jsonl"), []byte("{\"id\":\"custom\",\"text\":\"desde disco\"}\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(indexDir, "index.jsonl"), []byte("{\"id\":\"custom\",\"text\":\"from disk\"}\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	got, failed = callTestMCP(t, session, "kore_explain", map[string]any{"id": "custom"})
-	if failed || !strings.Contains(got, "desde disco") {
+	if failed || !strings.Contains(got, "from disk") {
 		t.Fatal(got)
 	}
 }
 
-// El handshake y los frames usan HTTP/WebSocket reales, incluso cuando el sandbox prohíbe bind.
+// Use real HTTP/WebSocket handshakes and frames even when the sandbox blocks bind.
 type testPipeListener struct {
 	connections chan net.Conn
 	done        chan struct{}
@@ -136,7 +136,7 @@ func testWebSocket(t *testing.T, bridge *appBridge, port int) func(func(bridgeMe
 	listener, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	var options *websocket.DialOptions
 	if errors.Is(err, os.ErrPermission) {
-		t.Logf("sandbox sin bind local, usando net.Pipe: %v", err)
+		t.Logf("sandbox blocks local bind, using net.Pipe: %v", err)
 		pipes := &testPipeListener{connections: make(chan net.Conn), done: make(chan struct{})}
 		client := &http.Client{Transport: &http.Transport{
 			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -171,7 +171,7 @@ func testWebSocket(t *testing.T, bridge *appBridge, port int) func(func(bridgeMe
 		t.Cleanup(func() { conn.CloseNow() })
 		challenge := readTestMessage(t, conn)
 		if challenge.Type != "challenge" || challenge.Protocol != bridgeProtocol || !validBridgeNonce(challenge.Nonce) {
-			t.Fatalf("challenge inválido: %+v", challenge)
+			t.Fatalf("invalid challenge: %+v", challenge)
 		}
 		writeTestMessage(t, conn, hello(challenge))
 		return conn, readTestMessage(t, conn)
@@ -206,7 +206,7 @@ func awaitBridge(t *testing.T, ready func() bool) {
 	for !ready() {
 		select {
 		case <-timer.C:
-			t.Fatal("venció el plazo de la condición de prueba")
+			t.Fatal("timed out waiting for test condition")
 		case <-tick.C:
 		}
 	}
@@ -219,7 +219,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 		select {
 		case rejections <- message:
 		default:
-			t.Error("log inesperado del puente")
+			t.Error("unexpected bridge log")
 		}
 	}
 	session := connectTestMCP(t, newKoreMCP(bridge, ":koreSpec"))
@@ -238,7 +238,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 		return bad
 	})
 	if reply.Error == nil || reply.Error.Code != "unsupported_protocol" {
-		t.Fatal("se aceptó otra versión")
+		t.Fatal("accepted another version")
 	}
 	_, reply = connect(func(challenge bridgeMessage) bridgeMessage {
 		bad := hello(challenge)
@@ -246,7 +246,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 		return bad
 	})
 	if reply.Error == nil || reply.Error.Code != "unauthorized" {
-		t.Fatal("se aceptó una prueba inválida")
+		t.Fatal("accepted an invalid proof")
 	}
 	_, reply = connect(func(challenge bridgeMessage) bridgeMessage {
 		bad := hello(challenge)
@@ -255,59 +255,59 @@ func TestMCPWebSocketBridge(t *testing.T) {
 		return bad
 	})
 	if reply.Error == nil || reply.Error.Code != "unauthorized" {
-		t.Fatal("se aceptó el mismo nonce en ambas partes")
+		t.Fatal("accepted the same nonce on both sides")
 	}
 	first, reply := connect(hello)
 	if reply.Proof != bridgeProof(bridge.key, "cli", strings.Repeat("cd", 32), previousChallenge) {
-		t.Fatal("prueba de la CLI inválida")
+		t.Fatal("invalid CLI proof")
 	}
 	oldProof, oldChallenge := previousProof, previousChallenge
 	firstID := reply.ID
 	_, replay := connect(func(challenge bridgeMessage) bridgeMessage {
 		if challenge.Nonce == oldChallenge {
-			t.Fatal("se reutilizó el challenge")
+			t.Fatal("reused challenge")
 		}
 		bad := hello(challenge)
 		bad.Proof = oldProof
 		return bad
 	})
 	if replay.Error == nil || replay.Error.Code != "unauthorized" {
-		t.Fatal("se aceptó un hello de una sesión anterior")
+		t.Fatal("accepted a hello from a previous session")
 	}
-	for _, reason := range []string{"se requiere hello con protocol 3", "prueba MCP inválida", "prueba MCP inválida", "prueba MCP inválida"} {
+	for _, reason := range []string{"expected hello with protocol 3", "invalid MCP proof", "invalid MCP proof", "invalid MCP proof"} {
 		select {
 		case message := <-rejections:
-			if message != "MCP: handshake rechazado: "+reason {
-				t.Error("el log del rechazo no coincide con el motivo esperado")
+			if message != "MCP: handshake rejected: "+reason {
+				t.Error("rejection log does not match the expected reason")
 			}
 		default:
-			t.Fatal("falta el log de un handshake rechazado")
+			t.Fatal("missing rejected handshake log")
 		}
 	}
 	if reply.Type != "hello_ok" {
-		t.Fatal("falló el hello")
+		t.Fatal("hello failed")
 	}
 	if got, failed := callTestMCP(t, session, "kore_apps", nil); failed || got != "[]" {
-		t.Fatalf("se publicó una app sin catálogo: %s", got)
+		t.Fatalf("published an app without a catalog: %s", got)
 	}
 	for _, id := range []string{"", firstID} {
 		if _, err := bridge.selectApp(id); err == nil {
-			t.Fatal("se seleccionó una app sin catálogo")
+			t.Fatal("selected an app without a catalog")
 		}
 	}
 
 	spec := testSpec(t)
 	writeTestMessage(t, first, bridgeMessage{Type: "spec", Spec: spec, Tools: []bridgeTool{{
-		Name: "kore_navigate", Description: "Navega", InputSchema: json.RawMessage(
-			`{"type":"object","properties":{"type":{"type":"string","enum":["note"],"description":"note: Consulta la nota"}}}`),
+		Name: "kore_navigate", Description: "Navigate", InputSchema: json.RawMessage(
+			`{"type":"object","properties":{"type":{"type":"string","enum":["note"],"description":"note: Look up the note"}}}`),
 	}}})
 	awaitBridge(t, func() bool { return len(bridge.listApps()) == 1 })
 	app, err := bridge.selectApp("")
 	if err != nil || app.ID != firstID {
-		t.Fatal("falló la selección implícita")
+		t.Fatal("implicit selection failed")
 	}
 	if tool, _ := app.toolCatalog("kore_navigate"); tool == nil {
-		t.Fatal("se publicó una app sin sus herramientas")
+		t.Fatal("published an app without its tools")
 	}
 	events, err := os.ReadFile("testdata/docs/observed.jsonl")
 	if err != nil {
@@ -320,7 +320,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	})
 	onDisk, err := os.ReadFile(filepath.Join(bridge.build, "kore-spec-captured.json"))
 	if err != nil || !json.Valid(onDisk) {
-		t.Fatalf("spec guardado: %v", err)
+		t.Fatalf("saved spec: %v", err)
 	}
 	tools, err := session.ListTools(t.Context(), nil)
 	if err != nil {
@@ -329,7 +329,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	for _, tool := range tools.Tools {
 		if tool.Name == "kore_navigate" {
 			schema, _ := json.Marshal(tool.InputSchema)
-			if tool.Description != "Navega" || !bytes.Contains(schema, []byte(`"note: Consulta la nota"`)) || !bytes.Contains(schema, []byte(`"enum":["note"]`)) {
+			if tool.Description != "Navigate" || !bytes.Contains(schema, []byte(`"note: Look up the note"`)) || !bytes.Contains(schema, []byte(`"enum":["note"]`)) {
 				t.Fatal(string(schema))
 			}
 		}
@@ -337,25 +337,25 @@ func TestMCPWebSocketBridge(t *testing.T) {
 
 	second, other := connect(hello)
 	if chosen, err := bridge.selectApp(""); err != nil || chosen.ID != firstID {
-		t.Fatal("una app sin catálogo bloqueó la selección implícita")
+		t.Fatal("an app without a catalog blocked implicit selection")
 	}
 	if _, err := bridge.selectApp(other.ID); err == nil {
-		t.Fatal("se seleccionó la segunda app sin catálogo")
+		t.Fatal("selected the second app without a catalog")
 	}
 	writeTestMessage(t, second, bridgeMessage{Type: "spec", Tools: []bridgeTool{{Name: "kore_screen"}},
-		Error: &bridgeError{"forbidden", "spec denegado"}})
+		Error: &bridgeError{"forbidden", "spec denied"}})
 	awaitBridge(t, func() bool { return len(bridge.listApps()) == 2 })
-	t.Run("recurso de proyecto con dos apps conectadas", func(t *testing.T) {
+	t.Run("project resource with two connected apps", func(t *testing.T) {
 		if runtime.GOOS == "windows" {
-			t.Skip("requiere un gradlew simulado con sh")
+			t.Skip("requires a mock gradlew with sh")
 		}
-		writeSpecGradle(t, bridge.root, "echo 'kore-spec: sin-jvm'")
+		writeSpecGradle(t, bridge.root, "echo 'kore-spec: no-jvm'")
 		resource, err := session.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: specURI})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if got := resource.Contents[0].Text; got != string(onDisk) {
-			t.Fatalf("se esperaba el spec del proyecto, llegó %s", got)
+			t.Fatalf("expected project spec, got %s", got)
 		}
 	})
 	awaitBridge(t, func() bool {
@@ -372,11 +372,11 @@ func TestMCPWebSocketBridge(t *testing.T) {
 		return false
 	})
 	got, failed := callTestMCP(t, session, "kore_screen", nil)
-	if !failed || !strings.Contains(got, "app es obligatorio") {
+	if !failed || !strings.Contains(got, "app is required") {
 		t.Fatal(got)
 	}
 	if chosen, err := bridge.selectApp(other.ID); err != nil || chosen.ID == app.ID {
-		t.Fatal("falló la selección explícita")
+		t.Fatal("explicit selection failed")
 	}
 	chosen, err := bridge.selectApp(other.ID)
 	if err != nil {
@@ -419,7 +419,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	if !failed || !strings.Contains(got, `"code":"invalid_spec"`) {
 		t.Fatal(got)
 	}
-	if msg := <-rejections; !strings.Contains(msg, "spec inválido") {
+	if msg := <-rejections; !strings.Contains(msg, "invalid spec") {
 		t.Fatal(msg)
 	}
 
@@ -455,17 +455,17 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	disconnected := call("disconnect")
 	readTestMessage(t, first)
 	first.CloseNow()
-	if got := <-disconnected; got.err == nil || !strings.Contains(got.err.Error(), "desconectó") {
+	if got := <-disconnected; got.err == nil || !strings.Contains(got.err.Error(), "disconnected") {
 		t.Fatal(got)
 	}
 	app.mu.Lock()
 	pending := len(app.pending)
 	app.mu.Unlock()
 	if pending != 0 {
-		t.Fatal("quedaron llamadas pendientes")
+		t.Fatal("calls still pending")
 	}
 	if _, err := bridge.selectApp(firstID); err == nil {
-		t.Fatal("sigue seleccionable la sesión cerrada")
+		t.Fatal("closed session is still selectable")
 	}
 	go func() {
 		result, _ := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "kore_screen"})
@@ -484,11 +484,11 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	awaitBridge(t, func() bool { return len(bridge.listApps()) == 1 })
 	for _, name := range []string{"kore_dispatch", "kore_navigate", "kore_back"} {
 		got, failed := callTestMCP(t, session, name, nil)
-		if !failed || !strings.Contains(got, "app es obligatorio") {
+		if !failed || !strings.Contains(got, "app is required") {
 			t.Fatalf("%s: %s", name, got)
 		}
 		got, failed = callTestMCP(t, session, name, map[string]any{"app": other.ID})
-		if !failed || !strings.Contains(got, "app desconectada") || replacement.ID == other.ID {
+		if !failed || !strings.Contains(got, "disconnected or unknown app") || replacement.ID == other.ID {
 			t.Fatalf("%s: %s", name, got)
 		}
 	}
@@ -504,11 +504,11 @@ func TestMCPBridgeCapturesV3AndServesV4(t *testing.T) {
 			Proof: bridgeProof(bridge.key, "app", challenge.Nonce, nonce), Name: "demo", Platform: "desktop", Version: "1"}
 	})
 	if reply.Type != "hello_ok" {
-		t.Fatal("falló el hello")
+		t.Fatal("hello failed")
 	}
 	legacy := bytes.Replace(testSpec(t), []byte(`"schemaVersion": 4`), []byte(`"schemaVersion": 3`), 1)
 	legacy = bytes.Replace(legacy, []byte(`"name": "open",`),
-		[]byte(`"name": "open", "description": "Abre el detalle de la nota.",`), 1)
+		[]byte(`"name": "open", "description": "Opens the note details.",`), 1)
 	writeTestMessage(t, conn, bridgeMessage{Type: "spec", Spec: legacy})
 
 	var captured []byte
@@ -517,12 +517,12 @@ func TestMCPBridgeCapturesV3AndServesV4(t *testing.T) {
 		captured, err = os.ReadFile(filepath.Join(bridge.build, "kore-spec-captured.json"))
 		return err == nil
 	})
-	if !bytes.Contains(captured, []byte(`"schemaVersion":3`)) || !bytes.Contains(captured, []byte(`"description":"Abre el detalle de la nota."`)) {
-		t.Error("la captura debe conservar el spec v3 con action.description")
+	if !bytes.Contains(captured, []byte(`"schemaVersion":3`)) || !bytes.Contains(captured, []byte(`"description":"Opens the note details."`)) {
+		t.Error("capture must preserve the v3 spec with action.description")
 	}
 	got, failed := callTestMCP(t, session, "kore_spec", nil)
-	if failed || !strings.Contains(got, `"schemaVersion":4`) || strings.Contains(got, "Abre el detalle de la nota.") {
-		t.Error("kore_spec debe servir v4 sin action.description")
+	if failed || !strings.Contains(got, `"schemaVersion":4`) || strings.Contains(got, "Opens the note details.") {
+		t.Error("kore_spec must serve v4 without action.description")
 	}
 }
 
@@ -537,23 +537,23 @@ func TestMCPBridgeClosesAppWithoutSpec(t *testing.T) {
 			Proof: bridgeProof(bridge.key, "app", challenge.Nonce, nonce), Name: "demo", Platform: "desktop", Version: "1"}
 	})
 	if reply.Type != "hello_ok" {
-		t.Fatal("falló el hello")
+		t.Fatal("hello failed")
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), bridgeSpecTimeout+2*time.Second)
 	defer cancel()
 	if _, _, err := conn.Read(ctx); err == nil || ctx.Err() != nil {
-		t.Fatalf("se esperaba que el puente cerrara la conexión: %v", err)
+		t.Fatalf("expected the bridge to close the connection: %v", err)
 	}
 	select {
 	case message := <-logged:
-		if !strings.Contains(message, "no llegó el primer spec") {
+		if !strings.Contains(message, "no initial spec") {
 			t.Fatal(message)
 		}
 	case <-ctx.Done():
-		t.Fatal("no se registró el cierre por falta del spec")
+		t.Fatal("missing log for session closed without a spec")
 	}
 	if len(bridge.listApps()) != 0 {
-		t.Fatal("se publicó una app sin catálogo")
+		t.Fatal("published an app without a catalog")
 	}
 }
 
@@ -562,7 +562,7 @@ func TestMCPBridgePermissions(t *testing.T) {
 		for _, want := range []os.FileMode{0600, 0700} {
 			if !bridgePermissionsOK(want, want, goos) ||
 				bridgePermissionsOK(0777, want, goos) != (goos == "windows") {
-				t.Errorf("permisos %04o en %s", want, goos)
+				t.Errorf("permissions %04o on %s", want, goos)
 			}
 		}
 	}
@@ -578,7 +578,7 @@ func TestMCPBridgeRetriesOccupiedPort(t *testing.T) {
 	var release func() error
 	switch {
 	case errors.Is(err, os.ErrPermission):
-		t.Logf("sandbox sin bind local, simulando el puerto ocupado: %v", err)
+		t.Logf("sandbox blocks local bind, simulating an occupied port: %v", err)
 		released := make(chan struct{})
 		listen = func() (net.Listener, error) {
 			select {
@@ -610,15 +610,15 @@ func TestMCPBridgeRetriesOccupiedPort(t *testing.T) {
 	}()
 	select {
 	case message := <-logged:
-		if !strings.Contains(message, "se reintentará") {
+		if !strings.Contains(message, "retrying") {
 			t.Fatal(message)
 		}
 	case <-time.After(time.Second):
-		t.Fatal("no se registró el fallo del bind")
+		t.Fatal("missing bind failure log")
 	}
 	for _, tool := range []string{"kore_dispatch", "kore_apps"} {
 		got, failed := callTestMCP(t, session, tool, nil)
-		if !failed || !strings.Contains(got, "puente no disponible: reintentando el listener local") {
+		if !failed || !strings.Contains(got, "bridge unavailable: retrying the local listener") {
 			t.Fatalf("%s: %s", tool, got)
 		}
 	}
@@ -626,11 +626,11 @@ func TestMCPBridgeRetriesOccupiedPort(t *testing.T) {
 	if err := os.MkdirAll(index, 0755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(index, "index.jsonl"), []byte(`{"id":"project","text":"proyecto disponible"}`+"\n"), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(index, "index.jsonl"), []byte(`{"id":"project","text":"project available"}`+"\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	got, failed := callTestMCP(t, session, "kore_explain", map[string]any{"id": "project"})
-	if failed || !strings.Contains(got, "proyecto disponible") {
+	if failed || !strings.Contains(got, "project available") {
 		t.Fatal(got)
 	}
 	if err := release(); err != nil {
@@ -638,7 +638,7 @@ func TestMCPBridgeRetriesOccupiedPort(t *testing.T) {
 	}
 	awaitBridge(t, func() bool { return !bridge.bindFailed.Load() })
 	got, failed = callTestMCP(t, session, "kore_screen", nil)
-	if !failed || !strings.Contains(got, "no hay una app conectada") {
+	if !failed || !strings.Contains(got, "no app connected") {
 		t.Fatal(got)
 	}
 	cancel()
@@ -648,7 +648,7 @@ func TestMCPBridgeRetriesOccupiedPort(t *testing.T) {
 	select {
 	case <-done:
 	case <-time.After(time.Second):
-		t.Fatal("el listener no terminó al cerrar el servidor")
+		t.Fatal("listener did not stop on server shutdown")
 	}
 }
 
@@ -656,11 +656,11 @@ func TestMCPToken(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "mcp")
 	first, err := loadBridgeToken(dir)
 	if err != nil || len(first) != 64 {
-		t.Fatalf("creación del token: %v", err)
+		t.Fatalf("token creation: %v", err)
 	}
 	next, err := loadBridgeToken(dir)
 	if err != nil || next != first {
-		t.Fatalf("lectura del token: %v", err)
+		t.Fatalf("token read: %v", err)
 	}
 }
 
@@ -671,16 +671,27 @@ func writeSpecGradle(t *testing.T, root, script string) {
 	}
 }
 
+func TestLegacyPluginWithoutJVM(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires a mock gradlew with sh")
+	}
+	root := t.TempDir()
+	writeSpecGradle(t, root, "echo 'kore-spec: sin-jvm'")
+	if _, err := runSpecGradle(t.Context(), root, ":koreSpec"); !errors.Is(err, errSpecWithoutJVM) {
+		t.Fatalf("expected the legacy signal to select the captured spec, got %v", err)
+	}
+}
+
 func TestMCPProjectSpecTransition(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("requiere un gradlew simulado con sh")
+		t.Skip("requires a mock gradlew with sh")
 	}
 	bridge := testBridge(t)
 	captured := bytes.ReplaceAll(testSpec(t), []byte("DetailRoute"), []byte("CapturedRoute"))
 	if err := bridge.writeEvent("kore-spec-captured.json", captured); err != nil {
 		t.Fatal(err)
 	}
-	writeSpecGradle(t, bridge.root, "echo 'kore-spec: sin-jvm'")
+	writeSpecGradle(t, bridge.root, "echo 'kore-spec: no-jvm'")
 	session := connectTestMCP(t, newKoreMCP(bridge, ":koreSpec"))
 	check := func(tool string, args map[string]any, expected string) {
 		t.Helper()
@@ -706,14 +717,14 @@ func TestMCPProjectSpecTransition(t *testing.T) {
 	writeSpecGradle(t, bridge.root, `echo "kore-spec: $PWD/build/kore/kore-spec.json"`)
 	check("kore_find", map[string]any{"query": "DetailRoute", "refresh": true}, "DetailRoute")
 
-	writeSpecGradle(t, bridge.root, "echo 'falló compilación'; exit 1")
+	writeSpecGradle(t, bridge.root, "echo 'build failed'; exit 1")
 	check("kore_find", map[string]any{"query": "DetailRoute"}, "DetailRoute")
 	updated := time.Now().Add(time.Second)
 	if err := os.Chtimes(path, updated, updated); err != nil {
 		t.Fatal(err)
 	}
 	got, failed := callTestMCP(t, session, "kore_find", map[string]any{"query": "DetailRoute"})
-	if !failed || !strings.Contains(got, "falló compilación") {
+	if !failed || !strings.Contains(got, "build failed") {
 		t.Fatal(got)
 	}
 }
@@ -733,41 +744,41 @@ func TestMCPDefaultPortRejectsAppFromAnotherProject(t *testing.T) {
 		code      string
 		log       string
 	}{
-		{other.projectID, other.key, "wrong_project", "la app pertenece a otro proyecto"},
-		{bridge.projectID, other.key, "unauthorized", "prueba MCP inválida"},
+		{other.projectID, other.key, "wrong_project", "the app belongs to another project"},
+		{bridge.projectID, other.key, "unauthorized", "invalid MCP proof"},
 	} {
 		_, reply := connect(func(challenge bridgeMessage) bridgeMessage {
 			return bridgeMessage{Type: "hello", Protocol: bridgeProtocol, Project: tc.projectID, Nonce: nonce,
 				Proof: bridgeProof(tc.key, "app", challenge.Nonce, nonce), Name: "demo", Platform: "desktop", Version: "1"}
 		})
 		if reply.Type != "hello_error" || reply.Error == nil || reply.Error.Code != tc.code {
-			t.Fatalf("se esperaba %s, se recibió %+v", tc.code, reply)
+			t.Fatalf("expected %s, got %+v", tc.code, reply)
 		}
 		select {
 		case got := <-logs:
-			if got != "MCP: handshake rechazado: "+tc.log {
-				t.Fatalf("log inesperado: %q", got)
+			if got != "MCP: handshake rejected: "+tc.log {
+				t.Fatalf("unexpected log: %q", got)
 			}
 		default:
-			t.Fatal("falta el log del rechazo")
+			t.Fatal("missing rejection log")
 		}
 	}
 	if bridge.next.Load() != 0 || len(bridge.listApps()) != 0 {
-		t.Fatal("se registró una sesión rechazada")
+		t.Fatal("registered a rejected session")
 	}
 	if _, err := os.Stat(bridge.build); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("se creó el directorio de persistencia o no se pudo comprobar: %v", err)
+		t.Fatalf("persistence directory was created or could not be checked: %v", err)
 	}
 }
 
 func TestMCPBridgeProof(t *testing.T) {
 	key := bridgeProjectKey(strings.Repeat("ab", 32), "0123456789abcdef0123456789abcdef")
 	if hex.EncodeToString(key) != "70865f3cef00e07c7a82c5f27b578b1ec8d4c9089391ab077c2bb2e1d270c229" {
-		t.Fatal("derivación de clave incompatible con el plugin")
+		t.Fatal("key derivation incompatible with the plugin")
 	}
 	proof := bridgeProof(key, "app", strings.Repeat("01", 32), strings.Repeat("02", 32))
 	if proof != "99b4c10830480c018a3b2f73b85f198a5d573fc8f7d3e68cba0d592fcdf5d541" {
-		t.Fatal("HMAC incompatible con el protocolo 3")
+		t.Fatal("HMAC incompatible with protocol 3")
 	}
 }
 
@@ -777,7 +788,7 @@ func TestMCPProjectID(t *testing.T) {
 		"":      "adc0ad60dd43ed84d84ae8e1ea140565",
 	} {
 		if got := bridgeProjectID("com.ejemplo.config", name); got != want {
-			t.Errorf("projectId para %q = %s, esperado %s", name, got, want)
+			t.Errorf("projectId for %q = %s, want %s", name, got, want)
 		}
 	}
 }
@@ -809,7 +820,7 @@ func TestMCPPublishedSchemas(t *testing.T) {
 				t.Fatal(err)
 			}
 			if len(result.Tools) != len(appTools)+4 {
-				t.Fatalf("herramientas publicadas: %d", len(result.Tools))
+				t.Fatalf("published tools: %d", len(result.Tools))
 			}
 			for _, tool := range result.Tools {
 				data, err := json.Marshal(tool.InputSchema)
@@ -827,7 +838,7 @@ func TestMCPPublishedSchemas(t *testing.T) {
 				}
 				for _, key := range []string{"oneOf", "allOf", "anyOf", "if", "then", "not"} {
 					if _, exists := root[key]; exists {
-						t.Errorf("%s contiene %s en la raíz", tool.Name, key)
+						t.Errorf("%s contains %s at the root", tool.Name, key)
 					}
 				}
 				if err := json.Unmarshal(data, &schema); err != nil || schema.Type != "object" {
@@ -836,15 +847,15 @@ func TestMCPPublishedSchemas(t *testing.T) {
 				for _, appTool := range append(append([]mcpTool(nil), appTools...), mcpTool{name: "kore_spec"}) {
 					if appTool.name == tool.Name {
 						if schema.Properties["app"] == nil || slices.Contains(schema.Required, "app") != (count > 1 || appTool.mutates()) {
-							t.Errorf("%s: esquema incorrecto para app: %s", tool.Name, data)
+							t.Errorf("%s: incorrect app schema: %s", tool.Name, data)
 						}
 					}
 				}
 				if tool.Name == "kore_navigate" && count == 2 && (schema.Properties["route1"] == nil || schema.Properties["route2"] == nil) {
-					t.Errorf("faltan propiedades de la unión: %s", data)
+					t.Errorf("missing union properties: %s", data)
 				}
 				if tool.Name == "kore_spec" && schema.Properties["refresh"] == nil {
-					t.Errorf("falta refresh: %s", data)
+					t.Errorf("missing refresh: %s", data)
 				}
 			}
 			if count > 0 {
@@ -866,7 +877,7 @@ func TestMCPPublishedSchemas(t *testing.T) {
 type failingMCPListener struct{ net.Listener }
 
 func (failingMCPListener) Accept() (net.Conn, error) {
-	return nil, errors.New("falló Accept")
+	return nil, errors.New("Accept failed")
 }
 
 func TestMCPRetriesAfterServeFailure(t *testing.T) {
@@ -895,10 +906,10 @@ func TestMCPRetriesAfterServeFailure(t *testing.T) {
 	select {
 	case unavailable := <-retrying:
 		if !unavailable {
-			t.Fatal("el puente figuraba disponible antes del segundo bind")
+			t.Fatal("bridge reported availability before the second bind")
 		}
 	case <-time.After(time.Second):
-		t.Fatal("Serve falló y no se volvió a abrir el listener")
+		t.Fatal("listener did not reopen after Serve failed")
 	}
 	awaitBridge(t, func() bool { return bridge.unavailable() == nil })
 	if err := server.Close(); err != nil {
@@ -907,13 +918,13 @@ func TestMCPRetriesAfterServeFailure(t *testing.T) {
 	select {
 	case <-done:
 	case <-time.After(time.Second):
-		t.Fatal("el listener no terminó al cerrar el servidor")
+		t.Fatal("listener did not stop on server shutdown")
 	}
 }
 
 func TestMCPSpecGradleCancellation(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("requiere un gradlew simulado con sh")
+		t.Skip("requires a mock gradlew with sh")
 	}
 	bridge := testBridge(t)
 	writeSpecGradle(t, bridge.root, `touch started; exec sleep 10`)
@@ -935,7 +946,7 @@ func TestMCPSpecGradleCancellation(t *testing.T) {
 			t.Fatal(err)
 		}
 	case <-time.After(time.Second):
-		t.Fatal("Gradle sigue ejecutándose tras cancelar la llamada")
+		t.Fatal("Gradle still running after call cancellation")
 	}
 }
 
@@ -964,8 +975,8 @@ func TestGivenBridgeResponses_whenCallingMCP_thenOnlyStandaloneErrorsFail(t *tes
 		result  string
 	}{
 		{"kore_navigate", &bridgeError{"unknown_route", "The requested route is not registered"}, ""},
-		{"kore_navigate", &bridgeError{"validation", "/id: Debe ser positivo"}, ""},
-		{"kore_dispatch", nil, `{"stateAvailable":false,"state":null,"effects":[],"navigation":[],"error":{"code":"execution","message":"Falló la acción"}}`},
+		{"kore_navigate", &bridgeError{"validation", "/id: Must be positive"}, ""},
+		{"kore_dispatch", nil, `{"stateAvailable":false,"state":null,"effects":[],"navigation":[],"error":{"code":"execution","message":"Action failed"}}`},
 	} {
 		args := map[string]any{"app": hello.ID, "type": "main", "json": map[string]any{"id": 0}}
 		if tc.name == "kore_dispatch" {
@@ -982,12 +993,12 @@ func TestGivenBridgeResponses_whenCallingMCP_thenOnlyStandaloneErrorsFail(t *tes
 		}()
 		request := readTestMessage(t, conn)
 		if request.Name != tc.name {
-			t.Fatalf("llamada: %+v", request)
+			t.Fatalf("call: %+v", request)
 		}
 		writeTestMessage(t, conn, bridgeMessage{ID: request.ID, Error: tc.failure, Result: json.RawMessage(tc.result)})
 		result := <-replies
 		if result == nil || result.IsError != (tc.failure != nil) || len(result.Content) != 1 {
-			t.Fatalf("respuesta: %+v", result)
+			t.Fatalf("response: %+v", result)
 		}
 		got := result.Content[0].(*mcp.TextContent).Text
 		want := tc.result
@@ -996,7 +1007,7 @@ func TestGivenBridgeResponses_whenCallingMCP_thenOnlyStandaloneErrorsFail(t *tes
 			want = string(encoded)
 		}
 		if got != want {
-			t.Fatalf("texto: %s, esperado: %s", got, want)
+			t.Fatalf("text: %s, want: %s", got, want)
 		}
 	}
 }

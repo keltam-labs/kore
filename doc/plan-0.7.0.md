@@ -89,7 +89,7 @@ el classpath JVM de la app y escribe `kore/kore-spec.json` bajo `layout.buildDir
 la transición y los hosts de los grafos a partir del constructor de `KoreGraph`. En una app sin
 target JVM, `kore mcp` guarda el spec al conectarse la app en `build/kore/kore-spec-captured.json`.
 Para leer el spec del proyecto, la CLI ejecuta `koreSpec` en el módulo y lee la ruta que anuncia
-con el prefijo `kore-spec: `. Si Gradle emite `kore-spec: sin-jvm`, la CLI lee el spec capturado.
+con el prefijo `kore-spec: `. Si Gradle emite `kore-spec: no-jvm`, la CLI lee el spec capturado.
 `--spec` indica un archivo explícito y evita invocar Gradle.
 
 ```sh

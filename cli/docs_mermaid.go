@@ -46,7 +46,7 @@ func renderDiagram(graph string, screens map[string]*docsScreen, edges []docsEdg
 		nodes["route:"+edge.to] = routeNodeLabel(edge.to, to)
 	}
 	if len(nodes) == 0 {
-		return "Sin destinos.\n"
+		return "No destinations.\n"
 	}
 	var out strings.Builder
 	out.WriteString("```mermaid\nflowchart LR\n")
@@ -86,7 +86,7 @@ func routeNodeLabel(serial string, screen *docsScreen) string {
 		return shortName(screen.Route.Name)
 	}
 	if serial == "" {
-		return "Inicio"
+		return "Start"
 	}
 	return serial
 }

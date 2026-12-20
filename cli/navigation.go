@@ -22,7 +22,7 @@ type navigationImports struct {
 	used    map[string]bool
 }
 
-// Reserva los nombres de los imports que realmente emite la plantilla, incluidos los opcionales.
+// Reserve names for imports the template actually emits, including optional ones.
 func (m model) NavigationImports(kind string) (*navigationImports, error) {
 	var fixed strings.Builder
 	if err := templates.ExecuteTemplate(&fixed, kind+"-imports", m); err != nil {
@@ -77,7 +77,7 @@ func (g *generator) shell(name string) {
 	g.kotlin(app, "commonMain", name+"Frame", "shell", m)
 }
 
-// Se ocultan comentarios y literales para que sus llaves, comas y anotaciones no cuenten.
+// Mask comments and literals so their braces, commas and annotations do not count.
 var kotlinNonCode = regexp.MustCompile(`(?s)//[^\r\n]*|/\*.*?\*/|""".*?"""|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'`)
 var kotlinScope = regexp.MustCompile(`\b(object|class|interface)[ 	]+([A-Za-z_]\w*)|[{}]`)
 var kotlinSupertype = regexp.MustCompile(`^\s*:\s*(?:com\.keltam\.kore\.navigation\.)?(KoreGraph|KoreShellKey|KoreHostKey)\b`)
@@ -143,7 +143,7 @@ func (g *generator) routeObjects() []routeObject {
 	return objects
 }
 
-// Salta la lista de supertipos y sus argumentos antes de buscar la llave del cuerpo.
+// Skip supertypes and their arguments before looking for the opening brace.
 var declarationHeader = regexp.MustCompile(`^\s*(?::\s*[\w.]+|,\s*[\w.]+|[({])`)
 
 func declarationBody(header string) int {
@@ -176,7 +176,7 @@ func (g *generator) checkNavigationName(name, kind string) error {
 	switch name {
 	case "KoreGraph", "KoreShellKey", "KoreHostKey", "KoreGuardKey", "KoreTransitionKey",
 		"Main", "MainHost", "Fade", "SlideHorizontal", "SlideVertical", "None":
-		return fmt.Errorf("el nombre %q está reservado por Kore", name)
+		return fmt.Errorf("Kore reserves the name %q", name)
 	}
 	generated := name
 	if kind == "shell" && !strings.HasSuffix(name, "Shell") {
@@ -184,7 +184,7 @@ func (g *generator) checkNavigationName(name, kind string) error {
 	}
 	for _, object := range g.routeObjects() {
 		if object.name == name || object.name == generated {
-			return fmt.Errorf("el objeto %q ya existe en %s", object.qualified, routes)
+			return fmt.Errorf("object %q already exists in %s", object.qualified, routes)
 		}
 	}
 	return g.err
@@ -270,15 +270,15 @@ func resolveNavigationRef(objects []routeObject, name, kind string) (string, err
 	case len(refs) == 1:
 		return refs[0], nil
 	case len(refs) > 1:
-		return "", fmt.Errorf("%s %q es ambiguo en %s, usa el nombre calificado", kind, name, routes)
+		return "", fmt.Errorf("%s %q is ambiguous in %s, use the fully qualified name", kind, name, routes)
 	case nested:
-		return "", fmt.Errorf("%s %q está anidado en %s, usa el nombre calificado", kind, name, routes)
+		return "", fmt.Errorf("%s %q is nested in %s, use the fully qualified name", kind, name, routes)
 	default:
-		return "", fmt.Errorf("no se encontró %s %q en %s", kind, name, routes)
+		return "", fmt.Errorf("could not find %s %q in %s", kind, name, routes)
 	}
 }
 
-// Los argumentos de la anotación pueden incluir arrays y llamadas con sus propias comas.
+// Annotation arguments can include arrays and calls with commas of their own.
 func screenGraphName(args string) string {
 	depth, start, index := 0, 0, 0
 	positional := ""
@@ -341,7 +341,7 @@ func screenGraphRef(objects []routeObject, body, name string) (string, error) {
 		if prefix, ok := strings.CutSuffix(imp[1], "*"); ok {
 			if ref, err := resolveNavigationRef(objects, prefix+name, "KoreGraph"); err == nil {
 				if wildcard != "" && wildcard != ref {
-					return "", fmt.Errorf("KoreGraph %q es ambiguo, usa el nombre calificado", name)
+					return "", fmt.Errorf("KoreGraph %q is ambiguous, use the fully qualified name", name)
 				}
 				wildcard = ref
 			}

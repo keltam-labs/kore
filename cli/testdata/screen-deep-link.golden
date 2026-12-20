@@ -1,5 +1,5 @@
-Creados: 6
-Modificados: 0
+Created: 6
+Modified: 0
 === features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/detalle/DetalleContract.kt ===
 package com.ejemplo.notas.features.notes.ui.detalle
 
@@ -193,7 +193,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description(value = "Actualiza la pantalla Detalle")
+@Description(value = "Updates the screen named Detalle")
 data class DetalleRoute(
     val id: String,
     @SerialName(value = "note-title")

@@ -6,7 +6,7 @@ import (
 	"slices"
 )
 
-// docsPages reúne los datos que solo necesita el renderizado de páginas y diagramas.
+// docsPages holds data needed only to render pages and diagrams.
 type docsPages struct {
 	features     map[string]*docsFeature
 	graphs       map[string]docsGraph
@@ -15,7 +15,7 @@ type docsPages struct {
 	edges        []docsEdge
 }
 
-// buildDocsIndex también prepara las páginas cuando se pide la documentación completa.
+// buildDocsIndex also prepares pages when generating the full documentation.
 func buildDocsIndex(spec specDocument, pages *docsPages) ([]docsEntry, error) {
 	spec.Modules = slices.Clone(spec.Modules)
 	byName(spec.Modules, func(m specModule) string { return m.ID })
@@ -50,7 +50,7 @@ func buildDocsIndex(spec specDocument, pages *docsPages) ([]docsEntry, error) {
 		for _, screen := range module.Screens {
 			s := &docsScreen{screen, module.ID, "screen:" + screen.Route.Name}
 			if screens[screen.Route.Name] != nil || serialRoutes[screen.Route.Type] != nil {
-				return nil, fmt.Errorf("ruta duplicada en el spec: %s (%s)", screen.Route.Name, screen.Route.Type)
+				return nil, fmt.Errorf("duplicate route in spec: %s (%s)", screen.Route.Name, screen.Route.Type)
 			}
 			if pages != nil {
 				f.screens = append(f.screens, s)
@@ -73,8 +73,8 @@ func buildDocsIndex(spec specDocument, pages *docsPages) ([]docsEntry, error) {
 				for _, intent := range model.Intents {
 					action := intent.Action
 					id := "action:" + model.Name + "." + action.Name + ":" + intent.Name
-					text := docsText(intent.Description, fmt.Sprintf("%s ejecuta la acción %s.", model.Name, action.Name))
-					text += fmt.Sprintf(" Atiende el intent %s.", intent.Name)
+					text := docsText(intent.Description, fmt.Sprintf("%s runs the %s action.", model.Name, action.Name))
+					text += fmt.Sprintf(" Handles the %s intent.", intent.Name)
 					entry := docsEntry{ID: id, Kind: "action", Module: module.ID, Title: action.Name,
 						Text: text, Schema: intent.InputSchema}
 					for _, from := range modelScreens[model.Name] {
@@ -100,7 +100,7 @@ func buildDocsIndex(spec specDocument, pages *docsPages) ([]docsEntry, error) {
 			for _, uc := range module.UseCases {
 				entries = append(entries, docsEntry{
 					ID: "usecase:" + uc.Name, Kind: "usecase", Module: module.ID,
-					Title: shortName(uc.Name), Text: fmt.Sprintf("El caso de uso %s recibe %s y devuelve %s.",
+					Title: shortName(uc.Name), Text: fmt.Sprintf("The %s use case takes %s and returns %s.",
 						shortName(uc.Name), useCaseParams(uc.Params), uc.Result),
 				})
 			}
@@ -112,7 +112,7 @@ func buildDocsIndex(spec specDocument, pages *docsPages) ([]docsEntry, error) {
 		graphScreens[s.Graph] = append(graphScreens[s.Graph], s.id)
 		links := append([]string{graph.id}, screenActions[s.id]...)
 		entries = append(entries, docsEntry{ID: s.id, Kind: "screen", Module: s.module, Title: shortName(s.Route.Name),
-			Text:  docsText(s.Description, fmt.Sprintf("La ruta %s abre un destino de tipo %s en el grafo %s.", s.Route.Name, s.Kind, s.Graph)),
+			Text:  docsText(s.Description, fmt.Sprintf("The %s route opens a %s destination in the %s graph.", s.Route.Name, s.Kind, s.Graph)),
 			Links: links, Schema: s.InputSchema})
 	}
 

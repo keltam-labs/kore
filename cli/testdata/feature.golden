@@ -1,5 +1,5 @@
-Creados: 5
-Modificados: 2
+Created: 5
+Modified: 2
 === features/mi-perfil/data/build.gradle.kts ===
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 

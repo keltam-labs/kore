@@ -52,7 +52,7 @@ func TestGivenProjectConfig_whenValidated_thenSchemaAndCLIAgree(t *testing.T) {
 		}
 		schemaErr, cliErr := compiled.Validate(value), c.validate()
 		if (schemaErr == nil) != tc.valid || (cliErr == nil) != tc.valid {
-			t.Errorf("%s: esquema=%v, CLI=%v", raw, schemaErr, cliErr)
+			t.Errorf("%s: schema=%v, CLI=%v", raw, schemaErr, cliErr)
 		}
 	}
 }

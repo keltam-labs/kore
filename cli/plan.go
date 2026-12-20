@@ -37,8 +37,8 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"apiBase":            func(name string) string { return strings.TrimSuffix(name, "RemoteDS") },
 }).ParseFS(files, "templates/project/*.tmpl", "templates/component/*.tmpl"))
 
-// E1 separa dos o más argumentos. Para uno, short-expression mide la línea
-// completa (incluida la sangría y lo que sigue al cierre) en unidades UTF-16.
+// E1 splits two or more arguments. For one, short-expression measures the entire
+// line (including indentation and trailing content) in UTF-16 code units.
 func namedCall(limit int, prefix, tail string, args ...string) string {
 	args = slices.DeleteFunc(args, func(arg string) bool { return arg == "" })
 	if len(args) == 0 {
@@ -95,8 +95,8 @@ type change struct {
 
 const defaultLineLength = 120
 
-// La CLI usa las secciones comunes de Kotlin de la raíz. ktlint resuelve
-// además los patrones por ruta y los archivos de cada subdirectorio.
+// The CLI uses shared Kotlin sections from the root. ktlint also resolves
+// path patterns and files in each subdirectory.
 func kotlinLineLength(root string) int {
 	data, err := os.ReadFile(filepath.Join(root, ".editorconfig"))
 	if err != nil {
@@ -145,13 +145,13 @@ func (p *plan) add(path string, data []byte, mode fs.FileMode) {
 		return
 	}
 	if _, ok := p.changes[path]; ok {
-		p.err = fmt.Errorf("ruta generada dos veces: %s", path)
+		p.err = fmt.Errorf("path generated twice: %s", path)
 		return
 	}
 	p.changes[path] = &change{data: data, mode: mode}
 }
 
-// E4 agrupa los paquetes de plataforma después de los demás imports.
+// E4 groups platform packages after other imports.
 func importKey(line string) string {
 	for index, prefix := range []string{"java.", "javax.", "kotlin."} {
 		if strings.HasPrefix(line, "import "+prefix) {
@@ -167,7 +167,7 @@ func (p *plan) render(path, name string, data any) {
 	}
 	var buf bytes.Buffer
 	if err := templates.ExecuteTemplate(&buf, name+".tmpl", data); err != nil {
-		p.err = fmt.Errorf("no se pudo generar %s: %w", path, err)
+		p.err = fmt.Errorf("could not generate %s: %w", path, err)
 		return
 	}
 	var lines []string
@@ -178,7 +178,7 @@ func (p *plan) render(path, name string, data any) {
 		}
 	}
 	if strings.HasSuffix(path, ".kt") {
-		// Conserva el paquete elegido y la conversión de features con guion (mi-perfil → mi_perfil).
+		// Preserve the selected package and convert hyphenated features (my-profile → my_profile).
 		if m, ok := data.(model); ok && strings.Contains(m.Package, "_") {
 			suppression := `@file:Suppress("ktlint:standard:package-name")`
 			if strings.HasPrefix(lines[0], "@file:") {
@@ -187,7 +187,7 @@ func (p *plan) render(path, name string, data any) {
 				lines = append([]string{suppression, ""}, lines...)
 			}
 		}
-		// El paquete de la app puede ir antes o después de los imports de Kore.
+		// The app package can sort before or after Kore imports.
 		for i, line := range lines {
 			if strings.HasPrefix(line, "import ") {
 				end := i + 1
@@ -208,18 +208,18 @@ func (p *plan) render(path, name string, data any) {
 func (p *plan) copy(path, asset string, mode fs.FileMode) {
 	data, err := files.ReadFile("templates/" + asset)
 	if err != nil {
-		p.err = fmt.Errorf("falta el recurso %s: %w", asset, err)
+		p.err = fmt.Errorf("missing resource %s: %w", asset, err)
 		return
 	}
 	p.add(path, data, mode)
 }
 
-// insert conserva el marcador para futuras inserciones y exige que aparezca en una sola línea.
+// insert retains the marker for future insertions and requires it on a single line.
 func (p *plan) insert(path, marker, content string) {
 	p.insertInBlock(path, marker, content, nil)
 }
 
-// editable devuelve el archivo pendiente o una copia que el plan puede modificar.
+// editable returns the pending file or a copy the plan can modify.
 func (p *plan) editable(path, marker string) *change {
 	if p.err != nil {
 		return nil
@@ -233,16 +233,16 @@ func (p *plan) editable(path, marker string) *change {
 		}
 		info, err := os.Lstat(absolute)
 		if err != nil {
-			p.err = fmt.Errorf("agrega %s en %s: %w", marker, path, err)
+			p.err = fmt.Errorf("add %s to %s: %w", marker, path, err)
 			return nil
 		}
 		if !info.Mode().IsRegular() {
-			p.err = fmt.Errorf("%s debe ser un archivo regular", path)
+			p.err = fmt.Errorf("%s must be a regular file", path)
 			return nil
 		}
 		data, err := os.ReadFile(absolute)
 		if err != nil {
-			p.err = fmt.Errorf("no se pudo leer %s: %w", path, err)
+			p.err = fmt.Errorf("could not read %s: %w", path, err)
 			return nil
 		}
 		entry = &change{data: data, old: data, mode: info.Mode().Perm(), edit: true}
@@ -250,7 +250,7 @@ func (p *plan) editable(path, marker string) *change {
 	return entry
 }
 
-// peers permite reutilizar declaraciones dentro del mismo bloque contiguo.
+// peers allows declarations to be reused within the same contiguous block.
 func (p *plan) insertInBlock(path, marker, content string, peers *regexp.Regexp) {
 	entry := p.editable(path, marker)
 	if entry == nil {
@@ -266,14 +266,14 @@ func (p *plan) insertInBlock(path, marker, content string, peers *regexp.Regexp)
 	for i, line := range lines {
 		if strings.TrimSpace(line) == marker {
 			if index != -1 {
-				p.err = fmt.Errorf("deja un solo marcador %s en %s", marker, path)
+				p.err = fmt.Errorf("keep only one %s marker in %s", marker, path)
 				return
 			}
 			index = i
 		}
 	}
 	if index == -1 {
-		p.err = fmt.Errorf("falta el marcador %s en %s, agrégalo donde debe ir la inserción", marker, path)
+		p.err = fmt.Errorf("missing marker %s in %s, add it at the insertion point", marker, path)
 		return
 	}
 	indent := lines[index][:len(lines[index])-len(strings.TrimLeft(lines[index], " \t"))]
@@ -309,10 +309,10 @@ func checkParents(dir string) error {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("no se pudo revisar %s: %w", dir, err)
+		return fmt.Errorf("could not inspect %s: %w", dir, err)
 	}
 	if !info.IsDir() {
-		return fmt.Errorf("%s debe ser un directorio real", dir)
+		return fmt.Errorf("%s must be a real directory", dir)
 	}
 	return nil
 }
@@ -343,10 +343,10 @@ func (p *plan) prepare(force bool, r *report) error {
 			continue
 		}
 		if err != nil {
-			return fmt.Errorf("no se pudo revisar %s: %w", path, err)
+			return fmt.Errorf("could not inspect %s: %w", path, err)
 		}
 		if !info.Mode().IsRegular() {
-			return fmt.Errorf("%s debe ser un archivo regular", path)
+			return fmt.Errorf("%s must be a regular file", path)
 		}
 		if !entry.edit && !force && !entry.replace && !entry.remove {
 			conflicts = append(conflicts, path)
@@ -354,15 +354,15 @@ func (p *plan) prepare(force bool, r *report) error {
 		}
 		old, err := os.ReadFile(absolute)
 		if err != nil {
-			return fmt.Errorf("no se pudo leer %s: %w", path, err)
+			return fmt.Errorf("could not read %s: %w", path, err)
 		}
 		if entry.edit && !bytes.Equal(old, entry.old) {
-			return fmt.Errorf("%s cambió durante la planificación", path)
+			return fmt.Errorf("%s changed during planning", path)
 		}
 		entry.old, entry.exists, entry.oldMode = old, true, info.Mode().Perm()
 		if entry.remove {
 			if !force && entry.generatedHash != fmt.Sprintf("%x", sha256.Sum256(old)) {
-				return fmt.Errorf("no se pudo eliminar %s: el contenido cambió o no tiene un hash registrado. Usa --force para eliminarlo", path)
+				return fmt.Errorf("could not delete %s: content changed or no hash recorded. Use --force to delete it", path)
 			}
 			r.Removed = append(r.Removed, path)
 			writes = append(writes, path)
@@ -372,7 +372,7 @@ func (p *plan) prepare(force bool, r *report) error {
 		}
 	}
 	if len(conflicts) != 0 {
-		return fmt.Errorf("ya existen estos archivos: %s. Usa --force para sobrescribirlos", strings.Join(conflicts, ", "))
+		return fmt.Errorf("these files already exist: %s. Use --force to overwrite them", strings.Join(conflicts, ", "))
 	}
 	p.paths = writes
 	return nil
@@ -399,11 +399,11 @@ func (p *plan) write(r *report) (err error) {
 		entry := p.changes[path]
 		absolute := filepath.Join(p.root, path)
 		if err := makeDirs(filepath.Dir(absolute), &dirs); err != nil {
-			return fmt.Errorf("no se pudo crear el directorio para %s: %w", path, err)
+			return fmt.Errorf("could not create the directory for %s: %w", path, err)
 		}
 		file, err := os.CreateTemp(filepath.Dir(absolute), ".kore-*")
 		if err != nil {
-			return fmt.Errorf("no se pudo preparar %s: %w", path, err)
+			return fmt.Errorf("could not stage %s: %w", path, err)
 		}
 		staged[path] = file.Name()
 		data, mode := entry.data, entry.mode
@@ -412,7 +412,7 @@ func (p *plan) write(r *report) (err error) {
 		}
 		_, writeErr := file.Write(data)
 		if err := errors.Join(writeErr, file.Chmod(mode), file.Close()); err != nil {
-			return fmt.Errorf("no se pudo preparar %s: %w", path, err)
+			return fmt.Errorf("could not stage %s: %w", path, err)
 		}
 	}
 	for _, path := range p.paths {
@@ -421,21 +421,21 @@ func (p *plan) write(r *report) (err error) {
 		if entry.exists {
 			info, statErr := os.Lstat(absolute)
 			if statErr != nil || !info.Mode().IsRegular() {
-				return fmt.Errorf("%s cambió durante la escritura", path)
+				return fmt.Errorf("%s changed during write", path)
 			}
 			current, err := os.ReadFile(absolute)
 			if err != nil || !bytes.Equal(current, entry.old) {
-				return fmt.Errorf("%s cambió durante la escritura", path)
+				return fmt.Errorf("%s changed during write", path)
 			}
 			if entry.remove {
 				if err := os.Remove(absolute); err != nil {
-					return fmt.Errorf("no se pudo eliminar %s: %w", path, err)
+					return fmt.Errorf("could not delete %s: %w", path, err)
 				}
 			} else if err := os.Rename(staged[path], absolute); err != nil {
-				return fmt.Errorf("no se pudo reemplazar %s: %w", path, err)
+				return fmt.Errorf("could not replace %s: %w", path, err)
 			}
 		} else if err := p.create(staged[path], absolute, entry); err != nil {
-			return fmt.Errorf("no se pudo crear %s: %w", path, err)
+			return fmt.Errorf("could not create %s: %w", path, err)
 		}
 		written = append(written, path)
 	}
@@ -474,41 +474,41 @@ func (p *plan) rollback(written []string, staged map[string]string, r *report) e
 		absolute := filepath.Join(p.root, path)
 		if checkErr := checkParents(filepath.Dir(absolute)); checkErr != nil {
 			r.RollbackSkipped = append(r.RollbackSkipped, path)
-			err = errors.Join(err, fmt.Errorf("no se revirtió %s: %w", path, checkErr))
+			err = errors.Join(err, fmt.Errorf("could not roll back %s: %w", path, checkErr))
 			continue
 		}
 		if entry.remove {
 			original := &change{data: entry.old, mode: entry.oldMode}
 			if restoreErr := p.create(staged[path], absolute, original); restoreErr != nil {
 				r.RollbackSkipped = append(r.RollbackSkipped, path)
-				err = errors.Join(err, fmt.Errorf("no se pudo restaurar %s: %w", path, restoreErr))
+				err = errors.Join(err, fmt.Errorf("could not restore %s: %w", path, restoreErr))
 			}
 			continue
 		}
 		info, statErr := os.Lstat(absolute)
 		if statErr != nil || !info.Mode().IsRegular() {
 			r.RollbackSkipped = append(r.RollbackSkipped, path)
-			err = errors.Join(err, fmt.Errorf("no se revirtió %s: ya no es un archivo regular accesible", path))
+			err = errors.Join(err, fmt.Errorf("could not roll back %s: no longer an accessible regular file", path))
 			continue
 		}
 		current, readErr := os.ReadFile(absolute)
 		if readErr != nil || sha256.Sum256(current) != sha256.Sum256(entry.data) {
 			r.RollbackSkipped = append(r.RollbackSkipped, path)
 			if readErr != nil {
-				err = errors.Join(err, fmt.Errorf("no se revirtió %s: %w", path, readErr))
+				err = errors.Join(err, fmt.Errorf("could not roll back %s: %w", path, readErr))
 			} else {
-				err = errors.Join(err, fmt.Errorf("no se revirtió %s: su contenido cambió después de la escritura", path))
+				err = errors.Join(err, fmt.Errorf("could not roll back %s: content changed after the write", path))
 			}
 			continue
 		}
 		if entry.exists {
 			if writeErr := os.WriteFile(absolute, entry.old, entry.oldMode); writeErr != nil {
-				err = errors.Join(err, fmt.Errorf("no se pudo restaurar %s: %w", path, writeErr))
+				err = errors.Join(err, fmt.Errorf("could not restore %s: %w", path, writeErr))
 			} else if chmodErr := os.Chmod(absolute, entry.oldMode); chmodErr != nil {
-				err = errors.Join(err, fmt.Errorf("no se pudieron restaurar los permisos de %s: %w", path, chmodErr))
+				err = errors.Join(err, fmt.Errorf("could not restore permissions for %s: %w", path, chmodErr))
 			}
 		} else if removeErr := os.Remove(absolute); removeErr != nil {
-			err = errors.Join(err, fmt.Errorf("no se pudo eliminar %s: %w", path, removeErr))
+			err = errors.Join(err, fmt.Errorf("could not delete %s: %w", path, removeErr))
 		}
 	}
 	return err
@@ -518,7 +518,7 @@ func makeDirs(dir string, created *[]string) error {
 	info, err := os.Lstat(dir)
 	if err == nil {
 		if !info.IsDir() {
-			return fmt.Errorf("%s debe ser un directorio real", dir)
+			return fmt.Errorf("%s must be a real directory", dir)
 		}
 		return nil
 	}

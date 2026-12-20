@@ -17,7 +17,7 @@ func driverCatalog(t *testing.T, path string) map[string]bridgeTool {
 	if err := json.Unmarshal(data, &catalog); err != nil {
 		t.Fatal(err)
 	}
-	// La CLI atiende kore_spec por separado y añade app al publicar el esquema.
+	// The CLI handles kore_spec separately and adds app when publishing the schema.
 	byName := make(map[string]bridgeTool)
 	for _, tool := range catalog {
 		if tool.Name != "kore_spec" {
@@ -31,7 +31,7 @@ func TestDriverFallbackDescriptions(t *testing.T) {
 	byName := driverCatalog(t, "testdata/driver-tools.json")
 	for _, fallback := range appTools {
 		if byName[fallback.name].Description != fallback.description {
-			t.Errorf("descripción distinta: %s", fallback.name)
+			t.Errorf("description mismatch: %s", fallback.name)
 		}
 	}
 }
@@ -39,12 +39,12 @@ func TestDriverFallbackDescriptions(t *testing.T) {
 func TestGivenDriverCatalog_whenUsingFallback_thenAppToolsMatch(t *testing.T) {
 	byName := driverCatalog(t, "testdata/contracts/driver-tools.json")
 	if len(byName) != len(appTools) {
-		t.Fatalf("catálogo: %v", byName)
+		t.Fatalf("catalog: %v", byName)
 	}
 	for _, fallback := range appTools {
 		tool, ok := byName[fallback.name]
 		if !ok {
-			t.Fatalf("herramienta distinta: %s", fallback.name)
+			t.Fatalf("tool mismatch: %s", fallback.name)
 		}
 		delete(byName, fallback.name)
 		var schema map[string]any
@@ -58,7 +58,7 @@ func TestGivenDriverCatalog_whenUsingFallback_thenAppToolsMatch(t *testing.T) {
 		for name, raw := range schema["properties"].(map[string]any) {
 			field := raw.(map[string]any)
 			delete(field, "description")
-			// Las rutas disponibles dependen de la app conectada.
+			// Available routes depend on the connected app.
 			if tool.Name == "kore_navigate" && name == "type" {
 				delete(field, "enum")
 			}
