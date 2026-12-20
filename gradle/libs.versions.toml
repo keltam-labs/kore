@@ -29,7 +29,7 @@ kctfork = "0.16.0"
 
 llamatik = "2.1.0"
 androidx-activity = "1.13.0"
-okio = "3.18.1"
+okio = "3.18.2"
 
 [libraries]
 ktlint-core = { module = "com.pinterest.ktlint:ktlint-rule-engine-core", version.ref = "ktlint" }
