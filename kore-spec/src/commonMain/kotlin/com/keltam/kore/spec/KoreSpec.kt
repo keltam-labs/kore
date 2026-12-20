@@ -26,12 +26,33 @@ public val KoreSpecJson: Json = Json {
     explicitNulls = true
 }
 
-/**
- * Lee v4 de forma tolerante para el driver. Ignora claves desconocidas y admite destinos
- * de tipo desconocido y esquemas de entrada ausentes que [encodeKoreSpec] rechaza al escribir.
- */
-public fun decodeKoreSpec(json: String): KoreSpec = KoreSpecJson.decodeFromString<KoreSpec>(string = json).also {
-    require(value = it.schemaVersion == 4) { "Unsupported schemaVersion: ${it.schemaVersion}. Expected 4." }
+private val jsonNumber = Regex(pattern = """(-?(?:0|[1-9][0-9]*))(?:[.]([0-9]+))?(?:[eE]([+-]?[0-9]+))?""")
+
+/** Comprueba la versión antes de decodificar el resto del documento con tolerancia a claves desconocidas. */
+public fun decodeKoreSpec(json: String): KoreSpec {
+    val document = KoreSpecJson.parseToJsonElement(string = json) as? JsonObject
+    val version = document?.get("schemaVersion")
+    require(
+        value = document != null && version is JsonPrimitive && !version.isString && version.content.isVersionFour(),
+    ) {
+        "Unsupported schemaVersion: $version. Expected 4."
+    }
+    return KoreSpecJson.decodeFromJsonElement(
+        deserializer = KoreSpec.serializer(),
+        element = JsonObject(content = document + ("schemaVersion" to JsonPrimitive(value = 4))),
+    )
+}
+
+private fun String.isVersionFour(): Boolean {
+    val match = jsonNumber.matchEntire(input = this) ?: return false
+    val (integer, fraction, exponent) = match.destructured
+    val digits = integer + fraction
+    if (digits.trim('0') != "4") {
+        return false
+    }
+    // El exponente debe desplazar el punto justo detrás del único dígito significativo.
+    val shift = digits.indexOf(char = '4') + 1 - integer.length
+    return if (exponent.isEmpty()) shift == 0 else exponent.toIntOrNull() == shift
 }
 
 /**
@@ -120,8 +141,6 @@ private object InputSchemaSerializer : KSerializer<JsonObject> by JsonObject.ser
     }
 
     // JsonPrimitive puede pasar por Double al serializar. Solo emitimos sin comillas números JSON válidos.
-    private val number = Regex(pattern = """-?(?:0|[1-9][0-9]*)(?:[.][0-9]+)?(?:[eE][+-]?[0-9]+)?""")
-
     private fun JsonObject.withExactNumbers(): JsonObject =
         JsonObject(content = mapValues { it.value.withExactNumbers() })
 
@@ -130,7 +149,7 @@ private object InputSchemaSerializer : KSerializer<JsonObject> by JsonObject.ser
         is JsonArray -> JsonArray(content = map { it.withExactNumbers() })
         is JsonPrimitive -> when {
             isString || this === JsonNull || content == "true" || content == "false" -> this
-            number.matches(input = content) -> JsonUnquotedLiteral(value = content)
+            jsonNumber.matches(input = content) -> JsonUnquotedLiteral(value = content)
             else -> throw IllegalArgumentException("Invalid JSON literal in inputSchema: $content")
         }
     }

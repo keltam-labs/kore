@@ -594,9 +594,27 @@ class SpecContractTest {
     }
 
     @Test
-    fun givenUnsupportedSpec_whenDecoding_thenRejectIt() {
-        assertFailsWith<IllegalArgumentException> {
-            decodeKoreSpec(json = """{"schemaVersion":5,"modules":[]}""")
+    fun givenSchemaVersions_whenDecoding_thenMatchCliValidation() {
+        val versions = File("../cli/testdata/kotlin-spec/versions")
+        val valid = versions.resolve(relative = "valid.jsonl").readLines()
+        val invalid = versions.resolve(relative = "invalid.jsonl").readLines()
+        assertTrue(actual = valid.isNotEmpty() && invalid.isNotEmpty())
+        for (document in valid) {
+            assertEquals(
+                expected = KoreSpec(schemaVersion = 4),
+                actual = decodeKoreSpec(json = document),
+                message = document,
+            )
+        }
+        for (document in invalid) {
+            val error = assertFailsWith<IllegalArgumentException>(message = document) {
+                decodeKoreSpec(json = document)
+            }
+            val version = KoreSpecJson.parseToJsonElement(string = document).jsonObject["schemaVersion"]
+            assertEquals(
+                expected = "Unsupported schemaVersion: $version. Expected 4.",
+                actual = error.message,
+            )
         }
     }
 }
