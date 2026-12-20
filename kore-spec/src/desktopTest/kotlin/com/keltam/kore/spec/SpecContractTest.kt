@@ -163,6 +163,27 @@ class SpecContractTest {
     }
 
     @Test
+    fun givenPreciseNumbers_whenRoundTripped_thenPreserveScreenAndIntentSchemaLiterals() {
+        val decimal = "1.0000000000000001"
+        val integer = "18446744073709551616"
+        val properties = KoreSpecJson.parseToJsonElement(
+            string = """{"x":{"minimum":$decimal,"maximum":$integer,"enum":[$decimal,$integer,"$integer"]}}""",
+        )
+        val schema = JsonObject(content = inputSchema + ("properties" to properties))
+        val json = """
+            {"schemaVersion":4,"modules":[{"id":"app",
+             "screens":[{"kind":"Screen","inputSchema":$schema}],
+             "viewModels":[{"intents":[{"inputSchema":$schema}]}]}]}
+        """.trimIndent()
+        val encoded = encodeKoreSpec(spec = decodeKoreSpec(json = json))
+        val module = decodeKoreSpec(json = encoded).modules.single()
+        val screen = module.screens.orEmpty().single()
+        val intent = module.viewModels.single().intents.single()
+        assertEquals(expected = schema.toString(), actual = screen.inputSchema.toString())
+        assertEquals(expected = schema.toString(), actual = intent.inputSchema.toString())
+    }
+
+    @Test
     fun givenOpenOrMissingInputSchema_whenEncoding_thenPreservesItsPresenceAndKeywords() {
         val schema = """{"additionalProperties":{"type":"integer"},"oneOf":[true,{}],"x-extra":42}"""
         for (fields in listOf("{}", """{"inputSchema":$schema}""")) {

@@ -12,8 +12,10 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonUnquotedLiteral
 
 /** Compact JSON that omits default values and preserves explicit shell overrides. */
 public val KoreSpecJson: Json = Json {
@@ -64,6 +66,31 @@ public fun encodeKoreSpec(spec: KoreSpec): String {
         }
     }
     return KoreSpecJson.encodeToString(value = spec)
+}
+
+private object InputSchemaSerializer : KSerializer<JsonObject> by JsonObject.serializer() {
+    override fun serialize(
+        encoder: Encoder,
+        value: JsonObject,
+    ) {
+        JsonObject.serializer().serialize(encoder = encoder, value = value.withExactNumbers())
+    }
+
+    // JsonPrimitive puede pasar por Double al serializar. Solo emitimos sin comillas números JSON válidos.
+    private val number = Regex(pattern = """-?(?:0|[1-9][0-9]*)(?:[.][0-9]+)?(?:[eE][+-]?[0-9]+)?""")
+
+    private fun JsonObject.withExactNumbers(): JsonObject =
+        JsonObject(content = mapValues { it.value.withExactNumbers() })
+
+    private fun JsonElement.withExactNumbers(): JsonElement = when (this) {
+        is JsonObject -> withExactNumbers()
+        is JsonArray -> JsonArray(content = map { it.withExactNumbers() })
+        is JsonPrimitive -> if (!isString && number.matches(input = content)) {
+            JsonUnquotedLiteral(value = content)
+        } else {
+            this
+        }
+    }
 }
 
 private val inputSchemaKeys = setOf(
@@ -211,6 +238,7 @@ public data class ScreenSpec(
     public val description: String = "",
     @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
     public val viewModel: String = "",
+    @Serializable(with = InputSchemaSerializer::class)
     public val inputSchema: JsonObject? = null,
     public val deepLink: String? = null,
     public val driver: Boolean = true,
@@ -256,6 +284,7 @@ public data class IntentSpec(
     public val type: String = "",
     @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
     public val description: String = "",
+    @Serializable(with = InputSchemaSerializer::class)
     public val inputSchema: JsonObject? = null,
     @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
     public val fields: List<IntentFieldSpec> = emptyList(),

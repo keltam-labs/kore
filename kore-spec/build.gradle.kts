@@ -7,7 +7,6 @@ description = "Kore: typed model and JSON codec for the Kore spec"
 
 kotlin {
     sourceSets {
-        commonTest.get().kotlin.srcDir(rootProject.file("kore-spec/src/testFixtures/kotlin"))
         commonMain.dependencies {
             api(libs.kotlinx.serialization.json)
         }
