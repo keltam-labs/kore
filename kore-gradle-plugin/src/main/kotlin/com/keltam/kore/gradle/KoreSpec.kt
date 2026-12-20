@@ -34,8 +34,8 @@ import javax.inject.Inject
 private const val SPEC_MAIN = "KoreSpecMain"
 private const val SPEC_PACKAGE = "com.keltam.kore.spec"
 
-/** Genera el punto de entrada que ejecuta únicamente la exportación del spec. */
-@DisableCachingByDefault(because = "Genera un solo archivo de texto pequeño")
+/** Generates an entry point that only exports the spec. */
+@DisableCachingByDefault(because = "Generates a single small text file")
 abstract class GenerateKoreSpecMain : DefaultTask() {
     @get:Input
     abstract val appPackage: Property<String>
@@ -63,8 +63,8 @@ abstract class GenerateKoreSpecMain : DefaultTask() {
     }
 }
 
-/** Ejecuta el exportador en una JVM con el classpath de la app. */
-@DisableCachingByDefault(because = "Ejecuta constructores de grafos de la app")
+/** Runs the exporter in a JVM with the app's classpath. */
+@DisableCachingByDefault(because = "Runs the app's graph builders")
 abstract class ExportKoreSpec
     @Inject
     constructor(
@@ -105,8 +105,8 @@ abstract class ExportKoreSpec
         }
     }
 
-/** Informa la ruta aunque la exportación ya esté al día. */
-@DisableCachingByDefault(because = "Solo informa la ruta del spec")
+/** Reports the path even when the export is up to date. */
+@DisableCachingByDefault(because = "Only reports the spec path")
 abstract class ReportKoreSpec : DefaultTask() {
     @get:Internal
     abstract val specFile: RegularFileProperty
@@ -137,7 +137,7 @@ internal fun Project.registerMultiplatformKoreSpec(appPackage: String) {
 internal fun Project.registerKoreSpecWithoutJvm() {
     tasks.register("koreSpec") {
         it.group = "documentation"
-        it.description = "Informa que la app carece de target JVM para exportar el Kore spec."
+        it.description = "Reports that the app has no JVM target for exporting the Kore spec."
         it.doLast { task -> task.logger.quiet("kore-spec: sin-jvm") }
     }
 }
@@ -189,7 +189,7 @@ private fun Project.registerKoreSpec(
     }
     tasks.register("koreSpec", ReportKoreSpec::class.java) {
         it.group = "documentation"
-        it.description = "Exporta el Kore spec de la app e informa su ruta."
+        it.description = "Exports the app's Kore spec and reports its path."
         it.dependsOn(export)
         it.specFile.set(export.flatMap { task -> task.specFile })
     }

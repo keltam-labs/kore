@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class NamedArgumentsTest {
-    // El directorio temporal de Gradle puede estar bajo build/, que E3 ignora.
+    // Gradle's temporary directory may be under build/, which E3 ignores.
     private val root = Files
         .createTempDirectory(
             File(".gradle").apply { mkdirs() }.toPath(),
@@ -69,7 +69,7 @@ class NamedArgumentsTest {
             directory = directory,
         )
         assertEquals(ExitCode.COMPILATION_ERROR, result.exitCode, result.messages)
-        val names = Regex("""\[Kore] E3: nombra el argumento: `(\w+) = …`""")
+        val names = Regex("""\[Kore] E3: name the argument: `(\w+) = …`""")
             .findAll(result.messages)
             .map { it.groupValues[1] }
             .toList()

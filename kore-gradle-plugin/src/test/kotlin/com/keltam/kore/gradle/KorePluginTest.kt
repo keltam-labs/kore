@@ -18,7 +18,7 @@ internal class KorePluginTest : KorePluginTestKit() {
                 id("com.keltam.kore") version "$koreVersion"
                 id("application")
             }
-            group = "com.ejemplo.demo"
+            group = "com.example.demo"
             kore {
                 exclude(":feature:notes", ":feature:about")
                 compose()
@@ -41,7 +41,7 @@ internal class KorePluginTest : KorePluginTestKit() {
         assertContains(result.output, "kore.moduleId=:consumer")
         assertContains(result.output, "kore.app=true")
         assertContains(result.output, "kore.start=false")
-        assertContains(result.output, "kore.package=com.ejemplo.demo")
+        assertContains(result.output, "kore.package=com.example.demo")
         assertContains(result.output, "kore.exclude=:feature:notes,:feature:about")
     }
 
@@ -80,13 +80,13 @@ internal class KorePluginTest : KorePluginTestKit() {
                 id("org.jetbrains.kotlin.multiplatform") version "$kotlinVersion"
                 id("com.google.devtools.ksp") version "$kspVersion"
             }
-            group = "com.ejemplo.otro"
+            group = "com.example.other"
             kotlin { jvm() }
-            // Fuerza una tarea KSP del target, sin resolver su classpath.
+            // Force a target-specific KSP task without resolving its classpath.
             dependencies { add("kspJvm", "${coordinate("kore-compiler")}") }
             kore {
                 app()
-                packageName.set("com.ejemplo.kmp")
+                packageName.set("com.example.kmp")
                 networking()
                 testing()
             }
@@ -113,7 +113,7 @@ internal class KorePluginTest : KorePluginTestKit() {
         assertContains(result.output, "tests=${coordinate("kore-test")}")
         assertContains(result.output, "kore.moduleId=:consumer")
         assertContains(result.output, "kore.app=true")
-        assertContains(result.output, "kore.package=com.ejemplo.kmp")
+        assertContains(result.output, "kore.package=com.example.kmp")
     }
 
     @Test
@@ -145,7 +145,7 @@ internal class KorePluginTest : KorePluginTestKit() {
                 kotlin {
                     jvmToolchain(17)
                     android {
-                        ${androidSdkConfig("com.ejemplo.notes.$layer")}
+                        ${androidSdkConfig("com.example.notes.$layer")}
                     }
                     jvm("desktop")
                 }
@@ -159,7 +159,7 @@ internal class KorePluginTest : KorePluginTestKit() {
         domainSources.mkdirs()
         domainSources.resolve("NotesRepository.kt").writeText(
             """
-            package com.ejemplo.notes.domain
+            package com.example.notes.domain
 
             interface NotesRepository {
                 suspend fun sync(): String
@@ -170,15 +170,15 @@ internal class KorePluginTest : KorePluginTestKit() {
         dataSources.mkdirs()
         dataSources.resolve("NotesRepositoryImpl.kt").writeText(
             """
-            package com.ejemplo.notes.data
+            package com.example.notes.data
 
-            import com.ejemplo.notes.domain.NotesRepository
+            import com.example.notes.domain.NotesRepository
             import com.keltam.kore.KoreModule
             import com.keltam.kore.Repository
 
             @Repository
             class NotesRepositoryImpl : NotesRepository {
-                override suspend fun sync(): String = "desde data"
+                override suspend fun sync(): String = "from data"
             }
 
             @KoreModule
@@ -211,7 +211,7 @@ internal class KorePluginTest : KorePluginTestKit() {
             parentFile.mkdirs()
             writeText(
                 """
-                package com.ejemplo.start
+                package com.example.start
 
                 import com.keltam.kore.Repository
                 import kotlinx.coroutines.runBlocking
@@ -223,18 +223,18 @@ internal class KorePluginTest : KorePluginTestKit() {
 
                 @Repository
                 class GreetingRepositoryImpl : GreetingRepository {
-                    override suspend fun greeting(): String = "hola"
+                    override suspend fun greeting(): String = "hello"
                 }
 
                 fun main() {
                     val repository = startKore().koin.get<GreetingRepository>()
                     check(value = repository is GreetingRepositoryQueued)
-                    check(value = runBlocking { repository.greeting() } == "hola")
+                    check(value = runBlocking { repository.greeting() } == "hello")
                     stopKoin()
                     val app = startKore { properties(values = mapOf(pair = "mode" to "configured")) }
                     check(value = app.koin.getProperty<String>(key = "mode") == "configured")
                     stopKoin()
-                    println(message = "Kore arrancó")
+                    println(message = "Kore started")
                 }
                 """.trimIndent(),
             )
@@ -243,8 +243,8 @@ internal class KorePluginTest : KorePluginTestKit() {
         val result = runner(fixture, ":consumer:run").build()
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:run")?.outcome)
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:generateKoreStart")?.outcome)
-        assertContains(result.output, "Kore arrancó")
-        val modules = fixture.resolve("consumer/build/generated/ksp/main/kotlin/com/ejemplo/start/KoreModules.kt")
+        assertContains(result.output, "Kore started")
+        val modules = fixture.resolve("consumer/build/generated/ksp/main/kotlin/com/example/start/KoreModules.kt")
         assertContains(modules.readText(), "val koreModules")
         assertFalse("fun startKore" in modules.readText())
     }
@@ -281,7 +281,7 @@ internal class KorePluginTest : KorePluginTestKit() {
                         google()
                         mavenCentral()
                     }
-                    group = "com.ejemplo.capas"
+                    group = "com.example.layers"
                     kore { formatting = false }
                     """.trimIndent() + "\n",
                 )
@@ -298,30 +298,30 @@ internal class KorePluginTest : KorePluginTestKit() {
                         org.gradle.api.artifacts.component.ProjectComponentIdentifier
                     >()
                     check(projects.any { it.projectPath == ":kore-annotations" }) {
-                        "compileClasspath debe resolver kore-annotations del checkout: ${'$'}components"
+                        "compileClasspath must resolve kore-annotations from the checkout: ${'$'}components"
                     }
                     check(projects.any { it.projectPath == ":kore-output" }) {
-                        "compileClasspath debe resolver kore-output del checkout: ${'$'}components"
+                        "compileClasspath must resolve kore-output from the checkout: ${'$'}components"
                     }
                     val runtimes = setOf("kore", "kore-desktop", "kore-jvm")
                     check(projects.none { it.projectPath == ":kore" } && components.none {
                         val module = it.moduleVersion
                         module != null && module.group == "com.keltam.kore" && module.name in runtimes
                     }) {
-                        "compileClasspath de domain contiene el runtime de Kore: ${'$'}components"
+                        "domain compileClasspath contains the Kore runtime: ${'$'}components"
                     }
                 }
             }
             tasks.named("check") { dependsOn(checkDomainClasspath) }
             """.trimIndent() + "\n",
         )
-        fixture.moduleScript(app).appendText("application { mainClass.set(\"com.ejemplo.capas.MainKt\") }\n")
+        fixture.moduleScript(app).appendText("application { mainClass.set(\"com.example.layers.MainKt\") }\n")
 
         fixture.writeJvmSource(
             domain,
             "NotesDomain.kt",
             """
-            package com.ejemplo.capas.domain
+            package com.example.layers.domain
 
             import com.keltam.kore.UseCase
 
@@ -331,7 +331,7 @@ internal class KorePluginTest : KorePluginTestKit() {
 
             @UseCase
             class ReadNoteUC(private val repository: NotesRepository) {
-                operator fun invoke(): String = "Nota: " + repository.firstNote()
+                operator fun invoke(): String = "Note: " + repository.firstNote()
             }
             """,
         )
@@ -339,14 +339,14 @@ internal class KorePluginTest : KorePluginTestKit() {
             data,
             "NotesRepositoryImpl.kt",
             """
-            package com.ejemplo.capas.data
+            package com.example.layers.data
 
-            import com.ejemplo.capas.domain.NotesRepository
+            import com.example.layers.domain.NotesRepository
             import com.keltam.kore.Repository
 
             @Repository
             class NotesRepositoryImpl : NotesRepository {
-                override fun firstNote(): String = "desde data"
+                override fun firstNote(): String = "from data"
             }
             """,
         )
@@ -354,10 +354,10 @@ internal class KorePluginTest : KorePluginTestKit() {
             ui,
             "NotesViewModel.kt",
             """
-            package com.ejemplo.capas.ui
+            package com.example.layers.ui
 
             import androidx.lifecycle.SavedStateHandle
-            import com.ejemplo.capas.domain.ReadNoteUC
+            import com.example.layers.domain.ReadNoteUC
             import com.keltam.kore.Action
             import com.keltam.kore.KoreModel
             import com.keltam.kore.KoreViewModel
@@ -392,11 +392,11 @@ internal class KorePluginTest : KorePluginTestKit() {
             app,
             "Main.kt",
             """
-            package com.ejemplo.capas
+            package com.example.layers
 
             import androidx.lifecycle.SavedStateHandle
             import androidx.lifecycle.viewModelScope
-            import com.ejemplo.capas.ui.NotesViewModel
+            import com.example.layers.ui.NotesViewModel
             import kotlinx.coroutines.cancel
             import org.koin.core.context.stopKoin
             import org.koin.core.parameter.parametersOf
@@ -421,7 +421,7 @@ internal class KorePluginTest : KorePluginTestKit() {
         assertEquals(TaskOutcome.SUCCESS, result.task("$domain:compileKotlin")?.outcome)
         assertEquals(TaskOutcome.SUCCESS, result.task("$domain:checkDomainClasspath")?.outcome)
         assertEquals(TaskOutcome.SUCCESS, result.task("$app:run")?.outcome)
-        assertContains(result.output, "Nota: desde data")
+        assertContains(result.output, "Note: from data")
         modules.keys.forEach { module ->
             assertEquals(TaskOutcome.SUCCESS, result.task("$module:koreCheckModules")?.outcome, module)
             assertEquals(TaskOutcome.SUCCESS, result.task("$module:check")?.outcome, module)
@@ -439,8 +439,8 @@ internal class KorePluginTest : KorePluginTestKit() {
             """,
         )
         val result = runner(fixture, ":consumer:help").buildAndFail()
-        assertContains(result.output, "Kore (:consumer) requiere KSP")
-        assertContains(result.output, "Declara id(\"com.google.devtools.ksp\")")
+        assertContains(result.output, "Kore (:consumer) requires KSP")
+        assertContains(result.output, "Declare id(\"com.google.devtools.ksp\")")
     }
 
     @Test
@@ -453,7 +453,7 @@ internal class KorePluginTest : KorePluginTestKit() {
             """,
         )
         val result = runner(fixture, ":consumer:help").buildAndFail()
-        assertContains(result.output, "Kore (:consumer) requiere KSP")
+        assertContains(result.output, "Kore (:consumer) requires KSP")
     }
 
     @Test
@@ -470,7 +470,7 @@ internal class KorePluginTest : KorePluginTestKit() {
             """,
         )
         val result = runner(fixture, ":consumer:help").buildAndFail()
-        assertContains(result.output, "Kore (:consumer): la app necesita un paquete")
+        assertContains(result.output, "Kore (:consumer): the app needs a package name")
     }
 
     @Test
@@ -482,7 +482,7 @@ internal class KorePluginTest : KorePluginTestKit() {
                 id 'com.google.devtools.ksp' version '$kspVersion'
                 id 'com.keltam.kore' version '$koreVersion'
             }
-            group = 'com.ejemplo.groovy'
+            group = 'com.example.groovy'
             kore {
                 app()
                 exclude(':feature:notes', ':feature:about')

@@ -23,7 +23,7 @@ internal fun Project.configureDesignCheck(
         }
         if (!pluginManager.hasPlugin("com.google.devtools.ksp")) {
             if (hasDesign && androidHost) {
-                val message = "Kore ($path): el design system requiere KSP. Declara el plugin com.google.devtools.ksp."
+                val message = "Kore ($path): the design system requires KSP. Apply the com.google.devtools.ksp plugin."
                 when (kore.designCheck) {
                     KoreModuleCheck.Strict -> throw GradleException(message)
                     KoreModuleCheck.Warn -> logger.warn(message)
@@ -55,8 +55,8 @@ internal fun Project.configureDesignCheck(
                 .asFile.absolutePath,
         )
 
-        // KSP incremental puede entregar solo archivos sucios. Estas reglas también necesitan
-        // las declaraciones vecinas y los imports de archivos que KSP podría considerar limpios.
+        // Incremental KSP may provide only dirty files. These rules also need neighboring declarations and
+        // imports from files that KSP may consider clean.
         tasks.withType(KspAATask::class.java).configureEach { task ->
             task.kspConfig.incremental.set(false)
         }

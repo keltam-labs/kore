@@ -36,16 +36,16 @@ internal class KoreModuleCheckTest : KorePluginTestKit() {
     @Test
     fun givenForbiddenProductionDependencies_whenCheckingModules_thenRejectsModulesAndFixtures() {
         val cases = listOf(
-            Triple(":features:notes:ui", ":features:about:ui", "Una feature no puede depender de ui ni de data"),
-            Triple(":features:notes:data", ":features:about:data", "Una feature no puede depender de ui ni de data"),
-            Triple(":features:notes:domain", ":features:notes:data", "domain solo puede depender del domain"),
-            Triple(":apps:desktop", ":features:notes:fixture", "fixture solo se admite en configuraciones de test"),
-            Triple(":core:http", ":features:notes:domain", "core no puede depender de features"),
-            Triple(":navigation:routes", ":features:notes:domain", "navigation no puede depender de features"),
+            Triple(":features:notes:ui", ":features:about:ui", "A feature cannot depend on ui or data"),
+            Triple(":features:notes:data", ":features:about:data", "A feature cannot depend on ui or data"),
+            Triple(":features:notes:domain", ":features:notes:data", "domain can only depend on the domain"),
+            Triple(":apps:desktop", ":features:notes:fixture", "fixture is only allowed in test configurations"),
+            Triple(":core:http", ":features:notes:domain", "core cannot depend on feature modules"),
+            Triple(":navigation:routes", ":features:notes:domain", "navigation cannot depend on feature modules"),
             Triple(
                 ":features:notes:fixture",
                 ":features:about:domain",
-                "fixture solo puede depender del domain de su feature",
+                "fixture can only depend on its own feature's domain",
             ),
         )
         val fixture = layeredFixture()
@@ -106,7 +106,7 @@ internal class KoreModuleCheckTest : KorePluginTestKit() {
                 id("com.google.devtools.ksp") version "$kspVersion"
                 id("com.keltam.kore") version "$koreVersion"
             }
-            group = "com.ejemplo.capas"
+            group = "com.example.layers"
             kore { layer(com.keltam.kore.gradle.KoreLayer.App) }
             kotlin {
                 jvm("desktopTestTarget")
@@ -122,7 +122,7 @@ internal class KoreModuleCheckTest : KorePluginTestKit() {
         assertContains(
             result.output,
             "Kore (:consumer): desktopTestTargetCompileClasspath → :features:notes:fixture. " +
-                "fixture solo se admite en configuraciones de test.",
+                "fixture is only allowed in test configurations.",
         )
     }
 
@@ -149,7 +149,7 @@ internal class KoreModuleCheckTest : KorePluginTestKit() {
         ).build()
         assertEquals(TaskOutcome.SUCCESS, result.task(warnTask)?.outcome)
         assertEquals(TaskOutcome.SUCCESS, result.task(":features:notes:data:koreCheckModules")?.outcome)
-        assertContains(result.output, "testImplementation → :features:about:ui. Una feature no puede")
+        assertContains(result.output, "testImplementation → :features:about:ui. A feature cannot")
         assertFalse("implementation → :features:about:data" in result.output)
     }
 
@@ -285,7 +285,7 @@ internal class KoreModuleCheckTest : KorePluginTestKit() {
         )
         val task = ":features:notes:fixture:koreCheckModules"
         val failure = runner(fixture, task).buildAndFail()
-        assertContains(failure.output, "implementation → $target. fixture solo puede depender")
+        assertContains(failure.output, "implementation → $target. fixture can only depend")
 
         targetScript.appendText("\nkore { feature(\"notes\") }\n")
         val success = runner(fixture, task).build()
@@ -306,7 +306,7 @@ internal class KoreModuleCheckTest : KorePluginTestKit() {
         val result = runner(fixture, ":features:notes:ui:check").buildAndFail()
         assertEquals(TaskOutcome.FAILED, result.task(":features:notes:ui:koreCheckModules")?.outcome)
         val report = fixture.resolve("features/notes/ui/build/reports/kore/modules.txt")
-        assertContains(report.readText(), "implementation → :features:about:data. Una feature no puede")
+        assertContains(report.readText(), "implementation → :features:about:data. A feature cannot")
     }
 
     @Test
@@ -329,7 +329,7 @@ internal class KoreModuleCheckTest : KorePluginTestKit() {
         assertContains(
             result.output,
             "Kore (:composeApp): compileClasspath → :features:notes:fixture. " +
-                "fixture solo se admite en configuraciones de test.",
+                "fixture is only allowed in test configurations.",
         )
     }
 
@@ -339,7 +339,7 @@ internal class KoreModuleCheckTest : KorePluginTestKit() {
         fixture.moduleScript(":consumer").appendText("\nkore { feature(\"notes\") }\n")
 
         val result = runner(fixture, ":consumer:tasks", "--all").build()
-        assertContains(result.output, "Kore (:consumer): feature(...) requiere layer(...)")
+        assertContains(result.output, "Kore (:consumer): feature(...) requires layer(...)")
         assertFalse("koreCheckModules" in result.output)
     }
 
@@ -350,7 +350,7 @@ internal class KoreModuleCheckTest : KorePluginTestKit() {
         script.writeText(script.readText().replace("plugins {", "plugins {\n    application"))
 
         val failure = runner(fixture, ":features:notes:ui:help").buildAndFail()
-        assertContains(failure.output, "Declara kore { app() } o mueve el módulo a :apps:<nombre>.")
+        assertContains(failure.output, "Declare kore { app() } or move the module to :apps:<name>.")
 
         script.appendText("\nkore { app() }\n")
         val success = runner(fixture, ":features:notes:ui:check").build()

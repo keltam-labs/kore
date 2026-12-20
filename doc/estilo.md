@@ -86,7 +86,7 @@ constructores, las anotaciones (`@Description(value = "…")`), los argumentos d
 Cada infracción falla la compilación con un error como este.
 
 ```text
-[Kore] E3: nombra el argumento: `message = …`
+[Kore] E3: name the argument: `message = …`
 ```
 
 Si FIR no conserva la marca y el nombre no es portable, suprime E3 solo en esa llamada y explica la

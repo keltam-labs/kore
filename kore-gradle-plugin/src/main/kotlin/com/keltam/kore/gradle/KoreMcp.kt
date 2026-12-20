@@ -43,7 +43,7 @@ internal fun Project.mcpEnabled(): Boolean {
     return when (setting?.trim()) {
         null, "false" -> false
         "true" -> true
-        else -> throw GradleException("kore.mcp debe ser true o false.")
+        else -> throw GradleException("kore.mcp must be true or false.")
     }
 }
 
@@ -51,19 +51,19 @@ private fun Project.mcpConfiguration(): Map<*, *> {
     val configuration = providers.fileContents(rootProject.layout.projectDirectory.file("kore.json")).asText.orNull
         ?: return emptyMap<String, Any>()
     return JsonSlurper().parseText(configuration) as? Map<*, *>
-        ?: throw GradleException("kore.json debe contener un objeto.")
+        ?: throw GradleException("kore.json must contain an object.")
 }
 
 private fun mcpPort(configuration: Map<*, *>): Int {
     val mcp = configuration["mcp"] ?: return 37941
     if (mcp !is Map<*, *>) {
-        throw GradleException("kore.json: mcp debe ser un objeto.")
+        throw GradleException("kore.json: mcp must be an object.")
     }
     if ("port" !in mcp) {
         return 37941
     }
     return (mcp["port"] as? Int)?.takeIf { it in 1..65535 }
-        ?: throw GradleException("kore.json: mcp.port debe ser un entero entre 1 y 65535.")
+        ?: throw GradleException("kore.json: mcp.port must be an integer between 1 and 65535.")
 }
 
 internal fun mcpProjectId(
@@ -99,7 +99,7 @@ internal fun Project.mcpToken(): File {
         Files.isDirectory(directory, NOFOLLOW_LINKS) &&
             (!posix || Files.getPosixFilePermissions(directory, NOFOLLOW_LINKS) == privateDirectory),
     ) {
-        "El directorio del token MCP debe tener permisos 0700."
+        "The MCP token directory must have permissions 0700."
     }
     val token = directory.resolve("token")
     if (Files.notExists(token, NOFOLLOW_LINKS)) {
@@ -114,7 +114,7 @@ internal fun Project.mcpToken(): File {
             try {
                 Files.createLink(token, temporary)
             } catch (_: FileAlreadyExistsException) {
-                // Otro proceso publicó su token primero.
+                // Another process published its token first.
             }
         } finally {
             Files.deleteIfExists(temporary)
@@ -124,12 +124,12 @@ internal fun Project.mcpToken(): File {
         Files.isRegularFile(token, NOFOLLOW_LINKS) &&
             (!posix || Files.getPosixFilePermissions(token, NOFOLLOW_LINKS) == privateFile),
     ) {
-        "El token MCP debe ser un archivo regular con permisos 0600."
+        "The MCP token must be a regular file with permissions 0600."
     }
     return token.toFile()
 }
 
-@DisableCachingByDefault(because = "Las fuentes de desarrollo pueden contener la clave MCP del proyecto")
+@DisableCachingByDefault(because = "Development sources may contain the project's MCP key")
 abstract class GenerateKoreMcp : DefaultTask() {
     @get:Input abstract val packageName: Property<String>
 
@@ -166,7 +166,7 @@ abstract class GenerateKoreMcp : DefaultTask() {
             "Unit"
         } else {
             require(token.length >= 64 && token.length % 2 == 0 && token.all { it in "0123456789abcdefABCDEF" }) {
-                "El token MCP debe contener al menos 32 bytes en hexadecimal."
+                "The MCP token must contain at least 32 bytes encoded as hexadecimal."
             }
             val project = projectId.get()
             val key = mcpProjectKey(token, project)
@@ -193,7 +193,7 @@ internal fun kotlinPackage(
     option: String = "kore.package",
 ): String = name.split('.').joinToString(".") { segment ->
     require(segment.isNotBlank() && segment.none { it in "/\\`" || it.isISOControl() }) {
-        "$option: «$name» no es un paquete válido."
+        "$option: '$name' is not a valid package name."
     }
     "`$segment`"
 }
@@ -271,7 +271,7 @@ internal fun org.jetbrains.kotlin.gradle.plugin.KotlinTarget.isMultiplatformAndr
     platformType == KotlinPlatformType.androidJvm ||
         (project.pluginManager.hasPlugin("com.android.kotlin.multiplatform.library") && isMultiplatformAndroidTarget())
 
-@DisableCachingByDefault(because = "Genera un manifiesto pequeño para la variante depurable")
+@DisableCachingByDefault(because = "Generates a small manifest for the debuggable variant")
 abstract class GenerateKoreMcpManifest : DefaultTask() {
     @get:OutputFile abstract val manifest: RegularFileProperty
 
@@ -318,13 +318,13 @@ internal fun Project.guardMcpDistribution(blocked: (String) -> Boolean = ::isMcp
             else -> path == invocationPath || path.startsWith("$prefix:")
         }
         if (applies) {
-            throw GradleException("Kore ($path): desactiva kore.mcp para empaquetar ($name).")
+            throw GradleException("Kore ($path): disable kore.mcp before packaging ($name).")
         }
     }
     tasks.configureEach { task ->
         if (blocked(task.name)) {
-            task.onlyIf("kore.mcp debe estar desactivado para distribuir") { candidate ->
-                candidate.logger.warn("Kore (${candidate.path}): se omite la distribución con kore.mcp activo.")
+            task.onlyIf("kore.mcp must be disabled for distribution") { candidate ->
+                candidate.logger.warn("Kore (${candidate.path}): skipping distribution because kore.mcp is enabled.")
                 false
             }
         }
@@ -346,7 +346,7 @@ private val jvmDistributions = setOf(
     "installshadowdist",
 )
 
-/** Tareas de distribución de Desktop, Web, JVM, Android e iOS. */
+/** Desktop, web, JVM, Android and iOS distribution tasks. */
 internal fun isMcpDistributionTask(name: String): Boolean {
     val task = name.lowercase()
     return (task.startsWith("package") && desktopFormats.any { task.endsWith(it) }) ||

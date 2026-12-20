@@ -6,8 +6,11 @@
 			"group": "Estilo de Kotlin",
 			"severity": "error",
 			"es": {
-				"message": "[Kore] E3: nombra el argumento: `<nombre> = …`",
+				"message": "[Kore] E3: name the argument: `<name> = …`",
 				"correction": "Escribe el nombre del parámetro o ejecuta `koreNameArguments` y luego `spotlessApply`."
+			},
+			"en": {
+				"correction": "Write the parameter name or run `koreNameArguments` followed by `spotlessApply`."
 			}
 		},
 		{
@@ -16,8 +19,11 @@
 			"group": "Estilo de Kotlin",
 			"severity": "error",
 			"es": {
-				"message": "[Kore] La migración koreNameArguments requiere Kotlin 2.5.x. Versión actual: <versión>.",
+				"message": "[Kore] The koreNameArguments migration requires Kotlin 2.5.x. Current version: <version>.",
 				"correction": "Ejecuta la migración con Kotlin 2.5.x."
+			},
+			"en": {
+				"correction": "Run the migration with Kotlin 2.5.x."
 			}
 		},
 		{
@@ -26,9 +32,13 @@
 			"group": "Estilo de Kotlin",
 			"severity": "warning",
 			"es": {
-				"message": "[Kore] E3 desactivado: requiere Kotlin 2.5.x, el proyecto usa <versión>.",
+				"message": "[Kore] E3 disabled: requires Kotlin 2.5.x, but the project uses <version>.",
 				"correction": "Usa Kotlin 2.5.x para activar E3 o silencia el aviso con `kore { namedArguments = false }`.",
 				"context": "Una vez por build si un módulo solicita E3 con otra versión de Kotlin, incluido el integrado de AGP."
+			},
+			"en": {
+				"correction": "Use Kotlin 2.5.x to enable E3 or silence the warning with `kore { namedArguments = false }`.",
+				"context": "Once per build if a module requests E3 with a different Kotlin version, including AGP's built-in Kotlin."
 			}
 		},
 		{
@@ -37,9 +47,13 @@
 			"group": "Mocks",
 			"severity": "warning",
 			"es": {
-				"message": "[Kore] Mokkery desactivado: requiere Kotlin 2.5.x, el proyecto usa <versión>.",
+				"message": "[Kore] Mokkery disabled: requires Kotlin 2.5.x, but the project uses <version>.",
 				"correction": "Usa Kotlin 2.5.x o desactiva los mocks con `kore { mocks = false }`.",
 				"context": "Una vez por build si se solicitan mocks con otra versión de Kotlin."
+			},
+			"en": {
+				"correction": "Use Kotlin 2.5.x or disable mocks with `kore { mocks = false }`.",
+				"context": "Once per build if mocks are requested with a different Kotlin version."
 			}
 		},
 		{

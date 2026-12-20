@@ -27,15 +27,15 @@ import org.jetbrains.kotlin.psi.KtElement
 import java.io.File
 
 internal object E3 : KtDiagnosticsContainer() {
-    // FIR convierte los nombres de @Suppress a mayúsculas antes de compararlos.
+    // FIR uppercases @Suppress names before comparing them.
     @Suppress("ktlint:standard:property-naming")
     val KORE_POSITIONAL_ARGUMENT by error1<KtElement, String>()
 
     override fun getRendererFactory() = object : BaseDiagnosticRendererFactory() {
-        // Nombre impuesto por BaseDiagnosticRendererFactory.
+        // BaseDiagnosticRendererFactory requires this name.
         @Suppress("ktlint:standard:property-naming")
         override val MAP by KtDiagnosticFactoryToRendererMap("Kore") {
-            it.put(KORE_POSITIONAL_ARGUMENT, "[Kore] E3: nombra el argumento: `{0} = …`", CommonRenderers.STRING)
+            it.put(KORE_POSITIONAL_ARGUMENT, "[Kore] E3: name the argument: `{0} = …`", CommonRenderers.STRING)
         }
     }
 }
@@ -65,7 +65,7 @@ internal class NamedArgumentsChecker(
         if (context.containingFileSymbol?.moduleData?.isCommon == true && symbol.isMultiplatformDeclaration()) {
             return
         }
-        // El modo fix no pasa por el reporter de FIR. Respeta la misma supresión.
+        // Fix mode bypasses the FIR reporter. Honor the same suppression.
         if (fixes != null && E3.KORE_POSITIONAL_ARGUMENT.name in context.suppressedDiagnostics) {
             return
         }
@@ -88,7 +88,7 @@ internal class NamedArgumentsChecker(
     }
 }
 
-// Un actual puede ser un typealias a Java en otro target, incluso si aquí tiene nombres estables.
+// An actual declaration may alias a Java type on another target even if its names are stable here.
 private fun FirFunctionSymbol<*>.isMultiplatformDeclaration(): Boolean {
     if (resolvedStatus.isExpect || resolvedStatus.isActual) {
         return true
@@ -98,8 +98,8 @@ private fun FirFunctionSymbol<*>.isMultiplatformDeclaration(): Boolean {
         owner.classId.asSingleFqName().asString() in platformAliases
 }
 
-// Las klib de Kotlin 2.5 no conservan la marca actual. Estas clases son typealias a Java en JVM.
-// Se compara el nombre completo para no eximir clases de la aplicación con el mismo nombre.
+// Kotlin 2.5 klibs discard the actual flag. These classes alias Java types on the JVM. Match fully qualified
+// names to avoid exempting application classes with the same name.
 private val platformAliases = setOf(
     "kotlin.ArithmeticException",
     "kotlin.AssertionError",
@@ -125,7 +125,7 @@ private val platformAliases = setOf(
     "kotlinx.io.IOException",
 )
 
-// Después de src/<sourceSet>/kotlin o java, incluso build/generated puede ser un paquete.
+// After src/<sourceSet>/kotlin or java, even build/generated can be a package.
 private val sourceRoot = Regex("""(?:^|/)src/[^/]+/(?:kotlin|java)/""")
 
 private fun String.isBuildOutput(): Boolean {
@@ -136,8 +136,8 @@ private fun String.isBuildOutput(): Boolean {
     return (path.startsWith("build/") || "/build/" in path) && !sourceRoot.containsMatchIn(path)
 }
 
-// FIR resuelve el parámetro, pero quita el nombre y los paréntesis de la expresión.
-// Solo VALUE_ARGUMENT admite la inserción. Una lambda externa vive en LAMBDA_ARGUMENT.
+// FIR resolves the parameter but strips the name and parentheses from the expression. Only VALUE_ARGUMENT
+// supports insertion. A trailing lambda lives in LAMBDA_ARGUMENT.
 private fun KtSourceElement.positionalOffset(): Int? {
     var node = lighterASTNode
     while (true) {

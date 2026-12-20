@@ -1,4 +1,8 @@
 {
+	"kore-d0001": "[Kore] E3: nombra el argumento: `<nombre> = …`",
+	"kore-d0002": "[Kore] La migración koreNameArguments requiere Kotlin 2.5.x. Versión actual: <versión>.",
+	"kore-d0003": "[Kore] E3 desactivado: requiere Kotlin 2.5.x, el proyecto usa <versión>.",
+	"kore-d0004": "[Kore] Mokkery desactivado: requiere Kotlin 2.5.x, el proyecto usa <versión>.",
 	"kore-d0005": "[Kore] kore.app=false no admite un punto de entrada @Kore",
 	"kore-d0006": "[Kore] kore.app=true no admite un punto de entrada @KoreModule",
 	"kore-d0007": "[Kore] kore.app solo acepta true o false",

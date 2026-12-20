@@ -1,4 +1,18 @@
 {
+	"kore-d0001": {
+		"correction": "Write the parameter name or run `koreNameArguments` followed by `spotlessApply`."
+	},
+	"kore-d0002": {
+		"correction": "Run the migration with Kotlin 2.5.x."
+	},
+	"kore-d0003": {
+		"correction": "Use Kotlin 2.5.x to enable E3 or silence the warning with `kore { namedArguments = false }`.",
+		"context": "Once per build if a module requests E3 with a different Kotlin version, including AGP's built-in Kotlin."
+	},
+	"kore-d0004": {
+		"correction": "Use Kotlin 2.5.x or disable mocks with `kore { mocks = false }`.",
+		"context": "Once per build if mocks are requested with a different Kotlin version."
+	},
 	"kore-d0005": {
 		"correction": "Declare the entry point in the app."
 	},

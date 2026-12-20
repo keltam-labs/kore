@@ -29,13 +29,13 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
             }
             android {
                 ${androidSdkConfig(
-                "com.ejemplo.android",
+                "com.example.android",
                 app = true,
             )}
             }
             kore {
-                packageName.set("com.ejemplo.distinto")
-                androidHost("com.ejemplo.shared")
+                packageName.set("com.example.different")
+                androidHost("com.example.shared")
             }
             repositories {
                 google()
@@ -104,17 +104,17 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
             enabled.task(":consumer:generateKoreStart")?.outcome,
         )
         val release = runner(fixture, "assembleRelease", homeProperty).buildAndFail()
-        assertContains(release.output, "desactiva kore.mcp para empaquetar (assembleRelease)")
+        assertContains(release.output, "disable kore.mcp before packaging (assembleRelease)")
         val generated = fixture.resolve("consumer/build/generated/kore")
         val debug = generated.resolve("mcp/Debug/KoreMcpStart.kt").readText()
-        val debugStart = generated.resolve("start/debug/kotlin/com/ejemplo/android/KoreStart.kt").readText()
-        assertContains(debug, "package `com`.`ejemplo`.`android`")
-        assertContains(debugStart, "package `com`.`ejemplo`.`android`")
+        val debugStart = generated.resolve("start/debug/kotlin/com/example/android/KoreStart.kt").readText()
+        assertContains(debug, "package `com`.`example`.`android`")
+        assertContains(debugStart, "package `com`.`example`.`android`")
         assertContains(debug, "@OptIn(com.keltam.kore.KoreInternalApi::class)")
         assertContains(debugStart, "startKoreBridge(")
-        val releaseStart = generated.resolve("start/kotlin/com/ejemplo/android/KoreStart.kt").readText()
-        assertContains(releaseStart, "package `com`.`ejemplo`.`android`")
-        assertContains(debugStart, "`com`.`ejemplo`.`shared`.startKore(config)")
+        val releaseStart = generated.resolve("start/kotlin/com/example/android/KoreStart.kt").readText()
+        assertContains(releaseStart, "package `com`.`example`.`android`")
+        assertContains(debugStart, "`com`.`example`.`shared`.startKore(config)")
         val projectId = "e71b271ed7e4189e400b15e5ea20ef46"
         val key = mcpProjectKey(token, projectId)
         assertContains(debug, """40731, "$projectId", "$key",""")
@@ -149,14 +149,14 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
                 js { browser(); binaries.executable() }
                 wasmJs { browser(); binaries.executable() }
             }
-            kore { app(); packageName.set("com.ejemplo.mcp") }
-            // Nombres de las tareas que instala Compose Desktop.
+            kore { app(); packageName.set("com.example.mcp") }
+            // Task names registered by Compose Desktop.
             tasks.register("packageDmg")
             tasks.register("createDistributable")
             tasks.register("proguardReleaseJars")
             tasks.register("distZip")
             tasks.named("build") { dependsOn("jsBrowserDistribution") }
-            tasks.register("desarrollo") { doLast { println("desarrollo") } }
+            tasks.register("desarrollo") { doLast { println("development") } }
             """,
             withKoreBuild = true,
         )
@@ -173,7 +173,7 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
         )) {
             val task = if (name == "distZip") "consumer:$name" else ":consumer:$name"
             val result = runner(fixture, task, "-Pkore.mcp=true", homeProperty, "--dry-run").buildAndFail()
-            assertContains(result.output, "desactiva kore.mcp para empaquetar ($name)")
+            assertContains(result.output, "disable kore.mcp before packaging ($name)")
         }
         val build = runner(
             fixture,
@@ -207,21 +207,21 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
                 jvm("desktop")
                 js { browser(); binaries.executable() }
             }
-            kore { app(); packageName.set("com.ejemplo.web") }
+            kore { app(); packageName.set("com.example.web") }
             tasks.register("packageDmg") {
-                doLast { error("packageDmg no debe ejecutar sus acciones") }
+                doLast { error("packageDmg must not run its actions") }
             }
             tasks.named("jsBrowserDistribution") {
-                doFirst { error("jsBrowserDistribution no debe ejecutar sus acciones") }
+                doFirst { error("jsBrowserDistribution must not run its actions") }
             }
             tasks.named("build") { dependsOn("jsBrowserDistribution") }
             tasks.named("assemble") {
                 dependsOn("jsBrowserDistribution")
-                doLast { println("assemble completado") }
+                doLast { println("assemble completed") }
             }
             tasks.register("releaseAll") {
                 dependsOn("jsBrowserDistribution", "packageDmg")
-                doLast { println("releaseAll completado") }
+                doLast { println("releaseAll completed") }
             }
             """,
             withKoreBuild = true,
@@ -242,7 +242,7 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
         ).build()
         for (name in listOf("jsBrowserDistribution", "packageDmg")) {
             assertEquals(TaskOutcome.SKIPPED, result.task(":consumer:$name")?.outcome)
-            assertContains(result.output, "Kore (:consumer:$name): se omite la distribución con kore.mcp activo.")
+            assertContains(result.output, "Kore (:consumer:$name): skipping distribution because kore.mcp is enabled.")
         }
         for (name in listOf("build", "assemble", "releaseAll")) {
             assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:$name")?.outcome)
@@ -263,16 +263,16 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
             }
             android {
                 ${androidSdkConfig(
-                "com.ejemplo.launcher",
+                "com.example.launcher",
                 app = true,
             )}
             }
-            kore { androidHost("com.ejemplo.shared") }
+            kore { androidHost("com.example.shared") }
             dependencies { implementation(project(":shared")) }
             """,
             withKoreBuild = true,
         )
-        // Como en kore init, el launcher y el módulo compartido ven las mismas clases de Kotlin.
+        // As in kore init, the launcher and shared module see the same Kotlin classes.
         fixture.resolve("build.gradle.kts").writeText(
             """
             plugins {
@@ -291,7 +291,7 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
                     google()
                     mavenCentral()
                 }
-                group = "com.ejemplo.shared"
+                group = "com.example.shared"
                 kotlin { jvm("desktop") }
                 """.trimIndent(),
             )
@@ -303,6 +303,6 @@ internal class KoreMcpPluginTest : KorePluginTestKit() {
         val bridge = fixture.resolve("consumer/build/generated/kore/mcp/Debug/KoreMcpStart.kt").readText()
         assertContains(bridge, "\", true)")
         val release = runner(fixture, ":consumer:assembleRelease", *args).buildAndFail()
-        assertContains(release.output, "desactiva kore.mcp para empaquetar (assembleRelease)")
+        assertContains(release.output, "disable kore.mcp before packaging (assembleRelease)")
     }
 }

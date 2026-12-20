@@ -38,7 +38,7 @@ class KoreNameArgumentsTest {
             applyInsertions(reports, emptySet()) { temporary, text ->
                 if (++writes == 2) {
                     temporary.writeText(text.take(1))
-                    throw IOException("Escritura incompleta")
+                    throw IOException("Incomplete write")
                 }
                 temporary.writeText(text)
             }
@@ -84,10 +84,10 @@ class KoreNameArgumentsTest {
         }
         assertContains(invalid("$second\t2\tz = "), "$second, offset 2")
         invalid("$generated\t2\tx = ")
-        assertContains(invalid("$second\t40\tz = "), "[Kore] Offset inválido en $report, fila 3:")
+        assertContains(invalid("$second\t40\tz = "), "[Kore] Invalid offset in $report, row 3:")
         invalid("${module.newFile("Unlisted.kt")}\t0\tx = ")
-        for (row in listOf("truncada", "$second\tno\tx = ", "$second\t2\tz = \textra")) {
-            assertContains(invalid(row), "[Kore] Inserción inválida en $report, fila 3:")
+        for (row in listOf("truncated", "$second\tno\tx = ", "$second\t2\tz = \textra")) {
+            assertContains(invalid(row), "[Kore] Invalid insertion in $report, row 3:")
         }
         invalid("../Outside.kt\t2\tx = ")
     }

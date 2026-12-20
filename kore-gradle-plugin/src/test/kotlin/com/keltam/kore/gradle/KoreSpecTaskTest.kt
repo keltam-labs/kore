@@ -17,7 +17,7 @@ internal class KoreSpecTaskTest : KorePluginTestKit() {
                 id("com.keltam.kore") version "$koreVersion"
             }
             kotlin { js { browser() } }
-            kore { app(); packageName.set("com.ejemplo.web") }
+            kore { app(); packageName.set("com.example.web") }
             """,
         )
         val result = runner(fixture, ":consumer:koreSpec", "-q").build()
@@ -29,16 +29,16 @@ internal class KoreSpecTaskTest : KorePluginTestKit() {
         val fixture = jvmAppFixture(withKoreBuild = true)
         fixture.moduleScript(":consumer").appendText(
             "\nkotlin { explicitApi() }\n" +
-                "layout.buildDirectory.set(layout.projectDirectory.dir(\"salida de prueba\"))\n",
+                "layout.buildDirectory.set(layout.projectDirectory.dir(\"test output\"))\n",
         )
         fixture.writeJvmSource(
             ":consumer",
             "Main.kt",
             """
-            package com.ejemplo.start
+            package com.example.start
 
             public fun main(): Unit {
-                error(message = "koreSpec no ejecuta el main de la app")
+                error(message = "koreSpec must not run the app's main function")
             }
             """,
         )
@@ -46,7 +46,7 @@ internal class KoreSpecTaskTest : KorePluginTestKit() {
 
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:compileKoreSpecMain")?.outcome)
         assertEquals(TaskOutcome.SUCCESS, result.task(":consumer:koreSpec")?.outcome)
-        val specFile = fixture.resolve("consumer/salida de prueba/kore/kore-spec.json")
+        val specFile = fixture.resolve("consumer/test output/kore/kore-spec.json")
         val expectedLine = "kore-spec: ${specFile.canonicalPath}"
         assertContains(result.output.lineSequence().toList(), expectedLine)
         val spec = specFile.readText()

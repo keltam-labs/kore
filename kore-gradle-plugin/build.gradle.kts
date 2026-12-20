@@ -6,7 +6,7 @@ plugins {
     id("kore.publish") apply false
 }
 
-// El build incluido tiene sus propias propiedades. Comparte el valor local de la raíz y el -P del release.
+// The included build has its own properties. Use the root's local value or the release's -P override.
 val defaults = providers.fileContents(layout.projectDirectory.file("../gradle.properties")).asText.map { contents ->
     Properties().apply { load(contents.reader()) }
 }
@@ -22,7 +22,7 @@ extra["kore.ios"] = providers
     ).get()
 apply(plugin = "kore.publish")
 
-description = "Kore: el plugin de Gradle que configura el runtime y el procesador KSP"
+description = "Kore: Gradle plugin that configures the runtime and KSP symbol processor"
 
 val koreVersion = project.version.toString()
 
@@ -30,7 +30,7 @@ kotlin {
     jvmToolchain(17)
 }
 
-// Las tareas que invoca el build principal apuntan a la raíz de este build incluido.
+// The main build invokes tasks at the root of this included build.
 listOf("build", "publishToMavenLocal", "publish").forEach { lifecycle ->
     tasks.named(lifecycle) {
         dependsOn(subprojects.map { "${it.path}:$lifecycle" })
@@ -71,11 +71,11 @@ tasks.processResources {
     filesMatching("kore-plugin.properties") { expand(versions) }
 }
 
-// TestKit resuelve el JAR y los POM de la publicación en un repositorio de archivos.
+// TestKit resolves the published JAR and POMs from a local file repository.
 val testPluginRepository = layout.buildDirectory.dir("test-plugin-repository")
 val pluginArtifact = "${project.name}-$koreVersion"
 val stageTestPlugin by tasks.registering(Sync::class) {
-    // Valores locales: el configuration cache no admite que los closures de rename capturen el script.
+    // Use local values because the configuration cache cannot store rename closures that capture the script.
     val version = koreVersion
     val artifactPom = "$pluginArtifact.pom"
     val marker = "com.keltam.kore.gradle.plugin"

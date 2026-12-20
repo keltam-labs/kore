@@ -183,18 +183,18 @@ Estos diagnósticos provienen del compilador y del plugin de Gradle. Consulta la
 
 | Mensaje | Qué hacer |
 |---|---|
-| E3: nombra el argumento: `<nombre> = …` <!-- kore-d0001 kore-d6f98a595e27 --> | Escribe el nombre del parámetro o ejecuta `koreNameArguments` y luego `spotlessApply`. |
-| La migración koreNameArguments requiere Kotlin 2.5.x. Versión actual: <versión>. <!-- kore-d0002 kore-ff4875945af7 --> | Ejecuta la migración con Kotlin 2.5.x. |
+| E3: name the argument: `<name> = …` <!-- kore-d0001 kore-d6f98a595e27 --> | Escribe el nombre del parámetro o ejecuta `koreNameArguments` y luego `spotlessApply`. |
+| The koreNameArguments migration requires Kotlin 2.5.x. Current version: <version>. <!-- kore-d0002 kore-ff4875945af7 --> | Ejecuta la migración con Kotlin 2.5.x. |
 
 | Mensaje | Qué hacer | Cuándo sale |
 |---|---|---|
-| E3 desactivado: requiere Kotlin 2.5.x, el proyecto usa <versión>. <!-- kore-d0003 kore-6cf9421c2027 --> | Usa Kotlin 2.5.x para activar E3 o silencia el aviso con `kore { namedArguments = false }`. | Una vez por build si un módulo solicita E3 con otra versión de Kotlin, incluido el integrado de AGP. |
+| E3 disabled: requires Kotlin 2.5.x, but the project uses <version>. <!-- kore-d0003 kore-6cf9421c2027 --> | Usa Kotlin 2.5.x para activar E3 o silencia el aviso con `kore { namedArguments = false }`. | Una vez por build si un módulo solicita E3 con otra versión de Kotlin, incluido el integrado de AGP. |
 
 ### Mocks
 
 | Mensaje | Qué hacer | Cuándo sale |
 |---|---|---|
-| Mokkery desactivado: requiere Kotlin 2.5.x, el proyecto usa <versión>. <!-- kore-d0004 kore-38f30eb12d37 --> | Usa Kotlin 2.5.x o desactiva los mocks con `kore { mocks = false }`. | Una vez por build si se solicitan mocks con otra versión de Kotlin. |
+| Mokkery disabled: requires Kotlin 2.5.x, but the project uses <version>. <!-- kore-d0004 kore-38f30eb12d37 --> | Usa Kotlin 2.5.x o desactiva los mocks con `kore { mocks = false }`. | Una vez por build si se solicitan mocks con otra versión de Kotlin. |
 
 ### Opciones y descubrimiento
 
