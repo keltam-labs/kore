@@ -23,14 +23,14 @@ const themeImportLine = "import com.keltam.kore.KoreTheme\n"
 func TestProjectTheme(t *testing.T) {
 	for _, tc := range []struct{ name, source, themeImport, call string }{
 		{"material", themeImportLine + "// @KoreTheme fun Falso()\nval s = \"@KoreTheme fun Otro()\"", "androidx.compose.material3.MaterialTheme", "MaterialTheme"},
-		{"sin import", "@KoreTheme fun Ajeno() {}", "androidx.compose.material3.MaterialTheme", "MaterialTheme"},
-		{"comodín", "import com.keltam.kore.*\n@KoreTheme fun Marca() {}", "demo.design.Marca", "Marca"},
-		{"comodín oculto", "import otro.KoreTheme\nimport com.keltam.kore.*\n@KoreTheme fun Ajeno() {}", "androidx.compose.material3.MaterialTheme", "MaterialTheme"},
-		{"homónima", "import otro.KoreTheme\n@KoreTheme fun Ajeno() {}", "androidx.compose.material3.MaterialTheme", "MaterialTheme"},
+		{"without import", "@KoreTheme fun Ajeno() {}", "androidx.compose.material3.MaterialTheme", "MaterialTheme"},
+		{"wildcard", "import com.keltam.kore.*\n@KoreTheme fun Marca() {}", "demo.design.Marca", "Marca"},
+		{"hidden wildcard", "import otro.KoreTheme\nimport com.keltam.kore.*\n@KoreTheme fun Ajeno() {}", "androidx.compose.material3.MaterialTheme", "MaterialTheme"},
+		{"same name", "import otro.KoreTheme\n@KoreTheme fun Ajeno() {}", "androidx.compose.material3.MaterialTheme", "MaterialTheme"},
 		{"alias", "import com.keltam.kore.KoreTheme as Tema\r\n@Composable @Tema fun Marca(content: @Composable () -> Unit) {}", "demo.design.Marca", "Marca"},
-		{"tema", themeImportLine + "@KoreTheme\n@Composable\npublic fun DemoTheme(content: @Composable () -> Unit) {}", "demo.design.DemoTheme", "DemoTheme"},
-		{"calificado", "@Composable\n@com.keltam.kore.KoreTheme()\nfun Marca(content: @Composable () -> Unit) {}", "demo.design.Marca", "Marca"},
-		{"colisión", themeImportLine + "@KoreTheme @Composable fun Text(content: @Composable () -> Unit) {}", "demo.design.Text as TextTheme", "TextTheme"},
+		{"theme", themeImportLine + "@KoreTheme\n@Composable\npublic fun DemoTheme(content: @Composable () -> Unit) {}", "demo.design.DemoTheme", "DemoTheme"},
+		{"qualified", "@Composable\n@com.keltam.kore.KoreTheme()\nfun Marca(content: @Composable () -> Unit) {}", "demo.design.Marca", "Marca"},
+		{"collision", themeImportLine + "@KoreTheme @Composable fun Text(content: @Composable () -> Unit) {}", "demo.design.Text as TextTheme", "TextTheme"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := tempProject(t)
@@ -44,7 +44,7 @@ func TestProjectTheme(t *testing.T) {
 			body := string(read(t, root, file))
 			if !strings.Contains(body, "import "+tc.themeImport+"\n") || !strings.Contains(body, "private fun DetalleScreenPreview() = "+tc.call+" {\n") ||
 				strings.Contains(body, "MaterialTheme.typography") || (tc.call != "MaterialTheme" && strings.Contains(body, "MaterialTheme")) {
-				t.Errorf("%s: tema incorrecto\n%s", file, body)
+				t.Errorf("%s: incorrect theme\n%s", file, body)
 			}
 		})
 	}
@@ -60,7 +60,7 @@ func TestThemeSourceSets(t *testing.T) {
 				t.Helper()
 				g := generator{plan: makePlan(root)}
 				if got := g.projectTheme(); got != want || g.err != nil {
-					t.Fatalf("tema = %q, error = %v, se esperaba %q", got, g.err, want)
+					t.Fatalf("theme = %q, error = %v, want %q", got, g.err, want)
 				}
 			}
 			check("androidx.compose.material3.MaterialTheme")
@@ -76,9 +76,9 @@ func TestDuplicateThemesLeaveProjectUnchanged(t *testing.T) {
 	writeThemeSource(t, root, "a/src/commonMain/kotlin/A.kt", themeImportLine+"@KoreTheme @Composable fun A() {}")
 	writeThemeSource(t, root, "b/src/commonMain/kotlin/B.kt", "import com.keltam.kore.*\n@Composable @KoreTheme fun B() {}")
 	before := snapshot(t, root, pathsIn(t, root))
-	failCommand(t, root, "Hay más de un @KoreTheme: a/src/commonMain/kotlin/A.kt, b/src/commonMain/kotlin/B.kt", "new", "screen", "notes", "Detalle")
+	failCommand(t, root, "Multiple @KoreTheme declarations: a/src/commonMain/kotlin/A.kt, b/src/commonMain/kotlin/B.kt", "new", "screen", "notes", "Detalle")
 	if snapshot(t, root, pathsIn(t, root)) != before {
-		t.Fatal("new screen modifica el proyecto")
+		t.Fatal("new screen modified the project")
 	}
 }
 
@@ -106,7 +106,7 @@ func checkThemeDependency(t *testing.T, root, file string) {
 	_, block, found := strings.Cut(body, "commonMain.dependencies {")
 	block, _, _ = strings.Cut(block, "}")
 	if !found || !strings.Contains(block, designDependency) || strings.Count(body, designDependency) != 1 {
-		t.Fatalf("%s: se esperaba una dependencia al tema en commonMain\n%s", file, body)
+		t.Fatalf("%s: expected a theme dependency in commonMain\n%s", file, body)
 	}
 }
 
@@ -129,9 +129,9 @@ func TestThemeMissingFromSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := snapshot(t, root, pathsIn(t, root))
-	failCommand(t, root, ":core:design no está incluido en settings.gradle.kts", "new", "screen", "notes", "Detalle")
+	failCommand(t, root, ":core:design is missing from settings.gradle.kts", "new", "screen", "notes", "Detalle")
 	if snapshot(t, root, pathsIn(t, root)) != before {
-		t.Fatal("new screen modifica el proyecto")
+		t.Fatal("new screen modified the project")
 	}
 }
 
@@ -148,18 +148,18 @@ val example = "kore { design() }"
 `)
 	put(t, root, "gradle.properties", "# kore.designModules=:apps:main\nkore.designModules=:apps:main2\n")
 	before := snapshot(t, root, pathsIn(t, root))
-	failCommand(t, root, "@KoreTheme debe estar en un módulo design ("+file+"). Muévelo a :core:design o declara kore { design() } o kore { layer(KoreLayer.Design) } en su módulo.", "new", "screen", "notes", "Detalle")
+	failCommand(t, root, "@KoreTheme must be in a design module ("+file+"). Move it to :core:design or declare kore { design() } or kore { layer(KoreLayer.Design) } in its module.", "new", "screen", "notes", "Detalle")
 	if snapshot(t, root, pathsIn(t, root)) != before {
-		t.Fatal("new screen modifica el proyecto")
+		t.Fatal("new screen modified the project")
 	}
 }
 
 func TestCustomDesignModule(t *testing.T) {
 	for _, tc := range []struct{ name, script, properties string }{
-		{"bloque", "kore {\n    design()\n}", ""},
-		{"capa", "import com.keltam.kore.gradle.KoreLayer\n\nkore { layer(KoreLayer.Design) }", ""},
-		{"capa calificada", "kore { layer(com.keltam.kore.gradle.KoreLayer.Design) }", ""},
-		{"propiedad", "", "kore.designModules = :otro, :marca:tema, :tercero\n"},
+		{"block", "kore {\n    design()\n}", ""},
+		{"layer", "import com.keltam.kore.gradle.KoreLayer\n\nkore { layer(KoreLayer.Design) }", ""},
+		{"qualified layer", "kore { layer(com.keltam.kore.gradle.KoreLayer.Design) }", ""},
+		{"property", "", "kore.designModules = :otro, :marca:tema, :tercero\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := tempProject(t)
@@ -170,7 +170,7 @@ func TestCustomDesignModule(t *testing.T) {
 			put(t, root, "gradle.properties", tc.properties)
 			invoke(t, root, "new", "screen", "notes", "Detalle")
 			if !strings.Contains(string(read(t, root, notesBuild)), `implementation(project(":marca:tema"))`) {
-				t.Fatalf("falta la dependencia al tema en %s", notesBuild)
+				t.Fatalf("missing theme dependency in %s", notesBuild)
 			}
 		})
 	}
@@ -184,7 +184,7 @@ func TestScreenThemeInSameModule(t *testing.T) {
 	before := string(read(t, root, notesBuild))
 	invoke(t, root, "new", "screen", "notes", "Detalle")
 	if string(read(t, root, notesBuild)) != before {
-		t.Fatal("se modificó el módulo que ya contiene el tema")
+		t.Fatal("changed the module that already contains the theme")
 	}
 }
 
@@ -194,12 +194,12 @@ func TestScreenKeepsExistingThemeAPI(t *testing.T) {
 	writeDesignTheme(t, root, themeImportLine+"@KoreTheme @Composable fun Marca() {}")
 	before := strings.Replace(string(read(t, root, notesBuild)), "commonMain.dependencies {",
 		`commonMain.dependencies {
-            api(project(":core:design")) // Ya se exporta el tema.`, 1)
+            api(project(":core:design")) // The theme is already exported.`, 1)
 	if err := os.WriteFile(filepath.Join(root, notesBuild), []byte(before), 0644); err != nil {
 		t.Fatal(err)
 	}
 	invoke(t, root, "new", "screen", "notes", "Detalle")
 	if string(read(t, root, notesBuild)) != before {
-		t.Fatal("se modificó una dependencia ya declarada con api")
+		t.Fatal("changed a dependency already declared with api")
 	}
 }

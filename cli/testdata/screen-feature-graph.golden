@@ -1,5 +1,5 @@
-Creados: 6
-Modificados: 0
+Created: 6
+Modified: 0
 === features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/historial/HistorialContract.kt ===
 package com.ejemplo.notas.features.notes.ui.historial
 
@@ -192,5 +192,5 @@ import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description(value = "Actualiza la pantalla Historial")
+@Description(value = "Updates the screen named Historial")
 data object HistorialRoute

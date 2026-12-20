@@ -50,7 +50,7 @@ func docsFeatureName(module string) string {
 }
 
 func featureFile(feature string) string {
-	// El prefijo reserva los nombres de los índices y protege los nombres de dispositivo en Windows.
+	// The prefix reserves index names and avoids Windows device names.
 	if !projectName.MatchString(strings.ReplaceAll(feature, ".", "-")) || strings.ToLower(feature) != feature {
 		feature = "~" + hex.EncodeToString([]byte(feature))
 	}
@@ -146,27 +146,27 @@ func renderDocs(spec specDocument, observed []observedEvent) (map[string][]byte,
 		edges = append(edges, docsEdge{from: from, to: event.To.Type, observed: true, label: event.Cause + " (" + event.Host + ")"})
 	}
 	var index, llms strings.Builder
-	index.WriteString("# Documentación de Kore\n\n## Features\n\n")
-	llms.WriteString("# Documentación de Kore\n\n> Pantallas, navegación y contratos de la app generados a partir del Kore spec.\n\n## Páginas\n\n- [Índice](index.md): Features y grafos de navegación.\n")
+	index.WriteString("# Kore documentation\n\n## Features\n\n")
+	llms.WriteString("# Kore documentation\n\n> App screens, navigation and contracts generated from the Kore spec.\n\n## Pages\n\n- [Index](index.md): Features and navigation graphs.\n")
 	files := make(map[string][]byte)
 	for _, feature := range slices.Sorted(maps.Keys(pages.features)) {
 		name := featureFile(feature)
 		fmt.Fprintf(&index, "- [%s](%s)\n", md(feature), name)
-		fmt.Fprintf(&llms, "- [%s](%s): Pantallas, intents y casos de uso de %s.\n", md(feature), name, md(feature))
+		fmt.Fprintf(&llms, "- [%s](%s): Screens, intents and use cases for %s.\n", md(feature), name, md(feature))
 		files[name] = renderFeature(feature, pages.features[feature], pages.graphs, pages.models)
 	}
-	index.WriteString("\n## Grafos\n\n")
+	index.WriteString("\n## Graphs\n\n")
 	for _, name := range slices.Sorted(maps.Keys(pages.graphs)) {
 		graph := pages.graphs[name]
 		fmt.Fprintf(&index, "### %s\n\n%s\n\n", md(shortName(name)), mdCode(name))
-		fmt.Fprintf(&index, "- Shell: %s\n- Guards: %s\n- Host: %s\n- Host compacto: %s\n- Transición: %s\n\n",
+		fmt.Fprintf(&index, "- Shell: %s\n- Guards: %s\n- Host: %s\n- Compact host: %s\n- Transition: %s\n\n",
 			listedNames(nonempty(graph.Shell)), listedNames(graph.Guards), listed(nonempty(graph.Host)),
 			listed(nonempty(graph.CompactHost)), listed(nonempty(graph.Transition)))
 	}
-	index.WriteString("## Navegación general\n\n")
+	index.WriteString("## Navigation overview\n\n")
 	index.WriteString(renderDiagram("", pages.serialRoutes, edges))
 	for _, name := range slices.Sorted(maps.Keys(pages.graphs)) {
-		fmt.Fprintf(&index, "\n### Flujo de %s\n\n%s\n\n", md(shortName(name)), mdCode(name))
+		fmt.Fprintf(&index, "\n### %s flow\n\n%s\n\n", md(shortName(name)), mdCode(name))
 		index.WriteString(renderDiagram(name, pages.serialRoutes, edges))
 	}
 
@@ -205,23 +205,23 @@ func docsText(text, fallback string) string {
 }
 
 func graphText(graph docsGraph) string {
-	text := fmt.Sprintf("El grafo %s agrupa destinos de navegación.", graph.Name)
+	text := fmt.Sprintf("The %s graph groups navigation destinations.", graph.Name)
 	if graph.Shell != "" {
-		text += fmt.Sprintf(" Usa la Shell %s.", graph.Shell)
+		text += fmt.Sprintf(" Uses the %s shell.", graph.Shell)
 	}
 	if len(graph.Guards) > 0 {
-		text += fmt.Sprintf(" Aplica los guards %s.", strings.Join(graph.Guards, ", "))
+		text += fmt.Sprintf(" Applies the following guards: %s.", strings.Join(graph.Guards, ", "))
 	}
 	return text
 }
 
 func useCaseParams(params []specField) string {
 	if len(params) == 0 {
-		return "ningún parámetro"
+		return "no parameters"
 	}
 	var parts []string
 	for _, param := range params {
-		parts = append(parts, param.Name+" de tipo "+param.Type)
+		parts = append(parts, param.Name+" of type "+param.Type)
 	}
 	return strings.Join(parts, ", ")
 }
@@ -253,22 +253,22 @@ func renderFeature(name string, feature *docsFeature, graphs map[string]docsGrap
 			transition = graph.Transition
 		}
 		if s.Route.Type != s.Route.Name {
-			fmt.Fprintf(&out, "- Ruta serializada: %s\n", mdCode(s.Route.Type))
+			fmt.Fprintf(&out, "- Serialized route: %s\n", mdCode(s.Route.Type))
 		}
-		fmt.Fprintf(&out, "- Tipo: %s\n- Grafo: %s\n- Shell: %s\n- Guards: %s\n- Transición: %s\n- Deep link: %s\n",
+		fmt.Fprintf(&out, "- Type: %s\n- Graph: %s\n- Shell: %s\n- Guards: %s\n- Transition: %s\n- Deep link: %s\n",
 			md(s.Kind), listedNames(nonempty(s.Graph)), listedNames(nonempty(shell)), listedNames(guards),
 			listed(nonempty(transition)), listed(nonempty(s.DeepLink)))
-		out.WriteString("\n### Argumentos\n\n")
+		out.WriteString("\n### Arguments\n\n")
 		renderInputTable(&out, s.InputSchema)
 		if model, ok := models[s.ViewModel]; ok {
-			fmt.Fprintf(&out, "\n### Estado de %s\n\n", md(model.Name))
+			fmt.Fprintf(&out, "\n### %s state\n\n", md(model.Name))
 			renderFields(&out, model.UiState.Fields)
 		}
 	}
 	for _, module := range feature.modules {
 		byName(module.ViewModels, func(vm specViewModel) string { return vm.Name })
 		for _, model := range module.ViewModels {
-			fmt.Fprintf(&out, "\n## Intents de %s\n\n", md(model.Name))
+			fmt.Fprintf(&out, "\n## %s intents\n\n", md(model.Name))
 			if model.Description != "" {
 				fmt.Fprintf(&out, "%s\n\n", mdParagraph(model.Description))
 			}
@@ -283,17 +283,17 @@ func renderFeature(name string, feature *docsFeature, graphs map[string]docsGrap
 					targets = append(targets, target.Name)
 				}
 				if intent.Type != intent.Name {
-					fmt.Fprintf(&out, "- Tipo serializado: %s\n", mdCode(intent.Type))
+					fmt.Fprintf(&out, "- Serialized type: %s\n", mdCode(intent.Type))
 				}
-				fmt.Fprintf(&out, "- Acción: %s\n", md(intent.Action.Name))
-				fmt.Fprintf(&out, "- Destinos declarados: %s\n- Resultados: %s\n\n", listedNames(targets), listed(intent.Action.ReturnsResult))
+				fmt.Fprintf(&out, "- Action: %s\n", md(intent.Action.Name))
+				fmt.Fprintf(&out, "- Declared destinations: %s\n- Results: %s\n\n", listedNames(targets), listed(intent.Action.ReturnsResult))
 				renderInputTable(&out, intent.InputSchema)
 				out.WriteByte('\n')
 			}
 		}
 		byName(module.UseCases, func(uc specUseCase) string { return uc.Name })
 		for _, uc := range module.UseCases {
-			fmt.Fprintf(&out, "\n## Caso de uso %s\n\nDevuelve %s.\n\n", md(uc.Name), md(uc.Result))
+			fmt.Fprintf(&out, "\n## %s use case\n\nReturns %s.\n\n", md(uc.Name), md(uc.Result))
 			renderFields(&out, uc.Params)
 		}
 	}
@@ -302,10 +302,10 @@ func renderFeature(name string, feature *docsFeature, graphs map[string]docsGrap
 
 func renderFields(out *strings.Builder, fields []specField) {
 	if len(fields) == 0 {
-		out.WriteString("Sin campos.\n")
+		out.WriteString("No fields.\n")
 		return
 	}
-	out.WriteString("| Campo | Tipo Kotlin | Descripción |\n| --- | --- | --- |\n")
+	out.WriteString("| Field | Kotlin type | Description |\n| --- | --- | --- |\n")
 	for _, field := range fields {
 		fmt.Fprintf(out, "| %s | %s | %s |\n", md(field.Name), md(field.Type), md(field.Description))
 	}
@@ -318,10 +318,10 @@ func renderInputTable(out *strings.Builder, schema json.RawMessage) {
 	}
 	_ = json.Unmarshal(schema, &input)
 	if len(input.Properties) == 0 {
-		out.WriteString("Sin argumentos.\n")
+		out.WriteString("No arguments.\n")
 		return
 	}
-	out.WriteString("| Campo | Tipo o restricción JSON | Obligatorio | Descripción |\n| --- | --- | --- | --- |\n")
+	out.WriteString("| Field | JSON type or constraint | Required | Description |\n| --- | --- | --- | --- |\n")
 	for _, key := range slices.Sorted(maps.Keys(input.Properties)) {
 		var property map[string]json.RawMessage
 		raw := input.Properties[key]
@@ -329,7 +329,7 @@ func renderInputTable(out *strings.Builder, schema json.RawMessage) {
 		var description string
 		_ = json.Unmarshal(property["description"], &description)
 		display := string(raw)
-		// Conserva las restricciones junto al tipo, incluso cuando el campo usa referencias o variantes.
+		// Keep constraints next to the type even when a field uses references or variants.
 		if property != nil {
 			delete(property, "description")
 			if len(property) == 1 && property["type"] != nil {
@@ -341,7 +341,7 @@ func renderInputTable(out *strings.Builder, schema json.RawMessage) {
 		}
 		required := "No"
 		if slices.Contains(input.Required, key) {
-			required = "Sí"
+			required = "Yes"
 		}
 		fmt.Fprintf(out, "| %s | %s | %s | %s |\n", md(key), md(display), required, md(description))
 	}

@@ -1,5 +1,5 @@
-Creados: 4
-Modificados: 1
+Created: 4
+Modified: 1
 === features/mi-perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/data/api/PerfilDto.kt ===
 @file:Suppress("ktlint:standard:package-name")
 

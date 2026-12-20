@@ -14,8 +14,8 @@ var kotlinPackage = regexp.MustCompile(`(?m)^\s*package\s+([A-Za-z_][A-Za-z0-9_.
 var kotlinAnnotation = regexp.MustCompile(`@(?:[A-Za-z_][A-Za-z0-9_]*\.)*([A-Za-z_][A-Za-z0-9_]*)`)
 var recipe = regexp.MustCompile(`(?m)^// kore:test (.+)$`)
 
-// Busca una declaración anotada de nivel superior. Las firmas y los constructores
-// pertenecen al proyecto del usuario; solo las plantillas de Kore tienen una receta de prueba.
+// Look for an annotated top-level declaration. Signatures and constructors belong
+// to the user's project. Only Kore templates include a test recipe.
 func (g *generator) existingTest(feature, name string) {
 	declaration := regexp.MustCompile(`(?m)^[ \t]*((?:@[\w.]+(?:\((?:[^()"']|"(?:\\.|[^"\\])*"|\([^()]*\))*\))?[ \t\r\n]+)+)(?:(?:public|internal|data|sealed|enum|abstract|open|final|value|fun|expect|actual)[ \t]+)*(?:class|interface|object)[ \t]+` + name + `\b`)
 	var found bool
@@ -44,11 +44,11 @@ func (g *generator) existingTest(feature, name string) {
 				return nil
 			}
 			if found {
-				return fmt.Errorf("hay más de una clase anotada con el nombre %s", name)
+				return fmt.Errorf("multiple annotated classes named %s", name)
 			}
 			pkg := kotlinPackage.FindSubmatch(source)
 			if pkg == nil {
-				return fmt.Errorf("declara un paquete para %s en %s", name, file)
+				return fmt.Errorf("declare a package for %s in %s", name, file)
 			}
 			found = true
 			m := g.model(feature, layer, name)
@@ -80,7 +80,7 @@ func (g *generator) existingTest(feature, name string) {
 			case "repository":
 				m.Name = strings.TrimSuffix(name, "RepositoryImpl")
 			}
-			// Las recetas anteriores a los mocks no disponen de los nuevos constructores ni builders.
+			// Recipes that predate mocks lack the new constructors and builders.
 			template := kind + "-test"
 			if !slices.Contains(flags, "v2") && (kind == "repository" || kind == "usecase" || kind == "viewmodel" && m.Example) {
 				template = "legacy-" + template
@@ -88,12 +88,12 @@ func (g *generator) existingTest(feature, name string) {
 			g.test(m, name, template)
 			return nil
 		}); err != nil {
-			g.err = fmt.Errorf("no se pudo buscar el componente %s: %w", name, err)
+			g.err = fmt.Errorf("could not look up component %s: %w", name, err)
 			return
 		}
 	}
 	if !found {
-		g.err = fmt.Errorf("no se encontró %s con una anotación compatible en el código commonMain de %s", name, feature)
+		g.err = fmt.Errorf("could not find %s with a compatible annotation in the commonMain sources of %s", name, feature)
 	}
 }
 

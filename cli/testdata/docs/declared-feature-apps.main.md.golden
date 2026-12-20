@@ -1,6 +1,6 @@
 # apps.main
 
-## Intents de com.ejemplo.shell.SessionViewModel
+## com.ejemplo.shell.SessionViewModel intents
 
 Coordina la sesión desde la Shell.
 
@@ -10,9 +10,9 @@ Coordina la sesión desde la Shell.
 
 Solicita cerrar sesión.
 
-- Tipo serializado: `sign_out`
-- Acción: signOut
-- Destinos declarados: LoginRoute (`com.ejemplo.routes.LoginRoute`)
-- Resultados: —
+- Serialized type: `sign_out`
+- Action: signOut
+- Declared destinations: LoginRoute (`com.ejemplo.routes.LoginRoute`)
+- Results: —
 
-Sin argumentos.
+No arguments.

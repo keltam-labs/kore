@@ -61,7 +61,7 @@ func (p *mcpProject) diskSpec(ctx context.Context, refresh bool) (*specLoad, err
 	p.current = nil
 	p.mu.Unlock()
 
-	// Las llamadas concurrentes esperan el resultado sin retener el mutex.
+	// Concurrent calls wait for the result without holding the mutex.
 	buildCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 	load.file, load.spec, load.err = loadProjectSpec(buildCtx, p.root, p.build, p.task)
@@ -80,8 +80,8 @@ func (p *mcpProject) index(ctx context.Context, refresh bool) ([]docsEntry, erro
 	path := filepath.Join(p.root, "docs", "kore", "index.jsonl")
 	file, err := statProjectFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		// El JSONL puede volver con el mismo tamaño y fecha. Las cargas en curso
-		// conservan su propio canal y no vuelven a instalarse al terminar.
+		// JSONL content can change without a change in size or timestamp. In-flight loads
+		// keep their own channel and do not reinstall themselves on completion.
 		p.mu.Lock()
 		p.jsonlIndex = nil
 		p.mu.Unlock()
@@ -90,7 +90,7 @@ func (p *mcpProject) index(ctx context.Context, refresh bool) ([]docsEntry, erro
 		if err != nil {
 			return nil, err
 		}
-		// diskSpec ya asignó una nueva generación si hubo refresco.
+		// diskSpec already assigned a new generation on refresh.
 		return p.cachedIndex(ctx, load.file, load, false, func() ([]docsEntry, error) {
 			entries, err := buildDocsIndex(load.spec.doc, nil)
 			if err != nil {
@@ -120,7 +120,7 @@ func (p *mcpProject) cachedIndex(ctx context.Context, file projectFile, load *sp
 	p.mu.Lock()
 	cache := &p.jsonlIndex
 	if load != nil {
-		// Quienes recibieron la misma generación comparten el índice incluso tras un refresco.
+		// Callers with the same generation share the index even after a refresh.
 		cache = &load.index
 	}
 	index := *cache
@@ -129,7 +129,7 @@ func (p *mcpProject) cachedIndex(ctx context.Context, file projectFile, load *sp
 		index = &indexLoad{file: file, done: make(chan struct{})}
 		*cache = index
 	case index.previous != nil:
-		// La recarga pendiente aún no empezó y sirve para este refresco.
+		// The pending reload has not started yet and can serve this refresh.
 	case refresh:
 		index = &indexLoad{file: file, done: make(chan struct{}), previous: index.done}
 		*cache = index
@@ -151,7 +151,7 @@ func (p *mcpProject) cachedIndex(ctx context.Context, file projectFile, load *sp
 			p.mu.Unlock()
 			return index.wait(ctx)
 		}
-		// El primero en despertar construye el índice aunque otro haya cancelado.
+		// The first caller to wake up builds the index even if another caller canceled.
 		index.previous = nil
 	}
 	p.mu.Unlock()
@@ -192,7 +192,7 @@ func loadProjectSpec(ctx context.Context, root, build, task string) (projectFile
 	}
 	doc, err := readSpec(data)
 	if err != nil {
-		return projectFile{}, nil, fmt.Errorf("spec inválido: %w", err)
+		return projectFile{}, nil, fmt.Errorf("invalid spec: %w", err)
 	}
 	return file, &projectSpec{data: doc.raw, doc: doc}, nil
 }
@@ -219,16 +219,16 @@ func (file projectFile) current() bool {
 const maxProjectEntrySize = 16 << 20
 
 func checkProjectEntrySize(entry docsEntry) error {
-	// Reservamos 128 bytes para las claves y la puntuación. Cada byte de texto
-	// ocupa como máximo seis al escaparse (\uXXXX). El esquema ya es JSON.
+	// Reserve 128 bytes for keys and punctuation. Each text byte takes up to
+	// six bytes when escaped (\uXXXX). The schema is already JSON.
 	textBytes := len(entry.ID) + len(entry.Kind) + len(entry.Module) + len(entry.Title) + len(entry.Text)
 	for _, link := range entry.Links {
-		textBytes += len(link) + 3 // Comillas y coma.
+		textBytes += len(link) + 3 // Quotes and comma.
 	}
 	if 128+6*int64(textBytes)+int64(len(entry.Schema)) <= maxProjectEntrySize {
 		return nil
 	}
-	// Solo las entradas que podrían alcanzar el límite necesitan la medida exacta.
+	// Only entries that could reach the limit need an exact measurement.
 	line, err := encodeDocsIndex([]docsEntry{entry})
 	if err != nil {
 		return err
@@ -246,7 +246,7 @@ func readProjectIndex(data []byte) ([]docsEntry, error) {
 	for scanner.Scan() {
 		var entry docsEntry
 		if err := json.Unmarshal(scanner.Bytes(), &entry); err != nil {
-			return nil, fmt.Errorf("index.jsonl inválido: %w", err)
+			return nil, fmt.Errorf("invalid index.jsonl: %w", err)
 		}
 		entries = append(entries, entry)
 	}

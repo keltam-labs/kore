@@ -23,21 +23,21 @@ const minKoreVersion = "0.3.0"
 
 func supportsTemplates(koreVersion string) bool {
 	v := "v" + koreVersion
-	// -0 es la primera versión preliminar según SemVer.
+	// -0 is the earliest prerelease under SemVer.
 	return semver.Compare(v, "v"+minKoreVersion+"-0") >= 0 ||
 		(strings.HasPrefix(koreVersion, "0.0.0-") && semver.IsValid(v))
 }
 
 var versionsHeader = regexp.MustCompile(`^\[\s*versions\s*\]$`)
 
-// El catálogo generado también declara kore en [plugins], donde solo referencia la versión.
+// The generated catalog also declares kore under [plugins] as a version reference.
 func catalogKoreVersion(root string) (string, error) {
 	data, err := os.ReadFile(filepath.Join(root, catalog))
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("no se pudo leer %s: %w", catalog, err)
+		return "", fmt.Errorf("could not read %s: %w", catalog, err)
 	}
 	inVersions := false
 	for line := range strings.SplitSeq(string(data), "\n") {
@@ -52,7 +52,7 @@ func catalogKoreVersion(root string) (string, error) {
 		if inVersions && ok && (key == "kore" || key == `"kore"` || key == "'kore'") {
 			value = strings.TrimSpace(value)
 			if len(value) < 3 || (value[0] != '"' && value[0] != '\'') || value[len(value)-1] != value[0] {
-				return "", fmt.Errorf("versión de Kore inválida en %s", catalog)
+				return "", fmt.Errorf("invalid Kore version in %s", catalog)
 			}
 			return value[1 : len(value)-1], nil
 		}
@@ -114,10 +114,10 @@ func initProject(o options, cwd string) (generator, error) {
 	}
 	name := o.args[1]
 	if !projectName.MatchString(name) {
-		return g, errors.New("nombre de proyecto inválido, usa letras, números, guiones o guiones bajos y empieza con una letra")
+		return g, errors.New("invalid project name, start with a letter and use only letters, digits, hyphens or underscores")
 	}
 	if !o.has("package") {
-		return g, errors.New("falta --package com.ejemplo.app")
+		return g, errors.New("missing --package com.example.app")
 	}
 	dir := o.flags["dir"]
 	if dir == "" {
@@ -128,7 +128,7 @@ func initProject(o options, cwd string) (generator, error) {
 	}
 	root, err := resolveDir(dir)
 	if err != nil {
-		return g, fmt.Errorf("no se pudo resolver --dir: %w", err)
+		return g, fmt.Errorf("could not resolve --dir: %w", err)
 	}
 	g.plan = makePlan(root)
 	g.maxLineLength = kotlinLineLength(root)
@@ -144,13 +144,13 @@ func initProject(o options, cwd string) (generator, error) {
 		}
 		g.cfg.Web = &webConfig{BasePath: &basePath}
 	} else if o.has("web-base-path") {
-		return g, errors.New("--web-base-path requiere --web")
+		return g, errors.New("--web-base-path requires --web")
 	}
 	if err := g.cfg.validate(); err != nil {
 		return g, err
 	}
 	if !supportsTemplates(g.cfg.KoreVersion) {
-		return g, fmt.Errorf("Esta CLI genera código para Kore %s o superior (pediste %s).", minKoreVersion, g.cfg.KoreVersion)
+		return g, fmt.Errorf("This CLI generates code for Kore %s or later (requested %s).", minKoreVersion, g.cfg.KoreVersion)
 	}
 	g.cfg.DeepLinks = &deepLinksConfig{Scheme: o.flags["link-scheme"]}
 	if o.has("link-domains") {
@@ -228,15 +228,15 @@ func initProject(o options, cwd string) (generator, error) {
 	example.Example, example.Params, example.Result = true, true, true
 	g.usecase(example)
 	example = g.model("notes", "ui", "Notes")
-	example.Example, example.Description = true, "Muestra las notas y permite agregar una nueva"
+	example.Example, example.Description = true, "Lists notes and lets you add a new one"
 	example.Graph = startGraph
 	g.screen(example)
 	g.next = []string{"cd " + shellQuote(root), "./gradlew build"}
 	return g, g.err
 }
 
-// Resuelve enlaces en la ruta elegida por el usuario, incluso si aún falta crear
-// el directorio final. El plan rechaza enlaces dentro del árbol generado.
+// Resolve symlinks in the user-supplied path even if the final directory
+// does not exist yet. The plan rejects symlinks inside the generated tree.
 func resolveDir(dir string) (string, error) {
 	resolved, err := filepath.EvalSymlinks(dir)
 	if err == nil || !errors.Is(err, os.ErrNotExist) {
@@ -257,7 +257,7 @@ func shellQuote(value string) string {
 func newComponent(o options, cwd string) (generator, error) {
 	var g generator
 	if len(o.args) < 2 {
-		return g, errors.New("falta el tipo de componente, consulta kore --help")
+		return g, errors.New("missing component type, see kore --help")
 	}
 	kind := o.args[1]
 	count := 4
@@ -278,7 +278,7 @@ func newComponent(o options, cwd string) (generator, error) {
 		allowed = []string{"remote", "local"}
 	case "repository", "api", "test":
 	default:
-		return g, fmt.Errorf("tipo de componente desconocido %q", kind)
+		return g, fmt.Errorf("unknown component type %q", kind)
 	}
 	if err := o.validate(count, allowed...); err != nil {
 		return g, err
@@ -290,21 +290,21 @@ func newComponent(o options, cwd string) (generator, error) {
 	default:
 		feature = o.args[2]
 		if !featureName.MatchString(feature) {
-			return g, fmt.Errorf("nombre de feature inválido %q, usa minúsculas o kebab-case", feature)
+			return g, fmt.Errorf("invalid feature name %q, use lowercase or kebab-case", feature)
 		}
 		if count == 4 {
 			name = o.args[3]
 		}
 	}
 	if kind != "feature" && !className.MatchString(name) {
-		return g, fmt.Errorf("nombre de clase inválido %q, usa PascalCase", name)
+		return g, fmt.Errorf("invalid class name %q, use PascalCase", name)
 	}
 	if kind == "datasource" && o.has("remote") == o.has("local") {
-		return g, errors.New("indica exactamente uno de --remote o --local")
+		return g, errors.New("specify exactly one of --remote or --local")
 	}
 	cwd, err := resolveDir(cwd)
 	if err != nil {
-		return g, fmt.Errorf("no se pudo resolver el directorio actual: %w", err)
+		return g, fmt.Errorf("could not resolve the current directory: %w", err)
 	}
 	root, cfg, err := findProject(cwd)
 	if err != nil {
@@ -315,12 +315,12 @@ func newComponent(o options, cwd string) (generator, error) {
 		return g, err
 	}
 	if catalogVersion != "" && catalogVersion != cfg.KoreVersion {
-		return g, fmt.Errorf("kore.json dice %s y %s dice %s. Usa la misma versión de Kore en ambos archivos (%s o superior).",
+		return g, fmt.Errorf("kore.json specifies %s and %s specifies %s. Use the same Kore version in both files (%s or later).",
 			cfg.KoreVersion, catalog, catalogVersion, minKoreVersion)
 	}
 	if !supportsTemplates(cfg.KoreVersion) {
-		return g, fmt.Errorf("El proyecto usa Kore %s y esta CLI genera código para Kore %s o superior. "+
-			"Actualiza koreVersion en kore.json y la versión de Kore en gradle/libs.versions.toml.", cfg.KoreVersion, minKoreVersion)
+		return g, fmt.Errorf("The project uses Kore %s and this CLI generates code for Kore %s or later. "+
+			"Update koreVersion in kore.json and the Kore version in gradle/libs.versions.toml.", cfg.KoreVersion, minKoreVersion)
 	}
 	g.plan, g.cfg = makePlan(root), cfg
 	g.maxLineLength = kotlinLineLength(root)
@@ -356,7 +356,7 @@ func newComponent(o options, cwd string) (generator, error) {
 	for _, layer := range []string{"domain", "data", "ui"} {
 		file := filepath.Join(root, "features", feature, layer, "build.gradle.kts")
 		if info, err := os.Stat(file); err != nil || !info.Mode().IsRegular() {
-			return g, fmt.Errorf("falta features/%s/%s/build.gradle.kts, ejecuta kore new feature %s primero", feature, layer, feature)
+			return g, fmt.Errorf("missing features/%s/%s/build.gradle.kts, run kore new feature %s first", feature, layer, feature)
 		}
 	}
 	switch kind {
@@ -370,20 +370,20 @@ func newComponent(o options, cwd string) (generator, error) {
 		m.DeepLink = o.flags["deep-link"]
 		if o.has("route-args") {
 			if o.has("deep-link") {
-				return g, errors.New("elige --route-args o --deep-link")
+				return g, errors.New("choose either --route-args or --deep-link")
 			}
 			for _, name := range strings.Split(o.flags["route-args"], ",") {
 				if !linkParameter.MatchString("{" + name + "}") {
-					return g, fmt.Errorf("argumento de ruta inválido: %q", name)
+					return g, fmt.Errorf("invalid route argument: %q", name)
 				}
 				if slices.Contains(m.RouteArgs, name) {
-					return g, fmt.Errorf("argumento de ruta repetido: %s", name)
+					return g, fmt.Errorf("duplicate route argument: %s", name)
 				}
 				m.RouteArgs = append(m.RouteArgs, name)
 			}
 		}
 		if !o.has("description") {
-			m.Description = "Actualiza la pantalla " + name
+			m.Description = "Updates the screen named " + name
 		}
 		graph := o.flags["graph"]
 		if graph == "" {
@@ -428,10 +428,10 @@ func (g *generator) module(dir, layer string, m model) {
 	}
 }
 
-// Los módulos UI de la CLI anterior ya tienen los alias del catálogo, pero solo la app usa ui-test.
+// Older CLI versions added catalog aliases to UI modules, but only the app uses ui-test.
 func (g *generator) ensureDesktopTest(dir string) {
 	build := dir + "/build.gradle.kts"
-	entry := g.editable(build, "las dependencias de desktopTest")
+	entry := g.editable(build, "desktopTest dependencies")
 	if entry == nil {
 		return
 	}
@@ -467,7 +467,7 @@ func (g *generator) ensureDesktopTest(dir string) {
 	}
 	warn := func() {
 		g.warnings = append(g.warnings, fmt.Sprintf(
-			"No se pudo identificar un bloque seguro en %s. Agrega a mano en desktopTest.dependencies: %s",
+			"Could not identify a safe block in %s. Add the following to desktopTest.dependencies manually: %s",
 			build, strings.Join(missing, ", ")))
 	}
 	if invalid || len(blocks) > 1 {
@@ -480,7 +480,7 @@ func (g *generator) ensureDesktopTest(dir string) {
 	}
 	if len(blocks) == 0 {
 		line, indent, ok := commonTestLine(original)
-		// No insertar antes de una línea que empieza dentro de un comentario.
+		// Avoid inserting before a line that starts inside a comment.
 		if !ok || !strings.HasPrefix(lines[line], indent) {
 			warn()
 			return
@@ -501,8 +501,8 @@ func (g *generator) ensureDesktopTest(dir string) {
 	g.changes[build] = entry
 }
 
-// La línea del source set completo permite insertar un bloque hermano aunque dependencies
-// esté anidado. Los comentarios enmascarados pueden ocupar más bytes en el original.
+// Use the entire source set line to insert a sibling block even when dependencies
+// is nested. Masked comments may occupy more bytes in the original.
 func commonTestLine(original string) (int, string, bool) {
 	code := projectCode(original, "commonTest")
 	header := regexp.MustCompile(`(?m)^([ \t]*)(?:val\s+commonTest\s+by\s+getting|(?:commonTest|getByName\s*\(\s*"commonTest"\s*\))(?:\s*\.\s*dependencies)?)\s*\{`)
@@ -519,14 +519,14 @@ func commonTestLine(original string) (int, string, bool) {
 func (g *generator) checkNewFeature(name string) error {
 	dir := "features/" + name
 	if _, err := os.Lstat(filepath.Join(g.root, dir)); err == nil {
-		return fmt.Errorf("la feature %q ya existe en %s", name, dir)
+		return fmt.Errorf("feature %q already exists in %s", name, dir)
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("no se pudo revisar %s: %w", dir, err)
+		return fmt.Errorf("could not inspect %s: %w", dir, err)
 	}
 
 	m := g.model(name, "ui", "")
 	module := regexp.MustCompile(`"` + regexp.QuoteMeta(":features:"+name) + `[":]`)
-	// También detecta registros que quedaron de un proyecto generado con una CLI anterior.
+	// Also detect registrations left by an older CLI.
 	parts := strings.Split(name, "-")
 	for i := 1; i < len(parts); i++ {
 		parts[i] = strings.ToUpper(parts[i][:1]) + parts[i][1:]
@@ -543,10 +543,10 @@ func (g *generator) checkNewFeature(name string) error {
 	} {
 		body, err := os.ReadFile(filepath.Join(g.root, registration.path))
 		if err != nil {
-			return fmt.Errorf("no se pudo revisar %s: %w", registration.path, err)
+			return fmt.Errorf("could not inspect %s: %w", registration.path, err)
 		}
 		if registration.pattern.Match(body) {
-			return fmt.Errorf("la feature %q ya está registrada en %s", name, registration.path)
+			return fmt.Errorf("feature %q is already registered in %s", name, registration.path)
 		}
 	}
 	return nil
@@ -594,7 +594,7 @@ func (g *generator) screen(m model) {
 			}
 			match := linkParameter.FindStringSubmatch(segment)
 			if match == nil || seen[match[1]] {
-				g.err = fmt.Errorf("patrón --deep-link inválido: %q", m.DeepLink)
+				g.err = fmt.Errorf("invalid --deep-link pattern: %q", m.DeepLink)
 				return
 			}
 			name := match[1]
@@ -647,7 +647,7 @@ var dataTestDependencies = regexp.MustCompile(`^implementation\((?:project\(":fe
 
 var outputAlias = regexp.MustCompile(`^["']?kore[-_.]output["']?\s*=`)
 
-// Los proyectos con el catálogo anterior también necesitan libs.kore.output en fixture.
+// Projects with the old catalog also need libs.kore.output in fixture.
 func (g *generator) ensureOutputAlias() {
 	entry := g.editable(catalog, "[libraries]")
 	if entry == nil {
@@ -675,7 +675,7 @@ func (g *generator) ensureOutputAlias() {
 		}
 	}
 	if start < 0 {
-		g.err = fmt.Errorf("falta [libraries] en %s", catalog)
+		g.err = fmt.Errorf("missing [libraries] in %s", catalog)
 		return
 	}
 	const alias = `kore-output = { module = "com.keltam.kore:kore-output", version.ref = "kore" }`
@@ -689,12 +689,12 @@ var fixtureOutput = regexp.MustCompile(`^(?:implementation|api)\s*\(\s*libs\.kor
 func commonMainStart(file, code string) (int, error) {
 	blocks := commonMainBlock.FindAllStringIndex(code, 2)
 	if len(blocks) != 1 {
-		return 0, fmt.Errorf("se esperaba un único bloque commonMain.dependencies en %s", file)
+		return 0, fmt.Errorf("expected a single commonMain.dependencies block in %s", file)
 	}
 	return blocks[0][1], nil
 }
 
-// Solo se edita el bloque plano que generaba la CLI anterior.
+// Edit only the flat block generated by the previous CLI.
 func (g *generator) ensureFixtureOutput(path, feature string) {
 	entry := g.editable(path, "commonMain.dependencies")
 	if entry == nil {
@@ -734,7 +734,7 @@ func (g *generator) ensureFixtureOutput(path, feature string) {
 		return
 	}
 	if !closed || anchor < 0 {
-		g.err = fmt.Errorf("no se pudo agregar libs.kore.output en %s: revisa %s en commonMain.dependencies", path, domain)
+		g.err = fmt.Errorf("could not add libs.kore.output to %s: check %s in commonMain.dependencies", path, domain)
 		return
 	}
 	dependency := strings.Replace(lines[anchor], domain, "implementation(libs.kore.output)", 1)
@@ -752,7 +752,7 @@ func (g *generator) ensureFixture(m model) model {
 		if errors.Is(err, os.ErrNotExist) {
 			g.module(dir+"/fixture", "fixture", fixture)
 		} else if err != nil {
-			g.err = fmt.Errorf("no se pudo revisar el módulo fixture: %w", err)
+			g.err = fmt.Errorf("could not inspect the fixture module: %w", err)
 			return fixture
 		} else {
 			g.ensureFixtureOutput(build, m.Feature)
@@ -787,11 +787,11 @@ func (g *generator) api(m model) {
 	build := dir + "/build.gradle.kts"
 	data, err := os.ReadFile(filepath.Join(g.root, build))
 	if err != nil {
-		g.err = fmt.Errorf("no se pudo leer %s: %w", build, err)
+		g.err = fmt.Errorf("could not read %s: %w", build, err)
 		return
 	}
 	if legacyKtorfit.Match(data) {
-		g.err = fmt.Errorf("%s usa Ktorfit. Migra el módulo a networking() antes de ejecutar kore new api", build)
+		g.err = fmt.Errorf("%s uses Ktorfit. Migrate the module to networking() before running kore new api", build)
 		return
 	}
 	for _, option := range []string{"networking", "testing"} {

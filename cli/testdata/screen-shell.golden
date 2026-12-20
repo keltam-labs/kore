@@ -1,5 +1,5 @@
-Creados: 6
-Modificados: 0
+Created: 6
+Modified: 0
 === features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/cuenta/CuentaContract.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
@@ -205,5 +205,5 @@ import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description(value = "Actualiza la pantalla Cuenta")
+@Description(value = "Updates the screen named Cuenta")
 data object CuentaRoute

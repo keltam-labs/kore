@@ -1,5 +1,5 @@
-Creados: 50
-Modificados: 0
+Created: 50
+Modified: 0
 === .github/workflows/ci.yml ===
 name: Compilar
 
@@ -1640,7 +1640,7 @@ import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description(value = "Muestra las notas y permite agregar una nueva")
+@Description(value = "Lists notes and lets you add a new one")
 data object NotesRoute
 === settings.gradle.kts ===
 pluginManagement {

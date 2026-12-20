@@ -1,5 +1,5 @@
-Creados: 6
-Modificados: 0
+Created: 6
+Modified: 0
 === features/mi-perfil/ui/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/ui/detalle/DetalleContract.kt ===
 @file:Suppress("ktlint:standard:package-name")
 

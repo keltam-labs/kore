@@ -35,12 +35,12 @@ type mcpConfig struct {
 
 func (c mcpConfig) validate() error {
 	if c.Port != nil && (*c.Port < 1 || *c.Port > 65535) {
-		return errors.New("mcp.port debe estar entre 1 y 65535")
+		return errors.New("mcp.port must be between 1 and 65535")
 	}
 	if c.Module != "" {
 		for part := range strings.SplitSeq(c.Module, "/") {
 			if part == "." || part == ".." || !projectName.MatchString(part) {
-				return errors.New("mcp.module debe ser una ruta relativa de módulo, por ejemplo apps/main")
+				return errors.New("mcp.module must be a relative module path such as apps/main")
 			}
 		}
 	}
@@ -53,7 +53,7 @@ func loadBridgeToken(dir string) (string, error) {
 	}
 	info, err := os.Lstat(dir)
 	if err != nil || !info.IsDir() || !bridgePermissionsOK(info.Mode(), 0700, runtime.GOOS) {
-		return "", errors.New("el directorio del token MCP debe tener permisos 0700")
+		return "", errors.New("the MCP token directory must have permissions 0700")
 	}
 	path := filepath.Join(dir, "token")
 	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
@@ -75,7 +75,7 @@ func loadBridgeToken(dir string) (string, error) {
 	}
 	info, err = os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() || !bridgePermissionsOK(info.Mode(), 0600, runtime.GOOS) {
-		return "", errors.New("el token MCP debe ser un archivo regular con permisos 0600")
+		return "", errors.New("the MCP token must be a regular file with permissions 0600")
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -83,7 +83,7 @@ func loadBridgeToken(dir string) (string, error) {
 	}
 	token := strings.TrimSpace(string(data))
 	if decoded, err := hex.DecodeString(token); err != nil || len(decoded) < 32 {
-		return "", errors.New("el token MCP debe contener al menos 32 bytes en hexadecimal")
+		return "", errors.New("the MCP token must contain at least 32 hex-encoded bytes")
 	}
 	return token, nil
 }
@@ -178,7 +178,7 @@ type appBridge struct {
 
 func (b *appBridge) unavailable() error {
 	if b.bindFailed.Load() {
-		return errors.New("puente no disponible: reintentando el listener local")
+		return errors.New("bridge unavailable: retrying the local listener")
 	}
 	return nil
 }
@@ -187,21 +187,21 @@ func (b *appBridge) selectApp(id string) (*bridgeApp, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if len(b.apps) == 0 {
-		return nil, errors.New("no hay una app conectada")
+		return nil, errors.New("no app connected")
 	}
 	if id != "" {
 		if app := b.apps[id]; app != nil {
 			return app, nil
 		}
-		return nil, errors.New("app desconectada o desconocida, consulta kore_apps")
+		return nil, errors.New("disconnected or unknown app, see kore_apps")
 	}
 	if len(b.apps) > 1 {
-		return nil, errors.New("app es obligatorio cuando hay varias apps conectadas, consulta kore_apps")
+		return nil, errors.New("app is required when multiple apps are connected, see kore_apps")
 	}
 	for _, app := range b.apps {
 		return app, nil
 	}
-	panic("lista de apps vacía")
+	panic("empty app list")
 }
 
 func (b *appBridge) listApps() []*bridgeApp {
@@ -217,14 +217,14 @@ func (b *appBridge) listApps() []*bridgeApp {
 
 func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {
-		b.log("MCP: handshake rechazado: ruta distinta de /")
+		b.log("MCP: handshake rejected: expected path /")
 		http.NotFound(w, r)
 		return
 	}
-	// El cliente Web puede tener otro origen. La autenticación se hace antes de registrar la sesión.
+	// The web client may have a different origin. Authenticate before registering the session.
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
 	if err != nil {
-		b.log("MCP: handshake rechazado: no se pudo negociar el upgrade WebSocket")
+		b.log("MCP: handshake rejected: could not negotiate the WebSocket upgrade")
 		return
 	}
 	defer conn.CloseNow()
@@ -235,28 +235,28 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rand.Read(random[:])
 	nonce := hex.EncodeToString(random[:])
 	if err := wsjson.Write(ctx, conn, bridgeMessage{Type: "challenge", Protocol: bridgeProtocol, Nonce: nonce}); err != nil {
-		b.log("MCP: handshake rechazado: no se pudo enviar challenge")
+		b.log("MCP: handshake rejected: could not send challenge")
 		return
 	}
 	var hello bridgeMessage
 	if err := wsjson.Read(ctx, conn, &hello); err != nil {
-		b.log("MCP: handshake rechazado: no se recibió un hello válido dentro del plazo")
+		b.log("MCP: handshake rejected: timed out waiting for a valid hello")
 		return
 	}
 	var rejection *bridgeError
 	switch {
 	case hello.Type != "hello" || hello.Protocol != bridgeProtocol:
-		rejection = &bridgeError{"unsupported_protocol", "se requiere hello con protocol 3"}
+		rejection = &bridgeError{"unsupported_protocol", "expected hello with protocol 3"}
 	case hello.Project != b.projectID:
-		rejection = &bridgeError{"wrong_project", "la app pertenece a otro proyecto"}
+		rejection = &bridgeError{"wrong_project", "the app belongs to another project"}
 	case !validBridgeNonce(hello.Nonce) || strings.EqualFold(hello.Nonce, nonce) ||
 		!hmac.Equal([]byte(hello.Proof), []byte(bridgeProof(b.key, "app", nonce, hello.Nonce))):
-		rejection = &bridgeError{"unauthorized", "prueba MCP inválida"}
+		rejection = &bridgeError{"unauthorized", "invalid MCP proof"}
 	case hello.Name == "" || hello.Platform == "" || hello.Version == "":
-		rejection = &bridgeError{"invalid_hello", "hello requiere name, platform y version"}
+		rejection = &bridgeError{"invalid_hello", "hello requires name, platform and version"}
 	}
 	if rejection != nil {
-		b.log("MCP: handshake rechazado: " + rejection.Message)
+		b.log("MCP: handshake rejected: " + rejection.Message)
 		_ = wsjson.Write(ctx, conn, bridgeMessage{Type: "hello_error", Protocol: bridgeProtocol, Error: rejection})
 		return
 	}
@@ -266,7 +266,7 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		conn: conn, done: make(chan struct{}), pending: make(map[string]chan bridgeMessage),
 	}
 	if err := wsjson.Write(ctx, conn, bridgeMessage{Type: "hello_ok", Protocol: bridgeProtocol, ID: app.ID, Proof: bridgeProof(b.key, "cli", hello.Nonce, nonce)}); err != nil {
-		b.log("MCP: handshake rechazado: no se pudo enviar hello_ok")
+		b.log("MCP: handshake rejected: could not send hello_ok")
 		return
 	}
 	cancel()
@@ -279,10 +279,10 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case b.ctx.Err() != nil:
 		return
 	case err != nil && timedOut:
-		b.log(fmt.Sprintf("MCP: sesión %s cerrada: no llegó el primer spec en %s", app.ID, bridgeSpecTimeout))
+		b.log(fmt.Sprintf("MCP: session %s closed: no initial spec within %s", app.ID, bridgeSpecTimeout))
 		return
 	case err != nil || catalog.Type != "spec":
-		b.log("MCP: sesión " + app.ID + " cerrada: se esperaba un mensaje spec después de hello_ok")
+		b.log("MCP: session " + app.ID + " closed: expected a spec message after hello_ok")
 		return
 	}
 	b.setAppCatalog(app, &catalog)
@@ -355,12 +355,12 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (b *appBridge) setAppCatalog(app *bridgeApp, msg *bridgeMessage) {
-	// La captura conserva msg.Spec en la versión que envió la app.
+	// Preserve msg.Spec in the version sent by the app.
 	var normalized json.RawMessage
 	if msg.Error == nil {
 		if doc, err := readSpec(msg.Spec); err != nil {
-			msg.Error = &bridgeError{"invalid_spec", "spec inválido: " + err.Error()}
-			b.log("MCP: la app envió un spec inválido")
+			msg.Error = &bridgeError{"invalid_spec", "invalid spec: " + err.Error()}
+			b.log("MCP: the app sent an invalid spec")
 		} else {
 			normalized = doc.raw
 		}
@@ -386,7 +386,7 @@ func (b *appBridge) call(ctx context.Context, app *bridgeApp, name string, args 
 		app.mu.Unlock()
 	}()
 	if err := wsjson.Write(ctx, app.conn, bridgeMessage{ID: id, Name: name, Arguments: args}); err != nil {
-		return nil, errors.New("no se pudo enviar la llamada a la app")
+		return nil, errors.New("could not send the call to the app")
 	}
 	select {
 	case msg := <-reply:
@@ -395,9 +395,9 @@ func (b *appBridge) call(ctx context.Context, app *bridgeApp, name string, args 
 		}
 		return msg.Result, nil
 	case <-app.done:
-		return nil, errors.New("la app se desconectó durante la llamada")
+		return nil, errors.New("the app disconnected during the call")
 	case <-ctx.Done():
-		return nil, fmt.Errorf("llamada a la app interrumpida: %w", ctx.Err())
+		return nil, fmt.Errorf("app call interrupted: %w", ctx.Err())
 	}
 }
 
@@ -405,7 +405,7 @@ func (b *appBridge) persist(name string, data json.RawMessage) {
 	b.files.Lock()
 	defer b.files.Unlock()
 	if err := b.writeEvent(name, data); err != nil {
-		b.log("MCP: no se pudo guardar " + name + ": " + err.Error())
+		b.log("MCP: could not save " + name + ": " + err.Error())
 	}
 }
 
