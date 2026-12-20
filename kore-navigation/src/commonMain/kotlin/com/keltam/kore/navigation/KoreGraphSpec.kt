@@ -5,14 +5,15 @@ import com.keltam.kore.normalizeKoreSpecModule
 import com.keltam.kore.spec.GraphSpec
 import com.keltam.kore.spec.KoreSpecJson
 import com.keltam.kore.spec.ScreenKind
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlin.reflect.KClass
@@ -42,7 +43,8 @@ public fun koreGraphSpec(
         check(value = previous == type) { "Distinct navigation keys share the same name: $name" }
         return name
     }
-    val module = normalizeKoreSpecModule(json = moduleJson)
+    val module = Json.parseToJsonElement(string = moduleJson).jsonObject
+    val graphList = module["graphs"] as JsonArray
 
     fun resolve(name: String): GraphSpec {
         val graph = graphs.getValue(key = name)
@@ -55,11 +57,13 @@ public fun koreGraphSpec(
             guards = graph.guards.map { nameOf(type = it::class) },
         )
     }
-    // Conservar el orden y los valores explícitos del generador que produjo el fragmento.
-    val resolved = (module["graphs"] as? JsonArray).orEmpty().map {
-        resolve(name = checkNotNull(value = it.jsonObject.text(key = "name")))
+    val resolved = graphList.map {
+        resolve(
+            name = it.jsonObject
+                .getValue(key = "name")
+                .jsonPrimitive.content,
+        )
     }
-    val byName = resolved.associateBy { it.name }
     return buildJsonObject {
         module.forEach { (key, value) ->
             put(
@@ -73,49 +77,78 @@ public fun koreGraphSpec(
         )
         (module["screens"] as? JsonArray)?.let { screens ->
             putJsonArray(key = "screens") {
-                screens.forEach { item ->
-                    val screen = item.jsonObject
-                    val name = checkNotNull(value = screen.text(key = "graph"))
-                    val graph = byName[name] ?: resolve(name = name)
-                    val route = (screen["route"] as? JsonObject)?.text(key = "name")
-                    val fields = screen.toMutableMap()
-                    if (graph.shell != null && screen.text(key = "shell") == graph.shell) {
-                        fields.remove(key = "shell")
-                    }
-                    if (screen.text(key = "kind") != ScreenKind.Screen.name ||
-                        (graph.transition != null && screen.text(key = "transition") == graph.transition)
-                    ) {
-                        fields.remove(key = "transition")
-                    }
-                    val declared = (fields.remove(key = "guards") as? JsonArray).orEmpty()
-                    val inherited = graph.guards.orEmpty().map { JsonPrimitive(value = it) }
-                    fields["guards"] = JsonArray(content = (inherited + declared).distinct())
-                    if (route in noShellRoutes && graph.shell != null) {
-                        fields["shell"] = JsonNull
-                    }
-                    add(element = JsonObject(content = fields))
+                screens.forEach { element ->
+                    val screen = element.jsonObject
+                    val graph = graphs.getValue(key = screen.getValue(key = "graph").jsonPrimitive.content)
+                    val route = screen
+                        .getValue(key = "route")
+                        .jsonObject
+                        .getValue(key = "name")
+                        .jsonPrimitive.content
+                    val graphShell = graph.shell?.let { nameOf(type = it::class) }
+                    val graphTransition = graph.transition?.let { nameOf(type = it::class) }
+                    val isScreen = screen.getValue(key = "kind").jsonPrimitive.content == ScreenKind.Screen.name
+                    add(
+                        element = buildJsonObject {
+                            screen.forEach { (key, value) ->
+                                val inherited = when (key) {
+                                    "shell" -> value.jsonPrimitive.content == graphShell
+                                    "transition" -> !isScreen || value.jsonPrimitive.content == graphTransition
+                                    else -> false
+                                }
+                                if (!inherited && key != "guards") {
+                                    put(
+                                        key = key,
+                                        element = value,
+                                    )
+                                }
+                            }
+                            putJsonArray(key = "guards") {
+                                val inherited = graph.guards.map { nameOf(type = it::class) }
+                                val declared = (screen["guards"] as? JsonArray)
+                                    .orEmpty()
+                                    .map { it.jsonPrimitive.content }
+                                (inherited + declared).distinct().forEach { add(value = it) }
+                            }
+                            if (route in noShellRoutes && graphShell != null) {
+                                put(
+                                    key = "shell",
+                                    element = JsonNull,
+                                )
+                            }
+                        },
+                    )
                 }
             }
         }
     }.toString()
 }
 
-private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.content
-
 /** Assembles the app spec and applies screen descriptions to ViewModels from any module. */
 @KoreInternalApi
 public fun koreAppSpec(moduleSpecs: Map<String, String>): String {
     val modules = moduleSpecs.entries.sortedBy { it.key }.map { normalizeKoreSpecModule(json = it.value) }
-    val descriptions = modules
-        .flatMap { (it["screens"] as? JsonArray).orEmpty() }
-        .filterIsInstance<JsonObject>()
-        .sortedBy { (it["route"] as? JsonObject)?.text(key = "name") }
-        .mapNotNull { screen ->
-            val name = screen.text(key = "viewModel") ?: return@mapNotNull null
-            val description = screen["description"] as? JsonPrimitive ?: return@mapNotNull null
-            if (description.content.isEmpty()) null else name to description
-        }.distinctBy { it.first }
-        .toMap()
+    val descriptions = buildMap {
+        modules
+            .flatMap { (it["screens"] as? JsonArray).orEmpty() }
+            .map { it.jsonObject }
+            .sortedBy {
+                it
+                    .getValue(key = "route")
+                    .jsonObject
+                    .getValue(key = "name")
+                    .jsonPrimitive.content
+            }.forEach { screen ->
+                val model = screen.getValue(key = "viewModel").jsonPrimitive.content
+                val description = screen.getValue(key = "description")
+                if (model !in this && description.jsonPrimitive.content.isNotEmpty()) {
+                    put(
+                        key = model,
+                        value = description,
+                    )
+                }
+            }
+    }
     return buildJsonObject {
         put(
             key = "schemaVersion",
@@ -123,17 +156,13 @@ public fun koreAppSpec(moduleSpecs: Map<String, String>): String {
         )
         putJsonArray(key = "modules") {
             modules.forEach { module ->
-                val models = module["viewModels"] as? JsonArray
-                if (models == null || descriptions.isEmpty()) {
-                    add(element = module)
-                } else {
-                    val updated = models.map { item ->
-                        val model = item as? JsonObject ?: return@map item
-                        val description = descriptions[model.text(key = "name")] ?: return@map item
-                        JsonObject(content = model + ("description" to description))
-                    }
-                    add(element = JsonObject(content = module + ("viewModels" to JsonArray(content = updated))))
+                val models = module.getValue(key = "viewModels") as JsonArray
+                val updated = models.map { item ->
+                    val model = item.jsonObject
+                    val description = descriptions[model.getValue(key = "name").jsonPrimitive.content]
+                    if (description == null) model else JsonObject(content = model + ("description" to description))
                 }
+                add(element = JsonObject(content = module + ("viewModels" to JsonArray(content = updated))))
             }
         }
     }.toString()
