@@ -68,6 +68,15 @@ public fun encodeKoreSpec(spec: KoreSpec): String {
     return KoreSpecJson.encodeToString(value = spec)
 }
 
+private object StrictBooleanSerializer : KSerializer<Boolean?> by Boolean.serializer().nullable {
+    override fun deserialize(decoder: Decoder): Boolean? =
+        when (JsonElement.serializer().deserialize(decoder = decoder)) {
+            JsonPrimitive(value = true) -> true
+            JsonPrimitive(value = false) -> false
+            else -> null
+        }
+}
+
 private object InputSchemaSerializer : KSerializer<JsonObject> by JsonObject.serializer() {
     override fun serialize(
         encoder: Encoder,
@@ -244,7 +253,8 @@ public data class ScreenSpec(
     @Serializable(with = InputSchemaSerializer::class)
     public val inputSchema: JsonObject? = null,
     public val deepLink: String? = null,
-    public val driver: Boolean = true,
+    @Serializable(with = StrictBooleanSerializer::class)
+    public val driver: Boolean? = null,
 )
 
 /** Navigation defaults supplied by a graph at runtime. */
@@ -264,8 +274,8 @@ public data class GraphSpec(
 public data class ViewModelSpec(
     @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
     public val name: String = "",
-    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
-    public val dispatchable: Boolean = false,
+    @Serializable(with = StrictBooleanSerializer::class)
+    public val dispatchable: Boolean? = null,
     @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
     public val description: String = "",
     @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
@@ -302,12 +312,14 @@ public data class ActionSpec(
     public val name: String = "",
     @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
     public val handles: String = "",
-    public val driver: Boolean = true,
+    @Serializable(with = StrictBooleanSerializer::class)
+    public val driver: Boolean? = null,
     @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
     public val navigatesTo: List<RouteSpec> = emptyList(),
     @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
     public val returnsResult: List<String> = emptyList(),
-    public val navigates: Boolean = false,
+    @Serializable(with = StrictBooleanSerializer::class)
+    public val navigates: Boolean? = null,
 )
 
 /** A state, effect or substate and its fields. */
@@ -336,8 +348,8 @@ public data class IntentFieldSpec(
     public val name: String = "",
     @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
     public val type: String = "",
-    @EncodeDefault(mode = EncodeDefault.Mode.ALWAYS)
-    public val required: Boolean = false,
+    @Serializable(with = StrictBooleanSerializer::class)
+    public val required: Boolean? = null,
 )
 
 /** The public invoke signature of a use case. */

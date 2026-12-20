@@ -709,7 +709,7 @@ public class KoreDriver(
     private fun model(route: String): DriverModel? = models[destinations[route]?.first?.string(key = "viewModel")]
 
     private fun visible(type: String): Boolean = destinations[type]?.let {
-        it.second.driver && allow(operation = KoreOperation.Screen(type = type))
+        it.second.driver != false && allow(operation = KoreOperation.Screen(type = type))
     } == true
 
     private fun navigable(type: String): Boolean =
@@ -737,7 +737,7 @@ public class KoreDriver(
     private fun dispatchable(
         route: String,
         intent: DriverIntent,
-    ): Boolean = model(route = route)?.dispatchable == true && intent.spec.action.driver &&
+    ): Boolean = model(route = route)?.dispatchable == true && intent.spec.action.driver != false &&
         allow(
             operation = KoreOperation.Dispatch(
                 route = route,

@@ -67,7 +67,7 @@ internal object KoreSpecResolver {
                     viewModel = screen.viewModel.displayName(),
                     inputSchema = screen.payload.schema(),
                     deepLink = screen.deepLink,
-                    driver = screen.driver,
+                    driver = screen.driver.takeUnless { it },
                 )
             },
             guards = bindings
@@ -212,7 +212,7 @@ internal object KoreSpecResolver {
             action = ActionSpec(
                 name = action.functionName,
                 handles = action.intent.canonicalName,
-                driver = action.driver,
+                driver = action.driver.takeUnless { it },
                 navigatesTo = action.navigatesTo.map {
                     RouteSpec(
                         name = it.type.canonicalName,
@@ -220,7 +220,7 @@ internal object KoreSpecResolver {
                     )
                 },
                 returnsResult = action.returnsResult.map { it.canonicalName },
-                navigates = action.takesNavigator,
+                navigates = action.takesNavigator.takeIf { it },
             ),
         )
     }

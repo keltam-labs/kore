@@ -15,6 +15,8 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SpecContractTest {
@@ -38,6 +40,67 @@ class SpecContractTest {
                 expected = KoreSpecJson.parseToJsonElement(string = json),
                 actual = KoreSpecJson.parseToJsonElement(string = encoded),
                 message = name,
+            )
+        }
+    }
+
+    private fun flagsSpec(
+        dispatchable: String,
+        driver: String,
+    ): String = """
+        {"schemaVersion":4,"modules":[{
+          "id":"app","useCases":[],"repositories":[],"dataSources":[],"apis":[],"substates":[],
+          "screens":[{"route":{"name":"Home","type":"home"},"graph":"Main","kind":"Screen",
+            "description":"","viewModel":"Model","inputSchema":$emptyInputSchema,"driver":$driver}],
+          "viewModels":[{"name":"Model","dispatchable":$dispatchable,"description":"",
+            "uiState":{"name":"State","fields":[]},"effects":[],"substates":[],
+            "intents":[{"name":"Open","type":"open","description":"","inputSchema":$emptyInputSchema,
+              "fields":[{"name":"id","type":"Int","required":$dispatchable}],
+              "action":{"name":"open","handles":"Open","driver":$driver,"navigates":$dispatchable,
+                "navigatesTo":[],"returnsResult":[]}}]}]
+        }]}
+        """.trimIndent()
+
+    @Test
+    fun givenInvalidFlags_whenRoundTripped_thenOmitThem() {
+        val cases = listOf("\"true\"" to "\"false\"", "1" to "0", "null" to "null", "[]" to "{}")
+        for ((dispatchable, driver) in cases) {
+            val json = flagsSpec(
+                dispatchable = dispatchable,
+                driver = driver,
+            )
+            val encoded = encodeKoreSpec(spec = decodeKoreSpec(json = json))
+            val module = decodeKoreSpec(json = encoded).modules.single()
+            val model = module.viewModels.single()
+            val intent = model.intents.single()
+            assertNull(actual = model.dispatchable)
+            assertNull(
+                actual = module.screens
+                    .orEmpty()
+                    .single()
+                    .driver,
+            )
+            assertNull(actual = intent.action.driver)
+            assertNull(actual = intent.action.navigates)
+            assertNull(actual = intent.fields.single().required)
+            assertFalse(actual = """"dispatchable":""" in encoded)
+            assertFalse(actual = """"driver":""" in encoded)
+            assertFalse(actual = """"navigates":""" in encoded)
+            assertFalse(actual = """"required":null""" in encoded)
+        }
+    }
+
+    @Test
+    fun givenExplicitFlags_whenRoundTripped_thenKeepBothBooleanValues() {
+        for (value in listOf("true", "false")) {
+            val json = flagsSpec(
+                dispatchable = value,
+                driver = value,
+            )
+            val encoded = encodeKoreSpec(spec = decodeKoreSpec(json = json))
+            assertEquals(
+                expected = KoreSpecJson.parseToJsonElement(string = json),
+                actual = KoreSpecJson.parseToJsonElement(string = encoded),
             )
         }
     }
@@ -294,12 +357,12 @@ class SpecContractTest {
             ),
         ),
         encodedKeys(value = GraphSpec()),
-        encodedKeys(value = ViewModelSpec()),
+        encodedKeys(value = ViewModelSpec(dispatchable = false)),
         encodedKeys(value = IntentSpec(inputSchema = inputSchema)),
         encodedKeys(value = ActionSpec()),
         encodedKeys(value = ShapeSpec()),
         encodedKeys(value = FieldSpec()),
-        encodedKeys(value = IntentFieldSpec()),
+        encodedKeys(value = IntentFieldSpec(required = false)),
         encodedKeys(value = CallableSpec()),
         encodedKeys(value = BindingSpec()),
         encodedKeys(value = ApiSpec()),
