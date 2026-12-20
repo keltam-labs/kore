@@ -1776,9 +1776,7 @@ package com.ejemplo.notas.navigation.routes
 import com.ejemplo.notas.navigation.routes.SessionShell
 import com.keltam.kore.navigation.KoreGraph
 
-object Session : KoreGraph(
-    shell = SessionShell,
-)
+object Session : KoreGraph(shell = SessionShell)
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/SessionShell.kt ===
 package com.ejemplo.notas.navigation.routes
 
@@ -1792,9 +1790,7 @@ import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description(
-    value = "Muestra las notas y permite agregar una nueva",
-)
+@Description(value = "Muestra las notas y permite agregar una nueva")
 data object NotesRoute
 === settings.gradle.kts ===
 pluginManagement {

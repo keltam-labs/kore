@@ -68,9 +68,8 @@ class AppSpecTest {
         fun typeOf(intent: String): String = intentNamed(name = intent).getValue(key = "type").jsonPrimitive.content
 
         val schema = Json
-            .parseToJsonElement(
-                string = File(System.getProperty("kore.spec.schema")).readText(),
-            ).jsonObject
+            .parseToJsonElement(string = File(System.getProperty("kore.spec.schema")).readText())
+            .jsonObject
         val schemaDefinition = schema
             .getValue(key = "\$defs")
             .jsonObject
@@ -200,9 +199,8 @@ class AppSpecTest {
     ) {
         val properties = definition.getValue(key = "properties").jsonObject
         definition
-            .getValue(
-                key = "required",
-            ).jsonArray
+            .getValue(key = "required")
+            .jsonArray
             .forEach { assertTrue(actual = it.jsonPrimitive.content in value) }
         assertEquals(
             expected = emptySet(),

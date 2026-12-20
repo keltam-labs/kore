@@ -56,9 +56,8 @@ internal object WhisperText {
     }
 
     private fun String.comparableWords(): List<String> = lowercase()
-        .split(
-            regex = notLetters,
-        ).filter { it.isNotEmpty() }
+        .split(regex = notLetters)
+        .filter { it.isNotEmpty() }
 
     private val notLetters = Regex(pattern = """[^\p{L}]+""")
 

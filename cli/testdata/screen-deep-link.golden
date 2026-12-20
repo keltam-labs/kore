@@ -138,9 +138,7 @@ class DetalleViewModelTest {
     }
 }
 
-internal fun detalleViewModel() = DetalleViewModel(
-    savedStateHandle = SavedStateHandle(),
-).also {
+internal fun detalleViewModel() = DetalleViewModel(savedStateHandle = SavedStateHandle()).also {
     viewModel ->
     viewModel.bindKoreIntents { intent ->
         dispatchDetalleViewModelIntent(
@@ -195,17 +193,11 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description(
-    value = "Actualiza la pantalla Detalle",
-)
+@Description(value = "Actualiza la pantalla Detalle")
 data class DetalleRoute(
     val id: String,
-    @SerialName(
-        value = "note-title",
-    )
+    @SerialName(value = "note-title")
     val _arg2: String,
-    @SerialName(
-        value = "class",
-    )
+    @SerialName(value = "class")
     val _arg3: String,
 )

@@ -182,9 +182,7 @@ public class KoreDestinationRegistry(
             screens.mapNotNull { it.transition }
         shellKeys.forEach { require(value = it in shellsByKey) { "Falta la implementación de Shell para $it" } }
         transitionKeys.forEach {
-            require(
-                value = it in transitionsByKey,
-            ) { "Falta la implementación de transición para $it" }
+            require(value = it in transitionsByKey) { "Falta la implementación de transición para $it" }
         }
         require(value = bySerialName.size == this.destinations.size) { "Hay nombres seriales de ruta duplicados" }
         require(value = this.destinations.distinctBy { it.route }.size == this.destinations.size) {
@@ -204,8 +202,7 @@ public class KoreDestinationRegistry(
                 resolveRoute(
                     type = route.type,
                     json = route.arguments.toString(),
-                ) as? KoreNavigationResult.Navigated
-                    ?: return null
+                ) as? KoreNavigationResult.Navigated ?: return null
             encode(decoded.route)
         } ?: route.arguments
         val url = link.url(

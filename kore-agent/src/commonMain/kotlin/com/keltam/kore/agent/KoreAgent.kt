@@ -141,9 +141,7 @@ public class KoreAgent(
                 ),
             )
             response.content.filterIsInstance<LlmBlock.Text>().forEach {
-                publish(
-                    message = KoreAgentMessage.Assistant(text = it.text),
-                )
+                publish(message = KoreAgentMessage.Assistant(text = it.text))
             }
             if (response.content.isNotEmpty()) {
                 turn += LlmMessage(

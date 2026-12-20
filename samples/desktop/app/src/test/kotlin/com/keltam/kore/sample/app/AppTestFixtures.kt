@@ -13,9 +13,7 @@ internal fun startApp(server: FakeServer = FakeServer(latency = Duration.ZERO)):
     val chatConfig = AgentChatConfig(voiceEnabled = false)
     return startKore {
         modules(
-            serverModule(
-                server = server,
-            ),
+            serverModule(server = server),
             notesChatModule(
                 llm = FakeNotesLlm(),
                 config = chatConfig,

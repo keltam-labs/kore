@@ -52,12 +52,14 @@ class {{.Name}}ViewModelTest {
     }
 }
 
-internal fun {{lowerFirst .Name}}ViewModel({{if .Example}}repository: NotesRepository{{end}}) = {{.Name}}ViewModel(
+{{if .Example}}internal fun {{lowerFirst .Name}}ViewModel(repository: NotesRepository) = {{.Name}}ViewModel(
     savedStateHandle = SavedStateHandle(),
-{{if .Example}}    repository = repository,
+    repository = repository,
     addNote = AddNoteUC(repository = repository),
-{{end}}).also {
-    viewModel ->
+).also {
+{{else}}{{$prefix := printf "internal fun %sViewModel() = %sViewModel" (lowerFirst .Name) .Name -}}
+{{namedCall $.MaxLineLength $prefix ".also {" "savedStateHandle = SavedStateHandle()"}}
+{{end}}    viewModel ->
     viewModel.bindKoreIntents { intent ->
         dispatch{{.Name}}ViewModelIntent(
             viewModel = viewModel,

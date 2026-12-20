@@ -148,8 +148,7 @@ public object AgentChatDefaults {
             Snapshot.withoutReadObservation {
                 val layout = list.layoutInfo
                 val lastVisible = layout.visibleItemsInfo.lastOrNull()
-                layout.totalItemsCount == 0 ||
-                    (lastVisible != null && lastVisible.index >= layout.totalItemsCount - 2)
+                layout.totalItemsCount == 0 || (lastVisible != null && lastVisible.index >= layout.totalItemsCount - 2)
             }
         }
         LaunchedEffect(
@@ -469,9 +468,7 @@ public object AgentChatDefaults {
                                 val sendKey = (event.key == Key.Enter || event.key == Key.NumPadEnter) &&
                                     !event.isShiftPressed && !event.isCtrlPressed && !event.isAltPressed &&
                                     !event.isMetaPressed
-                                if (sendKey && event.type == KeyEventType.KeyDown &&
-                                    canSend
-                                ) {
+                                if (sendKey && event.type == KeyEventType.KeyDown && canSend) {
                                     onIntent(AgentChatUiIntent.Send)
                                 }
                                 sendKey
@@ -662,9 +659,7 @@ internal fun ChatButton(
                 onClick = onClick,
             )
             .then(
-                other = if (description ==
-                    null
-                ) {
+                other = if (description == null) {
                     Modifier
                 } else {
                     Modifier.clearAndSetSemantics { contentDescription = description }

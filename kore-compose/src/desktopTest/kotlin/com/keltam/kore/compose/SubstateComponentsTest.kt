@@ -183,9 +183,7 @@ class SubstateComponentsTest {
         setContent {
             Stateful<CounterViewModel> {
                 SnackbarHostUiSubstate {
-                    SnackbarUiSubstate<Toast>(
-                        duration = duration.value,
-                    ) {
+                    SnackbarUiSubstate<Toast>(duration = duration.value) {
                         Text(
                             text = it.text,
                             modifier = Modifier.clickable { dismiss() },

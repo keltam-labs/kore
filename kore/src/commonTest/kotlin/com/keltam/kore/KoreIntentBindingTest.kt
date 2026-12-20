@@ -94,9 +94,7 @@ class KoreIntentBindingTest {
         val recorded = mutableListOf<Throwable>()
         UncaughtIntentErrors.install { recorded += it }
         val viewModel = EchoViewModel().also {
-            it.bindKoreIntents(
-                decoder = EchoDecoder,
-            ) { intent ->
+            it.bindKoreIntents(decoder = EchoDecoder) { intent ->
                 dispatch(
                     viewModel = it,
                     intent = intent,

@@ -87,9 +87,8 @@ internal object ViewModelResolver {
             return null
         }
         val intentDeclaration = koreViewModel.arguments
-            .getOrNull(
-                index = 1,
-            )?.type
+            .getOrNull(index = 1)
+            ?.type
             ?.resolve()
             ?.declaration as? KSClassDeclaration
         if (intentDeclaration == null) {

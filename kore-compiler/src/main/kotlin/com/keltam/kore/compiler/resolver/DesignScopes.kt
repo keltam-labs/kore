@@ -161,9 +161,7 @@ internal class DesignScopes(
                         limit = limit,
                         stopAtAccessor = keyword in properties,
                     )
-                    val declarationEnd = if (keyword in
-                        properties
-                    ) {
+                    val declarationEnd = if (keyword in properties) {
                         propertyEnd(
                             initialEnd = end,
                             limit = limit,
@@ -254,11 +252,8 @@ internal class DesignScopes(
             if (part > start && (
                     (stopAtAccessor && accessorAt(start = part) != null) || syntax[part] in setOf(";", ",", "@") ||
                         (
-                            syntax.line(
-                                index = part,
-                            ) > syntax.line(index = part - 1) && !syntax.isDot(index = part) &&
-                                !syntax.isDot(index = part - 1) &&
-                                syntax[part] !in setOf("{", "(", "?:", "else") &&
+                            syntax.line(index = part) > syntax.line(index = part - 1) && !syntax.isDot(index = part) &&
+                                !syntax.isDot(index = part - 1) && syntax[part] !in setOf("{", "(", "?:", "else") &&
                                 syntax[part - 1] !in setOf("+", "-", "*", "/", "?:", "=", "->")
                         )
                 )
@@ -269,10 +264,7 @@ internal class DesignScopes(
         return limit
     }
 
-    private fun typeAt(start: Int): IntRange? = if (syntax.isName(
-            index = start,
-        )
-    ) {
+    private fun typeAt(start: Int): IntRange? = if (syntax.isName(index = start)) {
         start..syntax.pathEnd(start = start)
     } else {
         null
@@ -291,9 +283,7 @@ internal class DesignScopes(
                 continue
             }
             val header = syntax.direct(range = open + 1 until arrow).toList()
-            if (header.isEmpty() ||
-                header.any { syntax[it] in setOf("=", ";", "val", "when", "is", "else", "->") }
-            ) {
+            if (header.isEmpty() || header.any { syntax[it] in setOf("=", ";", "val", "when", "is", "else", "->") }) {
                 continue
             }
             for (index in header.filter { it == open + 1 || syntax[it - 1] == "," }) {
@@ -301,9 +291,8 @@ internal class DesignScopes(
                     syntax.isName(index = index) -> listOf(element = index)
                     syntax[index] == "(" ->
                         syntax
-                            .arguments(
-                                open = index,
-                            ).map { it.start }
+                            .arguments(open = index)
+                            .map { it.start }
                             .filter(predicate = syntax::isName)
                     else -> emptyList()
                 }

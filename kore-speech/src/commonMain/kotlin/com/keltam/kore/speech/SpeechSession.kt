@@ -44,9 +44,7 @@ internal class SpeechSession(
         val result = text.trim()
         finish(
             event = if (result.isEmpty()) {
-                SpeechEvent.Failure(
-                    error = SpeechError.NoSpeech,
-                )
+                SpeechEvent.Failure(error = SpeechError.NoSpeech)
             } else {
                 SpeechEvent.Final(
                     text = result,

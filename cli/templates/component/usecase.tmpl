@@ -23,8 +23,7 @@ class {{.Name}}{{if .Example}}(
         }
         return Result(text = text)
     }
-    {{else}}operator fun invoke({{if .Params}}params: Params{{end}}): {{if .Result}}Result = Result(
-        text = {{if .Params}}params.text.trim(){{else}}"Listo"{{end}},
-    ){{else}}String = {{if .Params}}params.text.trim(){{else}}"Listo"{{end}}{{end}}
+    {{else}}{{$text := or (and .Params "params.text.trim()") `"Listo"`}}
+    operator fun invoke({{if .Params}}params: Params{{end}}): {{if .Result}}Result = Result(text = {{$text}}){{else}}String = {{$text}}{{end}}
     {{end}}
 }

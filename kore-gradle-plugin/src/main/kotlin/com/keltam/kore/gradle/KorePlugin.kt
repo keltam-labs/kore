@@ -210,8 +210,7 @@ class KorePlugin : Plugin<Project> {
         val app = layer == KoreLayer.App || (layer == null && hasApplicationPlugin)
         val packageName = kore.packageName.orNull
             ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-            ?: androidNamespace()?.takeIf { it.isNotBlank() }
+            ?.takeIf { it.isNotEmpty() } ?: androidNamespace()?.takeIf { it.isNotBlank() }
             ?: group.toString().trim().takeIf { it.isNotEmpty() }
         if (app && packageName == null) {
             throw GradleException(

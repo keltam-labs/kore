@@ -187,8 +187,7 @@ class IntentConstraintsProcessorTest {
                 ?.jsonArray
                 ?.first()
                 ?.jsonObject
-                ?.get(key = "const") ==
-                JsonPrimitive(value = "limits.Details.Options.Empty")
+                ?.get(key = "const") == JsonPrimitive(value = "limits.Details.Options.Empty")
         }
         assertEquals(
             expected = "#/\$defs/limits.Details.Options.Empty",

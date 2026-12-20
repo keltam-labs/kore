@@ -79,8 +79,7 @@ class OutputTest {
     fun givenSealedErrors_whenFilteringFailure_thenOnlyMatchingSubtypeRuns() {
         var receivedId: Int? = null
         val chained: Output<String, NotesError> = failure.onFailure(type = NotesError.Missing::class) {
-            receivedId =
-                it.id
+            receivedId = it.id
         }
         assertSame(
             expected = failure,
@@ -134,9 +133,7 @@ class OutputTest {
             actual = notes.mapEach { it.length },
         )
         val mappedEmpty: Output<List<Int>, NotesError> = empty.mapEach {
-            fail(
-                message = "Se transformó una lista vacía",
-            )
+            fail(message = "Se transformó una lista vacía")
         }
         assertEquals(
             expected = Output.Success(data = emptyList()),

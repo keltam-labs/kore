@@ -298,9 +298,7 @@ class KoreAgentTest {
             agent.send(text = "Sigue")
             assertEquals(
                 expected = listOf(
-                    user(
-                        text = "Hola",
-                    ),
+                    user(text = "Hola"),
                     LlmMessage(
                         role = LlmRole.Assistant,
                         content = blocks,
@@ -465,9 +463,7 @@ class KoreAgentTest {
 
         assertEquals(
             expected = listOf(
-                user(
-                    text = "Hola",
-                ),
+                user(text = "Hola"),
                 LlmMessage(
                     role = LlmRole.Assistant,
                     content = final.content,

@@ -191,9 +191,7 @@ class ResourceStateTest {
 
         assertEquals(
             expected = listOf(
-                ScreenState(
-                    items = loadingResource(),
-                ),
+                ScreenState(items = loadingResource()),
                 ScreenState(items = successResource(data = listOf(element = 1))),
             ),
             actual = emitted,
@@ -318,8 +316,7 @@ class ResourceStateTest {
 
         withNullData.forEach { state ->
             val next = state.toSuccess(data = listOf(element = 3)) { old, new ->
-                listOf(element = old?.size ?: -1) +
-                    new.orEmpty()
+                listOf(element = old?.size ?: -1) + new.orEmpty()
             }
             assertEquals(
                 expected = successResource(data = listOf(-1, 3)),

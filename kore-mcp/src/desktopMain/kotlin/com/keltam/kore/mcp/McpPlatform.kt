@@ -4,9 +4,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 
 // CIO permite configurar el límite de 16 MiB por frame.
-internal actual fun bridgeClient(): HttpClient = HttpClient(
-    engineFactory = CIO,
-) { configureBridge(engineFrameLimit = true) }
+internal actual fun bridgeClient(): HttpClient =
+    HttpClient(engineFactory = CIO) { configureBridge(engineFrameLimit = true) }
 
 internal actual val bridgePlatform: String = "desktop"
 

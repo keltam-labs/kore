@@ -145,8 +145,7 @@ class DerivedUiSubstateTest {
         val seen = mutableListOf<Pair<String?, Sheet?>>()
         backgroundScope.launch(context = StandardTestDispatcher(scheduler = testScheduler)) {
             viewModel.uiStateFlow.collect { state ->
-                seen +=
-                    state.selected to viewModel.getUiSubstate(kClass = Sheet::class)
+                seen += state.selected to viewModel.getUiSubstate(kClass = Sheet::class)
             }
         }
         runCurrent()

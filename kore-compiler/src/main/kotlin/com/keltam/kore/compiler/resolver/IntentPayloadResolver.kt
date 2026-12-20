@@ -228,9 +228,7 @@ internal data class PayloadObject(
                 value = description,
             )
         }
-        putJsonObject(
-            key = "properties",
-        ) {
+        putJsonObject(key = "properties") {
             fields.forEach {
                 put(
                     key = it.name,
@@ -421,10 +419,8 @@ internal class IntentPayloadResolver(
             )
             name in mapTypes &&
                 argument(index = 0)?.let {
-                    !it.isMarkedNullable &&
-                        it.declaration.expandedDeclaration().displayName() == "kotlin.String"
-                } ==
-                true ->
+                    !it.isMarkedNullable && it.declaration.expandedDeclaration().displayName() == "kotlin.String"
+                } == true ->
                 PayloadValue(
                     type = "object",
                     nullable = nullable,

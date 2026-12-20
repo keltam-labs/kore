@@ -410,9 +410,8 @@ class KoreDriverDesktopTest {
         allowTarget = false
         onNodeWithText(text = "panel").assertIsDisplayed()
         val filtered = driver
-            .call(
-                name = "kore_screen",
-            ).jsonObject
+            .call(name = "kore_screen")
+            .jsonObject
             .objects(key = "screens")
             .single { it.string(key = "host") == panelName }
         val targets = filtered.objects(key = "intents").single().objects(key = "navigatesTo")
@@ -542,9 +541,8 @@ class KoreDriverDesktopTest {
 
         suspend fun describe(type: String): String {
             val arguments = Json
-                .parseToJsonElement(
-                    string = """{"type":"$type","json":{},"screen":$screen}""",
-                ).jsonObject
+                .parseToJsonElement(string = """{"type":"$type","json":{},"screen":$screen}""")
+                .jsonObject
             return driver.toolDescription(
                 name = "kore_dispatch",
                 arguments = arguments,
@@ -907,9 +905,7 @@ class KoreDriverDesktopTest {
         val registry =
             KoreDestinationRegistry(
                 destinations = listOf(
-                    destination<Home>(
-                        type = "main",
-                    ),
+                    destination<Home>(type = "main"),
                     destination<PanelHome>(
                         type = "panel",
                         graph = graph,

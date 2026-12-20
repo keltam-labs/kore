@@ -156,9 +156,7 @@ public class DictationController(
             }
             // el nivel solo mientras se escucha (no al preparar ni al transcribir)
             is SpeechEvent.Level ->
-                if (state.isListening &&
-                    !state.isPreparing
-                ) {
+                if (state.isListening && !state.isPreparing) {
                     update(update = DictationUpdate(state = state.copy(level = event.value)))
                 }
             SpeechEvent.Transcribing ->

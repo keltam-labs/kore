@@ -32,8 +32,7 @@ internal object DefinitionResolver {
                 .resolve()
                 .declaration
                 .expandedDeclaration()
-                .displayName() ==
-            KoreNames.SINGLE
+                .displayName() == KoreNames.SINGLE
         ) {
             DefinitionSpec.Kind.SINGLE
         } else {

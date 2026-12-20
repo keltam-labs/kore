@@ -239,9 +239,7 @@ class AgentChatVoiceTest {
             )
             assertEquals(
                 expected = listOf(
-                    AgentChatItem.User(
-                        text = "Crea un contacto",
-                    ),
+                    AgentChatItem.User(text = "Crea un contacto"),
                     AgentChatItem.Assistant(text = "Respuesta"),
                 ),
                 actual = uiState.items,

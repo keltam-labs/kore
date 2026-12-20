@@ -5,13 +5,11 @@ public class WakeWordMatcher(
     wakeWord: WakeWord,
 ) {
     private val greetings = (wakeWord.greetings + wakeWord.greeting)
-        .map(
-            transform = ::normalizedWords,
-        ).filter { it.isNotEmpty() }
+        .map(transform = ::normalizedWords)
+        .filter { it.isNotEmpty() }
     private val names = (wakeWord.nameVariants + wakeWord.name)
-        .map(
-            transform = ::normalizedWords,
-        ).filter { it.isNotEmpty() }
+        .map(transform = ::normalizedWords)
+        .filter { it.isNotEmpty() }
     private val name = normalizedWords(value = wakeWord.name)
     private val wholePhrases = wakeWord.wholePhrases.map(transform = ::normalizedWords).toSet()
 
@@ -127,9 +125,8 @@ public class WakeWordMatcher(
         val accents = mapOf('á' to 'a', 'é' to 'e', 'í' to 'i', 'ó' to 'o', 'ú' to 'u', 'ü' to 'u', 'ñ' to 'n')
 
         fun normalizedWords(value: String): List<String> = words
-            .findAll(
-                input = value,
-            ).map { normalize(value = it.value) }
+            .findAll(input = value)
+            .map { normalize(value = it.value) }
             .toList()
 
         fun normalize(value: String): String = buildString {

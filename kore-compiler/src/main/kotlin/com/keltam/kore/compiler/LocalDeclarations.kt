@@ -50,19 +50,16 @@ internal class LocalDeclarations(
 internal fun ProcessorRound.resolveLocalDeclarations(): LocalDeclarations {
     val viewModelDeclarations = resolver.getSymbolsWithAnnotation(annotationName = KoreNames.KORE_MODEL).toList()
     val screenDeclarations = resolver
-        .getSymbolsWithAnnotation(
-            annotationName = ScreenResolver.ANNOTATION,
-        ).toList()
+        .getSymbolsWithAnnotation(annotationName = ScreenResolver.ANNOTATION)
+        .toList()
         .preferActualDeclarations()
     val useCaseDeclarations = resolver
-        .getSymbolsWithAnnotation(
-            annotationName = KoreNames.USE_CASE,
-        ).filterIsInstance<KSClassDeclaration>()
+        .getSymbolsWithAnnotation(annotationName = KoreNames.USE_CASE)
+        .filterIsInstance<KSClassDeclaration>()
         .toList()
     val repositoryDeclarations = resolver
-        .getSymbolsWithAnnotation(
-            annotationName = KoreNames.REPOSITORY,
-        ).filterIsInstance<KSClassDeclaration>()
+        .getSymbolsWithAnnotation(annotationName = KoreNames.REPOSITORY)
+        .filterIsInstance<KSClassDeclaration>()
         .toList()
     val definitionDeclarations = (
         resolver.getSymbolsWithAnnotation(annotationName = KoreNames.SINGLE) +
@@ -99,9 +96,8 @@ internal fun ProcessorRound.resolveLocalDeclarations(): LocalDeclarations {
     }
 
     val actionFunctions = resolver
-        .getSymbolsWithAnnotation(
-            annotationName = KoreNames.ACTION,
-        ).filterIsInstance<KSFunctionDeclaration>()
+        .getSymbolsWithAnnotation(annotationName = KoreNames.ACTION)
+        .filterIsInstance<KSFunctionDeclaration>()
         .toList()
         .preferActualDeclarations()
     reportOrphanActions(functions = actionFunctions)
@@ -171,9 +167,7 @@ internal fun ProcessorRound.resolveLocalDeclarations(): LocalDeclarations {
         }
     val definitions = definitionDeclarations.distinct().filter { it in selected }.flatMap { declaration ->
         listOfNotNull(
-            declaration.findAnnotation(
-                fqn = KoreNames.SINGLE,
-            ),
+            declaration.findAnnotation(fqn = KoreNames.SINGLE),
             declaration.findAnnotation(fqn = KoreNames.FACTORY),
         ).mapNotNull {
             DefinitionResolver.resolve(
@@ -227,11 +221,9 @@ internal fun ProcessorRound.resolveLocalDeclarations(): LocalDeclarations {
             RegistrationKey(
                 type = it,
                 name = definition.spec.name,
-            ) to
-                definition.declaration
+            ) to definition.declaration
         }
-    } +
-        viewModels.map { RegistrationKey(type = it.spec.viewModel.canonicalName) to it.declaration } +
+    } + viewModels.map { RegistrationKey(type = it.spec.viewModel.canonicalName) to it.declaration } +
         navigationBindings.mapNotNull { binding ->
             binding.guard?.let { RegistrationKey(type = it.creation.qualifiedName) to binding.implementation }
         }

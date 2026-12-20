@@ -51,10 +51,8 @@ private val fencePattern = Regex(pattern = """(`{3,}|~{3,})(.*)""")
 
 // Un delimitador ocupa toda su secuencia. Así una negrita abierta no se convierte en cursiva.
 private val inlinePattern = Regex(
-    pattern = """`([^`]+)`|\*\*([^*\s](?:[^*]*[^*\s])?)\*\*(?!\*)""" +
-        """|__([^_\s](?:[^_]*[^_\s])?)__(?![\w_])""" +
-        """|\*([^*\s](?:[^*]*[^*\s])?)\*(?!\*)""" +
-        """|_([^_\s](?:[^_]*[^_\s])?)_(?![\w_])""",
+    pattern = """`([^`]+)`|\*\*([^*\s](?:[^*]*[^*\s])?)\*\*(?!\*)""" + """|__([^_\s](?:[^_]*[^_\s])?)__(?![\w_])""" +
+        """|\*([^*\s](?:[^*]*[^*\s])?)\*(?!\*)""" + """|_([^_\s](?:[^_]*[^_\s])?)_(?![\w_])""",
 )
 
 private fun markdownBlocks(source: String): List<MarkdownBlock> = buildList {
@@ -143,8 +141,7 @@ internal fun markdownInline(
         val startsInsideDelimiter = when (text[start]) {
             '*' -> previous == '*'
             '_' -> previous != null && (
-                previous == '_' || previous in 'a'..'z' ||
-                    previous in 'A'..'Z' || previous in '0'..'9'
+                previous == '_' || previous in 'a'..'z' || previous in 'A'..'Z' || previous in '0'..'9'
             )
             else -> false
         }

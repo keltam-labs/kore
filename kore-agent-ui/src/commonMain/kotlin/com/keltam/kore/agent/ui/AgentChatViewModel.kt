@@ -294,9 +294,7 @@ public class AgentChatViewModel(
             turn = viewModelScope.launch(start = CoroutineStart.LAZY) {
                 setUiState {
                     copy(
-                        input = if (fromDraft &&
-                            input == text
-                        ) {
+                        input = if (fromDraft && input == text) {
                             ""
                         } else {
                             input

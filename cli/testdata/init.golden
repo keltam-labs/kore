@@ -1622,9 +1622,7 @@ package com.mi_empresa.app.navigation.routes
 import com.keltam.kore.navigation.KoreGraph
 import com.mi_empresa.app.navigation.routes.SessionShell
 
-object Session : KoreGraph(
-    shell = SessionShell,
-)
+object Session : KoreGraph(shell = SessionShell)
 === navigation/routes/src/commonMain/kotlin/com/mi_empresa/app/navigation/routes/SessionShell.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
@@ -1642,9 +1640,7 @@ import com.keltam.kore.Description
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Description(
-    value = "Muestra las notas y permite agregar una nueva",
-)
+@Description(value = "Muestra las notas y permite agregar una nueva")
 data object NotesRoute
 === settings.gradle.kts ===
 pluginManagement {

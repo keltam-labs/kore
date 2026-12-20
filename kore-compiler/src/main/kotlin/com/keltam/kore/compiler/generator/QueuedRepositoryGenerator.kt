@@ -25,9 +25,7 @@ internal object QueuedRepositoryGenerator {
         val impl = names.newName(suggestion = "impl")
         val queues = names.newName(suggestion = "queues")
         val optInMarkers = (
-            listOf(
-                element = KoreNames.KORE_INTERNAL_API,
-            ) + spec.functions.flatMap { it.optInMarkers }
+            listOf(element = KoreNames.KORE_INTERNAL_API) + spec.functions.flatMap { it.optInMarkers }
         ).distinct()
         val wrapper = TypeSpec
             .classBuilder(className = spec.type)
@@ -132,9 +130,8 @@ internal object QueuedRepositoryGenerator {
             )
             if (function.typeVariables.isNotEmpty()) {
                 call
+                    .add(format = "<")
                     .add(
-                        format = "<",
-                    ).add(
                         codeBlock = function.typeVariables
                             .map {
                                 CodeBlock.of(

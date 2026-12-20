@@ -28,9 +28,7 @@ internal object LayerNames {
         suffix: String,
     ): String? = name
         .takeIf {
-            it.endsWith(
-                suffix = suffix,
-            ) && it.length > suffix.length
+            it.endsWith(suffix = suffix) && it.length > suffix.length
         }?.removeSuffix(suffix = suffix)
 }
 

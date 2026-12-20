@@ -48,7 +48,7 @@ class KoreRulesTest {
             "@A(x = 1, y = 2)\nclass C",
             "@A(\n    x = 1,\n    y = 2,\n)\nclass C",
         )
-        checkFormat("val a = f(\n    x = 1,\n)")
+        checkFormat("val a = f(\n    x = 1,\n)", "val a = f(x = 1)")
         checkFormat("@A(x = 1)\nclass C")
         checkFormat("val a = f(1, 2)")
         checkFormat("val a = f(\n    // conservar\n    x = 1,\n)")
@@ -159,6 +159,154 @@ class KoreRulesTest {
         combined.lint(formatted) { fail(it.toString()) }
         assertEquals(result, combined.format(formatted) { error -> fail(error.toString()) })
         return result
+    }
+
+    @Test
+    fun conditionCountsTheCommentAfterTheCall() {
+        val operation = "a".repeat(90)
+        val source = """
+            fun dispatch() {
+                if (allow(
+                        operation = $operation,
+                    ) // conservar el comentario
+                ) {
+                    return
+                }
+            }
+        """.trimIndent() + "\n"
+        checkFormat(source)
+        assertEquals(source, engine.format(Code.fromSnippet(source)) { fail(it.toString()) })
+        val result = checkCombined(source)
+        assertTrue("allow(\n" in result && ") // conservar el comentario" in result, result)
+    }
+
+    @Test
+    fun contentOutsideComposableFunctionsKeepsItsBlock() {
+        for (host in listOf("setContent", "ComposeViewport", "Window")) {
+            val prefix = "fun main() = $host {\n"
+            val input = prefix + "    App(\n        graph = AppGraph,\n    )\n}\n"
+            val expected = prefix + "    App(graph = AppGraph)\n}\n"
+            checkFormat(input, expected)
+            assertEquals(expected, checkCombined(input))
+        }
+        val nested = """
+            fun main() = application {
+                Window {
+                    App(
+                        graph = AppGraph,
+                    )
+                }
+            }
+        """.trimIndent() + "\n"
+        val expectedNested = nested.replace("App(\n            graph = AppGraph,\n        )", "App(graph = AppGraph)")
+        assertEquals(expectedNested, checkCombined(nested))
+        checkFormat(
+            "fun main() = application {\n    Window(\n        title = name,\n    )\n}",
+            "fun main() = application {\n    Window(title = name)\n}",
+        )
+        checkFormat(
+            "val ui: @Composable () -> Unit = {\n    content(\n        graph = graph,\n    )\n}",
+            "val ui: @Composable () -> Unit = {\n    content(graph = graph)\n}",
+        )
+        checkFormat(
+            "val ui: @Composable () -> Unit = {\n    Box {\n        show(\n            x = x,\n        )\n    }\n}",
+            "val ui: @Composable () -> Unit = {\n    Box {\n        show(x = x)\n    }\n}",
+        )
+        checkFormat(
+            "fun main() = host {\n    content(\n        x = x,\n    )\n}",
+            "fun main() = host {\n    content(x = x)\n}",
+        )
+    }
+
+    @Test
+    fun shortDriverExpressions() {
+        val result = checkCombined(
+            """
+            fun dispatch() {
+                if (timeout <=
+                    Duration.ZERO
+                ) {
+                    return
+                }
+                val result = if (allow(
+                        operation = KoreOperation.Back,
+                    )
+                ) {
+                    back()
+                } else {
+                    denied()
+                }
+                element = if (key == "type" &&
+                    routes.isNotEmpty()
+                ) {
+                    typeSchema(routes = routes)
+                } else {
+                    value
+                }
+            }
+
+            private fun visible(type: String): Boolean = destinations[type]?.let {
+                val driver = it["driver"]
+                driver != null
+            } ==
+                true
+
+            val destinations = modules
+                .flatMap {
+                    it.objects(
+                        key = "screens",
+                    )
+                }.associateBy { it.obj(key = "route")?.string(key = "type") }
+            """.trimIndent(),
+            setOf("kore:short-expression"),
+        )
+        assertTrue("if (timeout <= Duration.ZERO) {" in result, result)
+        assertTrue("if (allow(operation = KoreOperation.Back)) {" in result, result)
+        assertTrue("element = if (key == \"type\" && routes.isNotEmpty()) {" in result, result)
+        assertTrue("    driver != null\n} == true" in result, result)
+        assertTrue(".flatMap { it.objects(key = \"screens\") }" in result, result)
+    }
+
+    @Test
+    fun longSignatureKeepsExpressionTogether() {
+        val result = checkCombined(
+            """
+            class Driver {
+                private fun declaredIntents(route: String): List<JsonObject> = model(
+                    route = route,
+                )?.objects(key = "intents").orEmpty()
+            }
+            """.trimIndent(),
+        )
+        val body = "model(route = route)?.objects(key = \"intents\").orEmpty()"
+        assertTrue("List<JsonObject> =\n        $body" in result, result)
+    }
+
+    @Test
+    fun shortExpressionsRespectBoundaries() {
+        checkFormat("@A(\n    x = 1\n)\nclass C", "@A(x = 1)\nclass C")
+        checkFormat("val a = if (\n    ok\n) x else y", "val a = if (ok) x else y")
+        checkFormat("val a = f(\n    x = 1, // conservar\n)")
+        checkFormat("val a = f(\n    x = {\n        work()\n    },\n)")
+        checkFormat("val a = f(\n    x = \"\"\"uno\ndos\"\"\",\n)")
+        checkFormat("val a = a && // conservar\n    b")
+        checkFormat("val a = if (\n    /* conservar */ ok\n) x else y")
+        checkFormat(
+            "val a = run {\n    first()\n    f(\n        x = 1,\n    )\n}",
+            "val a = run {\n    first()\n    f(x = 1)\n}",
+        )
+        checkFormat("val a = value\n    ?: fallback", "val a = value ?: fallback")
+        checkFormat(
+            "@Composable fun Screen() = Box {\n    Text(\n        text = name,\n    )\n}",
+            "@Composable fun Screen() = Box {\n    Text(text = name)\n}",
+        )
+        checkFormat("val a = Box(\n    modifier = modifier\n        .a()\n        .b(),\n)")
+        checkFormat("class C(\n    val x: Int,\n)")
+        val name = "a".repeat(120 - "    if ( && ok) {".length)
+        val condition = "fun f() {\n    if ($name &&\n        ok\n    ) {\n        return\n    }\n}\n"
+        assertEquals(condition.replace("&&\n        ok\n    )", "&& ok)"), checkCombined(condition))
+        val longer = condition.replace(name, "${name}a")
+        assertEquals(longer, checkCombined(longer))
     }
 
     @Test

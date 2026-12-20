@@ -172,14 +172,10 @@ internal fun ChatBubble(
             )
             val density = LocalDensity.current
             val travelX = (
-                constraints.maxWidth - with(
-                    receiver = density,
-                ) { width.roundToPx() }
+                constraints.maxWidth - with(receiver = density) { width.roundToPx() }
             ).coerceAtLeast(minimumValue = 0).toFloat()
             val travelY = (
-                constraints.maxHeight - with(
-                    receiver = density,
-                ) { height.roundToPx() }
+                constraints.maxHeight - with(receiver = density) { height.roundToPx() }
             ).coerceAtLeast(minimumValue = 0).toFloat()
             var dragPosition by remember(
                 key1 = travelX,
@@ -287,8 +283,7 @@ internal fun ChatBubble(
                                         maximumValue = travelX,
                                     ),
                                     y = (
-                                        it.y +
-                                            delta.y
+                                        it.y + delta.y
                                     ).coerceIn(
                                         minimumValue = 0f,
                                         maximumValue = travelY,

@@ -122,9 +122,7 @@ class ClaudeClientTest {
             assertEquals(
                 expected = LlmResponse(
                     content = listOf(
-                        LlmBlock.Opaque(
-                            json = opaque,
-                        ),
+                        LlmBlock.Opaque(json = opaque),
                         LlmBlock.Text(text = "Voy"),
                         LlmBlock.ToolUse(
                             id = "t",

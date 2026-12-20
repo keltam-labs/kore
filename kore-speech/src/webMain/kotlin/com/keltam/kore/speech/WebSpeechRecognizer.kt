@@ -114,9 +114,7 @@ internal class WebSpeechRecognizer(
     override fun listen(languageTag: String): Flow<SpeechEvent> {
         requireLanguageTag(languageTag = languageTag)
         return callbackFlow<SpeechEvent> {
-            val availability = if (microphonePresent ==
-                false
-            ) {
+            val availability = if (microphonePresent == false) {
                 checkAvailability()
             } else {
                 this@WebSpeechRecognizer.availability

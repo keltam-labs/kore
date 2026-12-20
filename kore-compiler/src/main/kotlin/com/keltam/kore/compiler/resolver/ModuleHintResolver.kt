@@ -52,9 +52,7 @@ internal object ModuleHintResolver {
             destinations = hint
                 .strings(name = "destinationModules")
                 .zip(other = hint.strings(name = "destinationRoutes"))
-                .zip(
-                    other = hint.strings(name = "destinationTypes"),
-                ) { (module, route), type ->
+                .zip(other = hint.strings(name = "destinationTypes")) { (module, route), type ->
                     DestinationHint(
                         module = module,
                         route = route,

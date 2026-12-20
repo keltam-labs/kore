@@ -108,8 +108,7 @@ internal fun KSType.expandedType(substitutions: Map<KSTypeParameter, TypeName> =
         is KSTypeParameter -> substitutions[classifier]
         is KSTypeAlias -> {
             val arguments = arguments.map {
-                it.type?.resolve()?.expandedType(substitutions = substitutions)
-                    ?: return null
+                it.type?.resolve()?.expandedType(substitutions = substitutions) ?: return null
             }
             classifier.type.resolve().expandedType(
                 substitutions =

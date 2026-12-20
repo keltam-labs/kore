@@ -174,9 +174,7 @@ internal class RepositoryQueueResolver(
                 }
             }
             val marker = (
-                shared?.argument(
-                    name = "marker",
-                ) as? KSType
+                shared?.argument(name = "marker") as? KSType
             )?.declaration?.expandedDeclaration()?.qualifiedName?.asString()
             if (shared != null && marker == null) {
                 logger.error(

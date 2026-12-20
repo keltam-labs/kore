@@ -30,8 +30,7 @@ internal object DesignDeclarations {
         val components = declarations.filterIsInstance<KSFunctionDeclaration>().filter { function ->
             function.findAnnotation(fqn = "androidx.compose.runtime.Composable") != null &&
                 generateSequence<KSDeclaration>(seed = function) { it.parentDeclaration }.all {
-                    it.getVisibility() ==
-                        Visibility.PUBLIC
+                    it.getVisibility() == Visibility.PUBLIC
                 }
         }
         val componentNames = components.map { it.simpleName.asString() }.toSet()

@@ -13,10 +13,12 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"text/template"
 	"unicode"
+	"unicode/utf16"
 )
 
 //go:embed templates
@@ -28,11 +30,30 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"shortName":          shortName,
 	"htmlEscape":         html.EscapeString,
 	"quote":              kotlinString,
+	"namedCall":          namedCall,
 	"split":              strings.Fields,
 	"featurePackageName": featurePackageName,
 	"usecaseBase":        func(name string) string { return strings.TrimSuffix(name, "UC") },
 	"apiBase":            func(name string) string { return strings.TrimSuffix(name, "RemoteDS") },
 }).ParseFS(files, "templates/project/*.tmpl", "templates/component/*.tmpl"))
+
+// E1 separa dos o más argumentos. Para uno, short-expression mide la línea
+// completa (incluida la sangría y lo que sigue al cierre) en unidades UTF-16.
+func namedCall(limit int, prefix, tail string, args ...string) string {
+	args = slices.DeleteFunc(args, func(arg string) bool { return arg == "" })
+	if len(args) == 0 {
+		return prefix + "()" + tail
+	}
+	if len(args) == 1 {
+		line := prefix + "(" + args[0] + ")" + tail
+		if len(utf16.Encode([]rune(line))) <= limit {
+			return line
+		}
+	}
+	indent := prefix[:len(prefix)-len(strings.TrimLeft(prefix, " "))]
+	next := "\n" + indent + "    "
+	return prefix + "(" + next + strings.Join(args, ","+next) + ",\n" + indent + ")" + tail
+}
 
 func kotlinString(value string) string {
 	var result strings.Builder
@@ -70,6 +91,41 @@ type change struct {
 	replace       bool
 	remove        bool
 	generatedHash string
+}
+
+const defaultLineLength = 120
+
+// La CLI usa las secciones comunes de Kotlin de la raíz. ktlint resuelve
+// además los patrones por ruta y los archivos de cada subdirectorio.
+func kotlinLineLength(root string) int {
+	data, err := os.ReadFile(filepath.Join(root, ".editorconfig"))
+	if err != nil {
+		return defaultLineLength
+	}
+	limit := defaultLineLength
+	kotlin := false
+	for line := range strings.SplitSeq(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "[") {
+			switch line {
+			case "[*]", "[*.kt]", "[*.{kt,kts}]", "[*.{kts,kt}]":
+				kotlin = true
+			default:
+				kotlin = false
+			}
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if kotlin && ok && strings.EqualFold(strings.TrimSpace(key), "max_line_length") {
+			value = strings.TrimSpace(value)
+			if n, err := strconv.Atoi(value); err == nil && n > 0 {
+				limit = n
+			} else if strings.EqualFold(value, "unset") {
+				limit = defaultLineLength
+			}
+		}
+	}
+	return limit
 }
 
 type plan struct {

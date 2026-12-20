@@ -159,9 +159,7 @@ class KoreNavigationGuardsTest {
                     ),
                 )
                 results.add(
-                    element = withContext(
-                        context = Dispatchers.Default,
-                    ) {
+                    element = withContext(context = Dispatchers.Default) {
                         navigation.navigate(
                             type = "seccion",
                             json = "{}",

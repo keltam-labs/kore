@@ -58,9 +58,8 @@ public fun <S : UiState> ScreenPreview(
             uiState = uiState,
             substates = UiSubstatePreviewBuilder().apply(block = substates).substates.toMap(),
             intents = UiIntentPreviewBuilder<S>()
-                .apply(
-                    block = intents,
-                ).handlers
+                .apply(block = intents)
+                .handlers
                 .toMap() as Map<KClass<*>, PreviewIntentHandler>,
         )
     }

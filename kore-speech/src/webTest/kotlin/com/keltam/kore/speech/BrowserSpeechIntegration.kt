@@ -74,9 +74,7 @@ internal fun testBrowserRecognition(install: () -> BrowserSpeechFixture) = runTe
         assertEquals(
             expected = listOf(
                 SpeechEvent.Listening,
-                SpeechEvent.Partial(
-                    text = "Hol",
-                ),
+                SpeechEvent.Partial(text = "Hol"),
                 SpeechEvent.Final(text = "Hola."),
             ),
             actual = events,

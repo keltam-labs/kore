@@ -130,8 +130,7 @@ internal class RemoteDataSourceResolver(
                 function = member,
                 contract = declaration,
             )?.let {
-                member to
-                    it
+                member to it
             }
         }
         val functions = resolved.map { it.second }
@@ -186,8 +185,7 @@ internal class RemoteDataSourceResolver(
         val signature = function.asMemberOf(containing = contract.asStarProjectedType())
         val result = signature.returnType?.expandedType() as? ParameterizedTypeName
         if (result == null || result.isNullable || result.rawType != KoreNames.OUTPUT ||
-            result.typeArguments.size != 2 ||
-            result.typeArguments[1] != KoreNames.NETWORK_ERROR
+            result.typeArguments.size != 2 || result.typeArguments[1] != KoreNames.NETWORK_ERROR
         ) {
             return invalid(message = "debe devolver ${KoreNames.NETWORK_OUTPUT.simpleName}<T>")
         }
@@ -214,18 +212,13 @@ internal class RemoteDataSourceResolver(
                 return invalid(message = "@Url requiere un String o Url no nulo")
             }
             val httpName = (binding.argument(name = "name") as? String).orEmpty().ifEmpty { name }
-            if (kind == Kind.HEADER &&
-                !headerName.matches(input = httpName)
-            ) {
+            if (kind == Kind.HEADER && !headerName.matches(input = httpName)) {
                 return invalid(message = "@Header tiene un nombre inválido: $httpName")
             }
             val repeated = kind == Kind.QUERY &&
                 type.rawClass()?.canonicalName?.let {
-                    classNamed(
-                        name = it,
-                    )?.isOrExtends(qualifiedName = "kotlin.collections.Iterable")
-                } ==
-                true
+                    classNamed(name = it)?.isOrExtends(qualifiedName = "kotlin.collections.Iterable")
+                } == true
             RemoteParameterSpec(
                 parameter = ParameterSpec
                     .builder(
@@ -285,9 +278,8 @@ internal class RemoteDataSourceResolver(
         }
 
         val headers = function
-            .findAnnotation(
-                fqn = KoreNames.HTTP_HEADERS,
-            )?.strings(name = "value")
+            .findAnnotation(fqn = KoreNames.HTTP_HEADERS)
+            ?.strings(name = "value")
             .orEmpty()
             .map { header ->
                 val name = header.substringBefore(delimiter = ':')
@@ -310,9 +302,7 @@ internal class RemoteDataSourceResolver(
         } else {
             mappers.filter { it.receiver == body.copy(nullable = false) && isSerializable(type = it.result) }
         }
-        if (matchingBody.size >
-            1
-        ) {
+        if (matchingBody.size > 1) {
             return invalid(
                 message = "tiene un @DtoMapper de cuerpo ambiguo: ${matchingBody.joinToString { it.signature }}",
             )
@@ -328,9 +318,7 @@ internal class RemoteDataSourceResolver(
             )
         }
 
-        val response = if (payload ==
-            UNIT
-        ) {
+        val response = if (payload == UNIT) {
             null
         } else {
             response(

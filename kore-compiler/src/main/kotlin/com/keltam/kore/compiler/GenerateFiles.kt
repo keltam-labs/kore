@@ -80,8 +80,7 @@ internal fun ProcessorRound.generateFiles(
     }
     val substates = KoreSpecResolver.substates(declarations = localClasses)
     val sources: List<KSFile> = (
-        listOfNotNull(element = entryPoint?.declaration?.containingFile) +
-            viewModels.flatMap { it.files } +
+        listOfNotNull(element = entryPoint?.declaration?.containingFile) + viewModels.flatMap { it.files } +
             screens.mapNotNull { it.function.containingFile } +
             navigationBindings.mapNotNull { it.implementation.containingFile } +
             httpClients.mapNotNull { it.declaration.containingFile } +
@@ -93,9 +92,8 @@ internal fun ProcessorRound.generateFiles(
     )
     repositories.mapNotNull { it.spec.queued }.forEach { queued ->
         QueuedRepositoryGenerator
-            .generate(
-                spec = queued,
-            ).writeTo(
+            .generate(spec = queued)
+            .writeTo(
                 codeGenerator = codeGenerator,
                 dependencies = dependencies,
             )
@@ -150,12 +148,9 @@ internal fun ProcessorRound.generateFiles(
                 NavigationBindings.publicKeysInGraphPackages(
                     resolver = resolver,
                     screens = screens,
-                ) +
-                    screens.flatMap { listOfNotNull(it.shell, it.transition) + it.guards } +
+                ) + screens.flatMap { listOfNotNull(it.shell, it.transition) + it.guards } +
                     graph.dependencyKeys.mapNotNull {
-                        resolver.getClassDeclarationByName(
-                            name = resolver.getKSNameFromString(name = it),
-                        )
+                        resolver.getClassDeclarationByName(name = resolver.getKSNameFromString(name = it))
                     }
             } else {
                 emptyList()
