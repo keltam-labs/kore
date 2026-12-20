@@ -537,13 +537,6 @@ func (g *generator) test(m model, class, template string) {
 }
 
 func (g *generator) usecase(m model) {
-	if m.Params || m.Result {
-		fixture := g.ensureFixture(m)
-		fixture.Params, fixture.Result, fixture.Example = m.Params, m.Result, m.Example
-		dir := "features/" + m.Feature
-		g.insert(dir+"/domain/build.gradle.kts", "// kore:test-dependencies", fmt.Sprintf(`implementation(project(":features:%s:fixture"))`, m.Feature))
-		g.kotlin(dir+"/fixture", "commonMain", m.Name+"Fixture", "usecase-fixture", fixture)
-	}
 	m.Package += ".usecase"
 	m.Name += "UC"
 	g.component(m, "usecase")

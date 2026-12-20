@@ -361,7 +361,9 @@ Lo que conviene saber del runtime:
 Kore aplica Mokkery por defecto con Kotlin 2.5.x. Con otra versión avisa una vez por build y lo omite.
 Para los tests unitarios de apps con Kotlin integrado de AGP 9, declara
 `id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false` en el bloque `plugins` de la raíz.
-La CLI genera builders de datos en `fixture`. Los tests usan ViewModels y casos de uso reales con mocks de las interfaces externas.
+El módulo `fixture` reúne los builders de modelos que comparten los tests de `data` y `ui`.
+Los builders de `Params` y `Result` de cada caso de uso viven junto a su test en `commonTest` de `domain`.
+Los tests usan ViewModels y casos de uso reales con mocks de las interfaces externas.
 
 Para probar los ViewModels está `com.keltam.kore:kore-test`. `runKoreTest { }` instala en
 `KoreDispatchers.provider` un dispatcher de test en `main`, y con él Kore no toca `Dispatchers.Main`, así que no hace

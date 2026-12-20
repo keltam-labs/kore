@@ -1198,3 +1198,65 @@ func TestRegenerateUseCaseWithBuilders(t *testing.T) {
 		t.Fatal("new test no reproduce el test con los builders de GuardarUC")
 	}
 }
+
+func TestForceUseCaseChangesBuildersWithFlags(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	const fixture = "features/notes/fixture/build.gradle.kts"
+	put(t, root, fixture, "// Configuración manual\n")
+	const domain = "features/notes/domain/"
+	if bytes.Contains(read(t, root, domain+"build.gradle.kts"), []byte(":notes:fixture")) {
+		t.Fatal("domain depende de fixture")
+	}
+	const pkg = "/kotlin/com/ejemplo/notas/features/notes/domain/usecase/"
+	main := domain + "src/commonMain" + pkg + "GuardarUC.kt"
+	test := domain + "src/commonTest" + pkg + "GuardarUCTest.kt"
+	for i, flags := range [][]string{{"--params", "--result"}, {}, {"--params", "--result"}, {"--params"}, {"--result"}} {
+		args := []string{"new", "usecase", "notes", "Guardar"}
+		if i > 0 {
+			args = append(args, "--force")
+		}
+		report := invoke(t, root, append(args, flags...)...)
+		if files := append(report.Created, report.Modified...); !slices.Equal(files, []string{main, test}) {
+			t.Fatalf("%v: archivos inesperados %v", flags, files)
+		}
+		source, tests := string(read(t, root, main)), string(read(t, root, test))
+		for _, kind := range []string{"Params", "Result"} {
+			want := slices.Contains(flags, "--"+strings.ToLower(kind))
+			builder := "buildGuardar" + kind
+			if strings.Contains(source, "data class "+kind) != want ||
+				strings.Contains(tests, "private fun "+builder+"(") != want ||
+				strings.Contains(tests, builder+"()") != want ||
+				strings.Contains(tests, "GuardarUC."+kind) != want {
+				t.Fatalf("%v: el caso de uso y el test no concuerdan para %s", flags, kind)
+			}
+		}
+	}
+}
+
+func TestRepositoryStoreNamesInEitherOrder(t *testing.T) {
+	for _, names := range [][]string{{"Perfil", "MemoryPerfil"}, {"MemoryPerfil", "Perfil"}} {
+		t.Run(names[0], func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root)
+			invoke(t, root, "new", "feature", "perfil")
+			for _, name := range names {
+				invoke(t, root, "new", "repository", "perfil", name)
+			}
+			const dir = "features/perfil/data/src/commonMain/kotlin/com/ejemplo/notas/features/perfil/data/repository/"
+			for _, name := range names {
+				source := string(read(t, root, dir+name+"RepositoryImpl.kt"))
+				store := name + "Store"
+				for _, want := range []string{
+					"interface " + store + " {",
+					"@Single(binds = [" + store + "::class])",
+					"class " + store + "Impl : " + store + " {",
+				} {
+					if !strings.Contains(source, want) {
+						t.Errorf("falta %q en %sRepositoryImpl", want, name)
+					}
+				}
+			}
+		})
+	}
+}

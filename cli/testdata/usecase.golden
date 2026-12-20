@@ -1,5 +1,5 @@
-Creados: 4
-Modificados: 2
+Creados: 2
+Modificados: 0
 === features/mi-perfil/domain/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/domain/usecase/GuardarUC.kt ===
 @file:Suppress("ktlint:standard:package-name")
 
@@ -27,8 +27,6 @@ class GuardarUC {
 
 package com.ejemplo.notas.features.mi_perfil.domain.usecase
 
-import com.ejemplo.notas.features.mi_perfil.fixture.buildGuardarParams
-import com.ejemplo.notas.features.mi_perfil.fixture.buildGuardarResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -45,179 +43,7 @@ class GuardarUCTest {
         )
     }
 }
-=== features/mi-perfil/fixture/build.gradle.kts ===
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
-plugins {
-    alias(libs.plugins.kotlin.multiplatform)
-    alias(libs.plugins.android.kotlin.multiplatform.library)
-}
+private fun buildGuardarParams(text: String = " Listo "): GuardarUC.Params = GuardarUC.Params(text = text)
 
-val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
-
-kotlin {
-    jvmToolchain(jdkVersion = 17)
-
-    android {
-        namespace = "com.ejemplo.notas.features.mi_perfil.fixture"
-        compileSdk {
-            version = release(
-                version = libs.versions.android.compileSdk
-                    .get()
-                    .toInt(),
-            ) {
-                minorApiLevel = libs.versions.android.compileSdkMinor
-                    .get()
-                    .toInt()
-            }
-        }
-        minSdk = libs.versions.android.minSdk
-            .get()
-            .toInt()
-    }
-    if (iosEnabled) {
-        iosArm64()
-        iosSimulatorArm64()
-    }
-    jvm(name = "desktop")
-    js {
-        browser {
-        }
-    }
-    @OptIn(ExperimentalWasmDsl::class)
-    wasmJs {
-        browser {
-        }
-    }
-    sourceSets {
-        commonMain.dependencies {
-            implementation(project(":features:mi-perfil:domain"))
-            implementation(libs.kore.output)
-        }
-    }
-}
-=== features/mi-perfil/fixture/src/commonMain/kotlin/com/ejemplo/notas/features/mi_perfil/fixture/GuardarFixture.kt ===
-@file:Suppress("ktlint:standard:package-name")
-
-package com.ejemplo.notas.features.mi_perfil.fixture
-
-import com.ejemplo.notas.features.mi_perfil.domain.usecase.GuardarUC
-
-fun buildGuardarParams(text: String = " Listo "): GuardarUC.Params {
-    return GuardarUC.Params(text = text)
-}
-
-fun buildGuardarResult(text: String = "Listo"): GuardarUC.Result {
-    return GuardarUC.Result(text = text)
-}
-=== features/mi-perfil/domain/build.gradle.kts ===
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
-
-plugins {
-    alias(libs.plugins.kotlin.multiplatform)
-    alias(libs.plugins.android.kotlin.multiplatform.library)
-    alias(libs.plugins.ksp)
-    alias(libs.plugins.kore)
-}
-
-val iosEnabled = providers.gradleProperty("kore.ios").orNull != "false"
-
-kotlin {
-    jvmToolchain(jdkVersion = 17)
-
-    android {
-        namespace = "com.ejemplo.notas.features.mi_perfil.domain"
-        compileSdk {
-            version = release(
-                version = libs.versions.android.compileSdk
-                    .get()
-                    .toInt(),
-            ) {
-                minorApiLevel = libs.versions.android.compileSdkMinor
-                    .get()
-                    .toInt()
-            }
-        }
-        minSdk = libs.versions.android.minSdk
-            .get()
-            .toInt()
-        withHostTest {}
-    }
-    if (iosEnabled) {
-        iosArm64()
-        iosSimulatorArm64()
-    }
-    jvm(name = "desktop")
-    js {
-        browser {
-        }
-    }
-    @OptIn(ExperimentalWasmDsl::class)
-    wasmJs {
-        browser {
-        }
-    }
-    sourceSets {
-        commonTest.dependencies {
-            implementation(libs.kotlin.test)
-            implementation(libs.kotlinx.coroutines.test)
-            implementation(project(":features:mi-perfil:fixture"))
-            // kore:test-dependencies
-        }
-    }
-}
-=== settings.gradle.kts ===
-pluginManagement {
-    repositories {
-        google()
-        mavenCentral()
-        gradlePluginPortal()
-        maven("https://maven.pkg.github.com/keltam-labs/kore") {
-            content { includeGroup("com.keltam.kore") }
-            credentials {
-                if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
-                    username = providers.environmentVariable("KORE_PACKAGES_USER").orNull
-                    password = providers.environmentVariable("KORE_PACKAGES_TOKEN").orNull
-                } else {
-                    username = providers.gradleProperty("keltam.gpr.user").orNull
-                    password = providers.gradleProperty("keltam.gpr.token").orNull
-                }
-            }
-        }
-    }
-}
-
-plugins {
-    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
-}
-
-dependencyResolutionManagement {
-    repositories {
-        google()
-        mavenCentral()
-        maven("https://maven.pkg.github.com/keltam-labs/kore") {
-            content { includeGroup("com.keltam.kore") }
-            credentials {
-                if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
-                    username = providers.environmentVariable("KORE_PACKAGES_USER").orNull
-                    password = providers.environmentVariable("KORE_PACKAGES_TOKEN").orNull
-                } else {
-                    username = providers.gradleProperty("keltam.gpr.user").orNull
-                    password = providers.gradleProperty("keltam.gpr.token").orNull
-                }
-            }
-        }
-    }
-}
-
-rootProject.name = "Notas"
-include(":apps:main", ":apps:main:androidApp", ":core:network", ":navigation:routes")
-include(":features:notes:domain")
-include(":features:notes:data")
-include(":features:notes:ui")
-include(":features:notes:fixture")
-include(":features:mi-perfil:domain")
-include(":features:mi-perfil:data")
-include(":features:mi-perfil:ui")
-include(":features:mi-perfil:fixture")
-// kore:features
+private fun buildGuardarResult(text: String = "Listo"): GuardarUC.Result = GuardarUC.Result(text = text)

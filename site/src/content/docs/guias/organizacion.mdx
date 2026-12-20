@@ -43,7 +43,8 @@ del plugin de Kore y de las dependencias de `gradle/libs.versions.toml`. La vers
 se fija en `gradle/wrapper/gradle-wrapper.properties`.
 
 `apps/main` reúne las features, arranca Kore y aloja el `NavHost`. Cada capa de una feature es
-un proyecto Gradle. `fixture` es opcional y comparte solo builders de datos entre tests.
+un proyecto Gradle. El módulo opcional `fixture` comparte builders de modelos entre los tests de `data` y `ui`.
+Los builders de `Params` y `Result` van junto al test del caso de uso en `commonTest` de `domain`.
 
 ## Cuándo crear una feature
 

@@ -11,8 +11,11 @@ dependencia equivalente de tu catálogo. `kore-test` trae `kotlinx-coroutines-te
 Con Kotlin 2.5.x, Kore aplica Mokkery 3.7.0 a los tests de KMP, JVM y Android. El tipo bajo prueba
 y los casos de uso son reales. Sustituye por mocks los repositorios, fuentes de datos y servicios
 que consumes por interfaz. En un caso de uso comprueba el resultado de `invoke` y las llamadas al
-repositorio. Prueba los mappers como funciones puras. Reserva `fixture` para builders de modelos
-con valores por defecto, como `buildNote(text = "Regar")`.
+repositorio. Prueba los mappers como funciones puras.
+
+El módulo `fixture` reúne los builders de modelos que comparten los tests de `data` y `ui`.
+Los builders de `Params` y `Result` de cada caso de uso viven junto a su test en `commonTest` de `domain`.
+Puedes sobrescribir los valores por defecto, como en `buildNote(text = "Regar")`.
 
 ## Probar el mismo dispatch que usa Koin
 

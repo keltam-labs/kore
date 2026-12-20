@@ -13,7 +13,9 @@ Para probar un ViewModel, construye sus casos de uso reales e inyecta los mocks 
 Para probar un caso de uso, llama a su único `invoke` y comprueba el resultado y las llamadas al repositorio.
 Para probar un repositorio, sustituye sus fuentes. Los mappers son funciones puras y se prueban sin mocks.
 
-El módulo `fixture` comparte solo builders de datos. Cada función da valores por defecto que el test puede
+El módulo `fixture` reúne los builders de modelos que comparten los tests de `data` y `ui`.
+Los builders de `Params` y `Result` de cada caso de uso viven junto a su test en `commonTest` de `domain`.
+Cada función da valores por defecto que el test puede
 sobrescribir, por ejemplo `buildNote(text = "Regar")`. El mock se crea en el test que define su comportamiento.
 
 ## Probar la pantalla

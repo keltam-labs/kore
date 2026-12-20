@@ -58,10 +58,12 @@ ni registros en el proyecto, incluso con `--force`.
 Si falla una escritura y Kore detecta cambios ajenos al intentar revertirla, el error enumera las
 rutas que dejó intactas. Con `--json`, también aparecen en la lista `rollbackSkipped`.
 
-`new usecase` genera en `fixture` los builders de los tipos que pidas con `--params` y `--result`.
+`new usecase` genera los builders de `--params` y `--result` en el archivo del test, en `commonTest` de `domain`.
+Al regenerar con `--force`, solo quedan los builders de los tipos solicitados.
 
-`new repository` genera el contrato, la implementación con su almacén, un builder de datos en
-`fixture` y un test con Mokkery. La prueba usa el repositorio real y sustituye el almacén por un mock.
+`new repository` genera el contrato, la implementación con su almacén y un test con Mokkery.
+La prueba usa el repositorio real y sustituye el almacén por un mock. El builder de modelos que comparten
+los tests de `data` y `ui` se genera en `fixture`.
 `new test` regenera el test de un componente generado. Para una clase propia con una anotación
 compatible, deja un test ignorado con los pasos correspondientes al tipo. Completa el escenario
 con las dependencias de tu clase y quita `@Ignore`. Consulta `kore --help` para ver todos los comandos.

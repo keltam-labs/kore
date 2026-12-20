@@ -6,8 +6,6 @@ import dev.mokkery.everySuspend
 import dev.mokkery.mock
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
-{{end}}{{if .Params}}import {{.FeaturePackage}}.fixture.build{{usecaseBase .Name}}Params
-{{end}}{{if .Result}}import {{.FeaturePackage}}.fixture.build{{usecaseBase .Name}}Result
 {{end}}import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -40,3 +38,17 @@ class {{.Name}}Test {
     }
     {{end}}
 }
+{{if .Params}}
+{{/* ktlint usa cuerpo de expresión y lo une a la firma siempre que quepa. */ -}}
+{{$signature := printf "private fun build%sParams(text: String = \"%s\"): %s.Params =" (usecaseBase .Name) (or (and .Example "Comprar pan") " Listo ") .Name -}}
+{{$call := printf "%s.Params(text = text)" .Name -}}
+{{if gt (len (printf "%s %s" $signature $call)) 120}}{{$signature}}
+    {{$call}}
+{{else}}{{$signature}} {{$call}}
+{{end}}{{end}}{{if .Result}}
+{{$signature := printf "private fun build%sResult(text: String%s = \"%s\"): %s.Result =" (usecaseBase .Name) (or (and .Example "?") "") (or (and .Example "Comprar pan") "Listo") .Name -}}
+{{$call := printf "%s.Result(text = text)" .Name -}}
+{{if gt (len (printf "%s %s" $signature $call)) 120}}{{$signature}}
+    {{$call}}
+{{else}}{{$signature}} {{$call}}
+{{end}}{{end -}}
