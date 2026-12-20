@@ -1,0 +1,76 @@
+---
+title: Arquitectura MVI verificada al compilar
+description: Framework MVI para Kotlin y Compose Multiplatform con generación y reglas de compilación para agentes.
+template: splash
+pagefind: false
+hero: {}
+---
+
+import { Card, CardGrid, Code, LinkButton } from '@astrojs/starlight/components';
+import Section from '../../../components/home/Section.astro';
+
+export const invalidUseCase = [
+  'package app.products',
+  '',
+  'import com.keltam.kore.UseCase',
+  '',
+  '@UseCase',
+  'class Read {',
+  '    operator fun invoke() {}',
+  '}',
+].join('\n');
+
+<Section eyebrow="Validación" title="Una regla escrita también tiene que pasar el build" id="validacion">
+
+Un `AGENTS.md` orienta al agente, pero su contenido puede perderse entre cambios y sesiones. Kore comprueba la regla
+en cada compilación. Por ejemplo, una clase con `@UseCase` debe llevar el sufijo `UC`.
+
+<div class="portal-pair">
+  <Code lang="kotlin" title="Entrada" code={invalidUseCase} />
+  <Code lang="text" title="Diagnóstico" code={'[Kore] @UseCase app.products.Read must be named <Base>UC'} wrap />
+</div>
+
+Renombra la clase a `ReadUC`. Consulta la [regla kore-e7c78b507995](/kore/es/reference/errors/#kore-e7c78b507995).
+
+</Section>
+
+<Section eyebrow="Pilares" title="Qué hace Kore en el proyecto" id="pilares">
+
+<CardGrid>
+  <Card title="Generación con KSP">
+    Declara intents, acciones y contratos. El código repetitivo se genera durante el build y el IDE lo resuelve.
+  </Card>
+  <Card title="Reglas de compilación">
+    El plugin y KSP comprueban nombres, límites de capas y contratos antes de ejecutar la app.
+  </Card>
+  <Card title="CLI y MCP">
+    La CLI escribe los módulos en sus carpetas. Con el MCP, el agente consulta el spec y el índice del proyecto.
+  </Card>
+</CardGrid>
+
+</Section>
+
+<Section eyebrow="Flujo" title="Del pedido al build" id="flujo">
+
+<ol class="portal-flow" role="list">
+  <li><strong>Persona</strong><p>Pide una feature de perfil.</p></li>
+  <li><strong>Agente</strong><p>Consulta el proyecto con el MCP o usa la CLI directamente.</p></li>
+  <li><strong>CLI</strong><p><code>kore new feature perfil</code> crea los módulos y los registra.</p></li>
+  <li><strong>Compilador</strong><p>Gradle y KSP comprueban la estructura y los contratos.</p></li>
+</ol>
+
+[Cómo se ve un ViewModel mínimo](/kore/es/sample/)
+
+</Section>
+
+<Section eyebrow="Empezar" title="Crea un proyecto y compila tu primera feature" id="empezar">
+
+<div class="portal-cta">
+  <div>
+    <p>Configura primero el acceso privado. El inicio rápido incluye las credenciales y la conexión al MCP.</p>
+    <LinkButton href="/kore/es/quickstart/" icon="right-arrow">Ir al inicio rápido</LinkButton>
+  </div>
+  <Code lang="sh" title="Instalar la CLI" code="go install github.com/keltam-labs/kore/cli/cmd/kore@v0.2.0" wrap />
+</div>
+
+</Section>

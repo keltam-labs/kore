@@ -452,7 +452,7 @@ It has no value, type or context parameters and cannot suspend. Kore compares co
   so the client's ContentNegotiation plugin handles them as a JSON string and byte array respectively.
 - DTO mapper failures produce `NetworkError.Serialization`. Cancellation propagates. If the cause chain
   contains an `Error`, Kore rethrows the original exception unless that `Error` wraps a rejected `fetch`
-  on Web. See [Results and errors](https://docs.keltam.com/kore/guias/red/#resultados-y-errores).
+  on Web. See [Results and errors](https://docs.keltam.com/kore/guides/networking/#results-and-errors).
 
 | Message | Fix |
 |---|---|

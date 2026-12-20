@@ -1,0 +1,64 @@
+---
+title: Result
+description: Model data and failures with Output in the repository, use case and ViewModel.
+---
+
+`Output<T, E>` is a sealed type in `com.keltam.kore.output`. An operation returns
+`Output.Success(data = data)` with a value of type `T` or `Output.Failure(error = error)` with a value
+of type `E`. Define the error type according to the repository contract.
+
+| Operation | Effect |
+|---|---|
+| `isSuccess()`, `isFailure()` | Check the variant and allow access to `data` or `error` through a smart cast. |
+| `getOrNull()`, `errorOrNull()` | Extract the data or error. Return `null` for the other variant. For nullable data, distinguish the variant with `isSuccess()` or `when`. |
+| `onSuccess { … }`, `onFailure { … }` | Run an action on the matching variant and return the same result. |
+| `onFailure(type = Type::class) { … }` | Runs the action if the error has the specified type. Preserves the result type when chaining. |
+| `map`, `mapFailure` | Transform the data or error, respectively. |
+| `mapEach` | Transforms each element of an `Output<List<T>, E>`. |
+| `flatMap` | Chains another operation that returns `Output` with the same error type. |
+| `fold` | Returns a value from either variant. |
+| `toUnit()` | Discards the data on success and keeps the error on failure. |
+
+## From the repository to the UI
+
+The repository translates HTTP failures into the app’s error type. The use case converts the note
+into the operation’s result. The ViewModel updates the state or shows the notification.
+
+```kotlin
+enum class NotesError { Unavailable }
+
+interface NotesRepository {
+    suspend fun add(text: String): Output<Note, NotesError>
+}
+
+@Repository
+class NotesRepositoryImpl(
+    private val remote: NotesRemoteDS,
+) : NotesRepository {
+    override suspend fun add(text: String): Output<Note, NotesError> =
+        remote.add(draft = DraftNote(text = text)).mapFailure { NotesError.Unavailable }
+}
+
+data class AddNoteResult(
+    val note: Note,
+)
+
+@UseCase
+class AddNoteUC(
+    private val repository: NotesRepository,
+) {
+    suspend operator fun invoke(text: String): Output<AddNoteResult, NotesError> =
+        repository.add(text = text.trim()).map(::AddNoteResult)
+}
+```
+
+```kotlin
+@Action(NotesIntent.Add::class)
+suspend fun add(intent: NotesIntent.Add) {
+    addNote(text = intent.text)
+        .onSuccess { result -> setUiState { copy(notes = notes + result.note) } }
+        .onFailure { SaveError(message = "Could not save the note").enableOrReplace() }
+}
+```
+
+See [Networking](/kore/guides/networking/) for the failures an HTTP source returns.

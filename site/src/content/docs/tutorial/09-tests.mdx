@@ -1,6 +1,6 @@
 ---
-title: Pruebas
-description: Prueba efectos y temporizadores con tiempo virtual y comprueba la navegación en Compose.
+title: Tests
+description: Test effects and timers with virtual time and check navigation in Compose.
 ---
 
 import Checkpoint from '../../../components/Checkpoint.astro';
@@ -13,31 +13,31 @@ import TutorialCode from '../../../components/TutorialCode.astro';
 
 export const step = '09-tests';
 
-Prueba el efecto de foco y el tiempo de vida del snackbar.
+Test the focus effect and the lifetime of the snackbar.
 
-## Controla el reloj
+## Control the clock
 
-`runKoreTest` instala un dispatcher de prueba. El test conecta el despacho generado,
-envía los intents y observa `FocusDraft` y `Notice`.
+`runKoreTest` installs a test dispatcher. The test connects the generated dispatch code,
+sends the intents and observes `FocusDraft` and `Notice`.
 
 <TutorialCode step={step} file="app/src/test/kotlin/SnackbarTest.kt" lines={[19, 56]} />
 
-`advanceTimeBy` mueve el reloj virtual. A los 2 999 ms el aviso sigue abierto.
-`runCurrent()` ejecuta el vencimiento al llegar a los 3 000 ms.
+`advanceTimeBy` moves the virtual clock. At 2,999 ms the notification is still open.
+`runCurrent()` runs the expiration task at 3,000 ms.
 
-La prueba del escenario de señales también recoge las órdenes del ViewModel.
-`assertNavigated(route = RefreshRoute)` comprueba la apertura y `assertBack()` comprueba la vuelta.
-Consulta [Pruebas unitarias, de UI y de integración](/kore/guias/pruebas/#navegación).
+The signal scenario test also collects the ViewModel’s commands.
+`assertNavigated(route = RefreshRoute)` checks that the screen opens and `assertBack()` checks the return.
+See [Unit, UI and integration tests](/kore/guides/testing/#navigation).
 
-Este ViewModel guarda las tareas en su estado. En [Capas](/kore/tutorial/10-capas/) aparece
-la interfaz del repositorio y el test usa Mokkery para controlar sus respuestas. El ViewModel
-y el caso de uso siguen siendo reales.
+This ViewModel stores tasks in its state. [Layers](/kore/tutorial/10-layers/) introduces
+the repository interface and the test uses Mokkery to control its responses. The ViewModel
+and use case remain real.
 
-## Comprueba el destino visible
+## Check the visible destination
 
-`TasksScreenTest` monta la app con el registro generado. El botón lleva el tag `tasks.refresh`,
-definido en `TasksTags` junto a la pantalla. Tras el clic, el test espera al destino y comprueba su texto.
-`@AfterTest` cierra Koin.
+`TasksScreenTest` mounts the app with the generated registry. The button carries the `tasks.refresh` tag,
+defined in `TasksTags` alongside the screen. After the click, the test waits for the destination and checks its text.
+`@AfterTest` closes Koin.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksApp.kt" excerpt={{ from: '@Composable', through: '}' }} />
 
@@ -47,27 +47,27 @@ definido en `TasksTags` junto a la pantalla. Tras el clic, el test espera al des
 
 <TutorialCode step={step} file="app/src/test/kotlin/TasksScreenTest.kt" lines={[23, 37]} />
 
-## Pruébalo
+## Try it
 
-Compara `add`, `notice-pending` y `notice-expires`. En los dos últimos eventos el reloj avanza sin enviar otro intent.
+Compare `add`, `notice-pending` and `notice-expires`. In the last two events the clock advances without sending another intent.
 
 <MviTimeline step={step} />
 
-## Archivos del proyecto
+## Project files
 
 <StepFiles step={step} />
 
-## Punto de control
+## Checkpoint
 
 <Checkpoint command="./gradlew -p site/tutorial/09-tests -Pkore.ios=false :app:test">
-  La prueba comprueba el efecto de foco, el aviso antes del plazo y su cierre justo al vencer. La prueba de UI abre la sincronización.
+  The test checks the focus effect, the notification before the deadline and its dismissal at expiration. The UI test opens Sync.
 </Checkpoint>
 
 <Quiz
-  question="¿Qué ejecuta las tareas programadas para el instante exacto al que acabas de avanzar?"
+  question="What runs tasks scheduled for the exact instant you just advanced to?"
   options={["runCurrent()", "collectUiEffects()", "bindKoreIntents()"]}
   answer={0}
-  explanation="advanceTimeBy mueve el reloj hasta el límite y runCurrent ejecuta lo pendiente en ese instante."
+  explanation="advanceTimeBy moves the clock to the deadline and runCurrent runs the tasks due at that instant."
 />
 
 <StepProgress step={step} />

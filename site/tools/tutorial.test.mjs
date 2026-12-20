@@ -10,14 +10,15 @@ test('tutorial pages point to their Gradle projects and recordings', async () =>
 	assert.deepEqual(Object.keys(tutorialRecordings), projects);
 	assert.deepEqual((await readdir(new URL('../src/data/recordings/', import.meta.url))).sort(),
 		projects.map((slug) => `${slug}.json`));
-	for (const { slug, pageSlug, id } of tutorialSteps) {
+	for (const { slug, id } of tutorialSteps) {
 		const settings = await readFile(new URL(`../tutorial/${slug}/settings.gradle.kts`, import.meta.url), 'utf8');
 		assert.ok(settings.includes(`rootProject.name = "${slug}"`));
-		const page = await readFile(new URL(`../src/content/docs/tutorial/${pageSlug}.mdx`, import.meta.url), 'utf8');
-		assert.ok(page.includes(`export const step = '${slug}'`));
-		assert.ok(page.includes(`-p site/tutorial/${slug} `));
-		assert.equal(stepFromPath(`/kore/tutorial/${pageSlug}/`), id);
-		assert.equal(stepFromPath(`/kore/tutorial/${slug}/`), id);
+		for (const prefix of ['', 'es/']) {
+			const page = await readFile(new URL(`../src/content/docs/${prefix}tutorial/${slug}.mdx`, import.meta.url), 'utf8');
+			assert.ok(page.includes(`export const step = '${slug}'`));
+			assert.ok(page.includes(`-p site/tutorial/${slug} `));
+			assert.equal(stepFromPath(`/kore/${prefix}tutorial/${slug}/`), id);
+		}
 	}
 });
 

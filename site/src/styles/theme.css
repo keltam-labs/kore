@@ -1,11 +1,11 @@
-/* Paleta del isotipo de Kore, con tonos de texto y controles para ambos temas. */
+/* Kore logo colors with text and controls for both themes. */
 :root {
 	--sl-font: 'Inter Variable', 'Inter', system-ui, sans-serif;
 	--sl-font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
 
 	--kore-coral: #ff5a36;
 
-	/* Tema oscuro */
+	/* Dark theme */
 	--sl-color-white: #ffffff;
 	--sl-color-gray-1: #e8ecf5;
 	--sl-color-gray-2: #c5c9e0;
@@ -90,7 +90,7 @@
 
 }
 
-/* ---------- Base ---------- */
+/* Base */
 
 html {
 	font-feature-settings: 'cv11', 'ss01';
@@ -121,7 +121,7 @@ body {
 	outline-offset: 2px;
 }
 
-/* ---------- Cabecera ---------- */
+/* Header */
 
 .header {
 	backdrop-filter: saturate(160%) blur(14px);
@@ -149,7 +149,7 @@ starlight-theme-select label {
 	--pagefind-ui-border: var(--kore-control-border);
 }
 
-/* ---------- Sidebar ---------- */
+/* Sidebar */
 
 nav.sidebar .top-level > li > details > summary .large {
 	font-size: var(--sl-text-xs);
@@ -185,7 +185,7 @@ nav.sidebar a[aria-current='page']:focus {
 	box-shadow: inset 2px 0 0 var(--sl-color-accent);
 }
 
-/* Pasos completados del tutorial (los marca overrides/Sidebar.astro) */
+/* Completed tutorial steps marked by overrides/Sidebar.astro */
 nav.sidebar a[data-kore-done] > span:first-child::after {
 	content: '';
 	display: inline-block;
@@ -198,7 +198,7 @@ nav.sidebar a[data-kore-done] > span:first-child::after {
 	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.2-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4-7 7Z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-/* ---------- Contenido ---------- */
+/* Content */
 
 .sl-markdown-content h2 {
 	letter-spacing: -0.02em;
@@ -264,7 +264,7 @@ nav.sidebar a[data-kore-done] > span:first-child::after {
 	border-inline-start-width: 3px;
 }
 
-/* Tarjetas de Starlight */
+/* Starlight cards */
 .card {
 	border-radius: var(--kore-radius) !important;
 	border: 1px solid transparent !important;
@@ -273,7 +273,7 @@ nav.sidebar a[data-kore-done] > span:first-child::after {
 		var(--kore-gradient-border) border-box !important;
 }
 
-/* Botones */
+/* Buttons */
 .sl-link-button.primary {
 	background: var(--kore-gradient-button);
 	border: 0;
@@ -297,7 +297,7 @@ nav.sidebar a[data-kore-done] > span:first-child::after {
 	border-color: var(--sl-color-accent);
 }
 
-/* Paginación del pie */
+/* Footer pagination */
 .pagination-links a {
 	border-radius: var(--kore-radius-sm) !important;
 	border-color: var(--kore-border) !important;
@@ -309,7 +309,7 @@ nav.sidebar a[data-kore-done] > span:first-child::after {
 	border-color: var(--sl-color-accent) !important;
 }
 
-/* ---------- Utilidades del sitio ---------- */
+/* Site utilities */
 
 .kore-gradient-text {
 	background: var(--kore-gradient);
@@ -415,8 +415,7 @@ nav.sidebar a[data-kore-done] > span:first-child::after {
 	}
 }
 
-/* Componentes interactivos: llevan "not-content kore-ui" para no heredar los
-   márgenes del contenido de Starlight, y aquí recuperan el código en línea. */
+/* Interactive components opt out of Starlight content margins and restore inline code styles here. */
 .kore-ui {
 	color: var(--sl-color-text);
 	line-height: 1.6;
@@ -539,7 +538,7 @@ h1#_top {
 	gap: 1rem;
 }
 
-/* Los dos bloques arrancan a la misma altura: Starlight separa los hermanos con margin-top. */
+/* Align both blocks despite the default top margin on adjacent siblings. */
 .portal-pair > * {
 	margin-block: 0;
 }
@@ -615,7 +614,7 @@ h1#_top {
 	}
 }
 
-/* Si el componente de pestañas no arranca, cada ejemplo sigue visible. */
+/* Keep examples visible when the tab component fails to load. */
 starlight-tabs:not(:defined) > .tablist-wrapper {
 	display: none;
 }

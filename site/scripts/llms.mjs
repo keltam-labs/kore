@@ -1,5 +1,4 @@
-// Usa las páginas renderizadas para incluir los ejemplos y los diagnósticos que aporta MDX.
-// El menú de Astro fija el orden de las guías y los pasos del tutorial en ambos índices.
+// Render the built HTML to include MDX examples and diagnostics in sidebar order.
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,7 +47,7 @@ function markdown(node, url, codeBlocks) {
 		|| hasClass(node, 'tablist-wrapper')
 		|| (node.tagName === 'figcaption' && hasClass(node.parentNode?.parentNode, 'expressive-code'))) return '';
 	if (node.tagName === 'pre') {
-		// HTML no conserva caracteres nulos, así que el marcador no se confunde con el contenido.
+		// HTML cannot contain a null character, so placeholders never collide with content.
 		const index = codeBlocks.push(markdownCode(codeText(node), attr(node, 'data-language') ?? '')) - 1;
 		return `\n\n\0${index}\0\n\n`;
 	}
@@ -110,7 +109,7 @@ export function llms(sidebar) {
 			async 'astro:build:done'({ dir }) {
 				const root = fileURLToPath(dir);
 				const files = await readdir(root, { recursive: true, withFileTypes: true });
-				const pages = new Map();
+				const languages = { en: new Map(), es: new Map() };
 				for (const file of files.filter((file) => file.isFile() && file.name === 'index.html')) {
 					const slug = relative(root, file.parentPath).split(sep).join('/');
 					const html = parse(await readFile(join(file.parentPath, file.name), 'utf8'));
@@ -128,61 +127,70 @@ export function llms(sidebar) {
 							const continuation = prefix + ' '.repeat(marker.length);
 							return prefix + marker + codeBlocks[index].replaceAll('\n', '\n' + continuation);
 						});
-					pages.set(slug, { title, description, url, body });
+					const spanish = slug === 'es' || slug.startsWith('es/');
+					const pages = spanish ? languages.es : languages.en;
+					pages.set(spanish ? slug.slice(3) : slug, { title, description, url, body });
 					await writeFile(join(file.parentPath, 'index.md'), body + '\n');
 				}
 
-				const groups = [];
-				function addGroup(label, slugs) {
-					const entries = slugs.map((slug) => {
-						const page = pages.get(slug);
-						if (!page) throw new Error(`Falta la página ${slug || '/'} en el build de Kore.`);
-						pages.delete(slug);
-						return page;
-					});
-					if (entries.length) groups.push({ label, entries });
-				}
-				function slugsOf(items) {
-					return items.flatMap((item) => 'slug' in item ? [item.slug] : slugsOf(item.items));
-				}
-				const curated = new Map([
-					['inicio-rapido', 'Inicializa Notas, conecta el MCP y comprueba una regla al compilar.'],
-					['referencia/anotaciones', 'Consulta dónde aplicar cada anotación y qué contrato exige.'],
-					['referencia/cli', 'Instala la CLI y consulta los comandos de generación y sus opciones.'],
-					['guias/mcp', 'Configura el servidor y consulta las entradas y salidas de sus herramientas.'],
-				]);
-				const essential = [...curated].map(([slug, description]) => {
-					const page = pages.get(slug);
-					if (!page) throw new Error(`Falta la página ${slug} en el build de Kore.`);
-					return { ...page, description };
-				});
-				addGroup('Portada', ['']);
-				for (const { label, items } of sidebar) addGroup(label, slugsOf(items));
-				addGroup('Otras páginas', [...pages.keys()].sort());
-
-				const header = [
-					'# Kore',
-					'> Framework MVI para Kotlin y Compose Multiplatform. Kore 0.2.0 genera código con KSP y valida la arquitectura al compilar.',
-				].join('\n\n');
-				const markdownInfo = 'Cada página de documentación ofrece un `index.md` junto al HTML, anunciado en su cabecera.';
-				const renderGroup = ({ label, entries }) => [
-					`## ${label}`,
-					entries.map(({ title, description, url }) => `- [${title}](${url}): ${description}`).join('\n'),
-				].join('\n\n');
-				const rest = groups.map(({ label, entries }) => ({
-					label,
-					entries: entries.filter((page) => !essential.some(({ url }) => page.url === url)),
-				}));
-				const index = [
-					{ label: 'Para empezar', entries: essential },
-					...rest.filter(({ entries }) => entries.length),
-				].map(renderGroup);
-				const full = groups.flatMap(({ entries }) => entries.map(({ url, body }) => `URL: ${url}\n\n${body}`));
-				await Promise.all([
-					writeFile(new URL('llms.txt', dir), [header, markdownInfo, ...index].join('\n\n') + '\n'),
-					writeFile(new URL('llms-full.txt', dir), [header, ...full].join('\n\n---\n\n') + '\n'),
-				]);
+				await writeIndexes(languages.en, sidebar, dir, false);
+				await writeIndexes(languages.es, sidebar, new URL('es/', dir), true);
 			},
 		},
 	};
+}
+
+async function writeIndexes(pages, sidebar, dir, spanish) {
+	const groups = [];
+	function addGroup(label, slugs) {
+		const entries = slugs.map((slug) => {
+			const page = pages.get(slug);
+			if (!page) throw new Error(`Missing page ${slug || '/'} in the Kore build.`);
+			pages.delete(slug);
+			return page;
+		});
+		if (entries.length) groups.push({ label, entries });
+	}
+	function slugsOf(items) {
+		return items.flatMap((item) => 'slug' in item ? [item.slug] : slugsOf(item.items));
+	}
+	const curated = new Map([
+		['quickstart', spanish ? 'Inicializa Notas, conecta el MCP y comprueba una regla al compilar.' : 'Initialize Notes, connect MCP and check a rule at compile time.'],
+		['reference/annotations', spanish ? 'Consulta dónde aplicar cada anotación y qué contrato exige.' : 'Find where each annotation belongs and which contract it requires.'],
+		['reference/cli', spanish ? 'Instala la CLI y consulta los comandos de generación y sus opciones.' : 'Install the CLI and explore generation commands and options.'],
+		['guides/mcp', spanish ? 'Configura el servidor y consulta las entradas y salidas de sus herramientas.' : 'Set up the server and check the inputs and outputs of its tools.'],
+	]);
+	const essential = [...curated].map(([slug, description]) => {
+		const page = pages.get(slug);
+		if (!page) throw new Error(`Missing page ${slug} in the Kore build.`);
+		return { ...page, description };
+	});
+	addGroup(spanish ? 'Portada' : 'Home', ['']);
+	for (const { label, translations, items } of sidebar) addGroup(spanish ? translations?.es ?? label : label, slugsOf(items));
+	addGroup(spanish ? 'Otras páginas' : 'Other pages', [...pages.keys()].sort());
+
+	const header = [
+		'# Kore',
+		spanish ? '> Framework MVI para Kotlin y Compose Multiplatform. Kore 0.2.0 genera código con KSP y valida la arquitectura al compilar.'
+			: '> MVI framework for Kotlin and Compose Multiplatform. Kore 0.2.0 generates code with KSP and checks the architecture at compile time.',
+	].join('\n\n');
+	const markdownInfo = spanish ? 'Cada página de documentación ofrece un `index.md` junto al HTML, anunciado en su cabecera.'
+		: 'Each documentation page links to an `index.md` file alongside its HTML in the page head.';
+	const renderGroup = ({ label, entries }) => [
+		`## ${label}`,
+		entries.map(({ title, description, url }) => `- [${title}](${url}): ${description}`).join('\n'),
+	].join('\n\n');
+	const rest = groups.map(({ label, entries }) => ({
+		label,
+		entries: entries.filter((page) => !essential.some(({ url }) => page.url === url)),
+	}));
+	const index = [
+		{ label: spanish ? 'Para empezar' : 'Start here', entries: essential },
+		...rest.filter(({ entries }) => entries.length),
+	].map(renderGroup);
+	const full = groups.flatMap(({ entries }) => entries.map(({ url, body }) => `URL: ${url}\n\n${body}`));
+	await Promise.all([
+		writeFile(new URL('llms.txt', dir), [header, markdownInfo, ...index].join('\n\n') + '\n'),
+		writeFile(new URL('llms-full.txt', dir), [header, ...full].join('\n\n---\n\n') + '\n'),
+	]);
 }

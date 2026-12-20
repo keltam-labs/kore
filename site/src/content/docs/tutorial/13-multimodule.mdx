@@ -1,0 +1,59 @@
+---
+title: Multiple modules
+description: Separate startup, the tasks feature and networking and check module discovery in Koin.
+---
+
+import Checkpoint from '../../../components/Checkpoint.astro';
+import Quiz from '../../../components/Quiz.astro';
+import StepProgress from '../../../components/StepProgress.astro';
+import NextStep from '../../../components/NextStep.astro';
+import TutorialCode from '../../../components/TutorialCode.astro';
+import StepFiles from '../../../components/StepFiles.astro';
+import MviTimeline from '../../../components/MviTimeline.astro';
+
+export const step = '13-multimodule';
+
+`:app` depends on `:tasks`, which depends on `:network`. The feature keeps its layers and registers
+the Tasks and Sync destinations. `:network` registers the HTTP client and contains the DTOs that the
+development server uses. `:tasks` declares the remote interface and mappers.
+
+## Follow module discovery from the app
+
+<TutorialCode step={step} file="app/build.gradle.kts" excerpt={{ from: ':tasks"))' }} />
+
+<TutorialCode step={step} file="tasks/build.gradle.kts" excerpt={{ from: ':network"))' }} />
+
+The entry point calls `startKore`, which loads the generated modules. The app supplies the HTTP engine and base URL.
+
+<TutorialCode step={step} file="app/src/main/kotlin/Main.kt" lines={[12, 33]} />
+
+`:network` supplies the default HTTP client for the feature. `startKore()` loads its registrations
+at startup. The project includes a development server so you can run it without a backend.
+
+## Try it
+
+Open Sync and go back to Tasks to follow the back stack. On the timeline, select the events that send
+and receive the signal. Both ViewModels remain connected within the feature. The `:app` test checks
+that startup discovers the layers and that `Init` reaches the API.
+
+<MviTimeline step={step} ids={['send-refresh', 'receive-refresh']} />
+
+## Project files
+
+<StepFiles step={step} />
+
+## Checkpoint
+
+<Checkpoint command="./gradlew -p site/tutorial/13-multimodule -Pkore.ios=false :app:test :tasks:test">
+  The tests verify Koin resolution and Init dispatch along with the feature scenarios.
+</Checkpoint>
+
+<Quiz
+  question="Why can the app load the networking module?"
+  options={["The app loads registrations from indirect dependencies", "The screen creates the client", "Koin reads the Gradle project names"]}
+  answer={0}
+  explanation="The app gets the networking module through its dependency on the tasks module."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

@@ -1,0 +1,126 @@
+---
+title: Artifacts and versions
+description: Install Kore 0.2.0 from GitHub Packages and check the requirements for each artifact.
+---
+
+## Artifacts
+
+All artifacts use the Maven group `com.keltam.kore`.
+
+| Artifact | Purpose |
+|---|---|
+| `kore` | Presentation annotations, MVI runtime and ViewModel. Exposes `kore-annotations`. |
+| `kore-annotations` | Annotations for layers, Koin registration, navigation and Kore spec fields. |
+| `kore-compose` | Interactors and components for Compose Multiplatform. |
+| `kore-navigation` | Typed routes, generated destinations and hosts built on Navigation Compose. |
+| `kore-driver` | Queries active screens, dispatches intents and controls navigation in process. Optional. [Driver guide](/kore/guides/driver/). |
+| `kore-mcp` | Connects the debuggable app to `kore mcp` over a local WebSocket. Optional. [MCP guide](/kore/guides/mcp/). |
+| `kore-agent` | Integrates an embedded agent with per-tool permissions and a Claude client. Optional. [Agent guide](/kore/guides/agent/). |
+| `kore-agent-ui` | Chat ViewModel and components with confirmations, dictation and voice mode. Optional. [Chat guide](/kore/guides/kore-agent-ui/). |
+| `kore-speech` | Multiplatform speech contract and controllers with a built-in recognizer on Web JS and Wasm. Includes `WakeWord`, `WakeWordMatcher`, `WakeWordMatch`, `WakeWordRecognizer`, `WakeWordDetector`, `WakeWordState` and `FakeWakeWordRecognizer`. Use `KoreSpeech.wakeWordRecognizer()` to check whether the base module supports wake word detection. Text events can include audio from the segment in `SpeechAudio` (signed 16-bit mono PCM). Optional. [Speech guide](/kore/guides/kore-speech/). The `WakeWordState.AwaitingCommand` state means the detector heard the wake phrase alone and is waiting for the command. |
+| `kore-speech-whisper` | Optional local recognition on Android, iOS and Desktop, with `KoreSpeechWhisper.wakeWordRecognizer()` for wake word detection. Use `WhisperSpeechRecognizer.wakeWordRecognizer()` when the app also supports dictation and you want to share the engine, model and microphone. Dictation attaches 16 kHz PCM from the transcribed segments to the final result. For wake word detection, the waiting notification and final result include the wake phrase segment and the command if it occurs in the same segment. Requires Android API 26 and JVM 21 on Desktop. [Speech guide](/kore/guides/kore-speech/). |
+| `kore-output` | Typed results with `Output<T, E>`. |
+| `kore-sync` | Per-key queues for generated repositories. |
+| `kore-test` | ViewModel helpers, a virtual clock and `fakeHttpClient` with MockEngine for integration tests in `commonTest`. Declare Compose UI Test and Robolectric per target. |
+| `kore-compiler` | KSP2 processor for the processing configuration. |
+| `kore-networking` | HTTP contracts, Ktor clients and typed network errors. |
+| `kore-gradle-plugin` | Implementation of the `com.keltam.kore` Gradle plugin, with its marker and Mokkery for tests. |
+| `kore-ktlint-rules` | Kore formatting rules for ktlint and Spotless. |
+| `kore-named-arguments` | FIR plugin to check and migrate named arguments (E3). |
+
+## Resolve from GitHub Packages
+
+The commercial subscription includes read access to the private `keltam-labs/kore` repository.
+To download the plugin and Maven artifacts, use a *personal access token (classic)* with
+`read:packages` issued by a user with read access to the repository. GitHub Packages for Maven
+requires a classic token and rejects *fine-grained* tokens.
+
+Install Kore **0.2.0**. Use the same version for the plugin, runtime, processor and integrations.
+Store local credentials in `~/.gradle/gradle.properties`.
+
+```properties
+keltam.gpr.user=<your GitHub username>
+keltam.gpr.token=<token with read:packages>
+```
+
+```kotlin
+// settings.gradle.kts
+pluginManagement {
+    repositories {
+        maven("https://maven.pkg.github.com/keltam-labs/kore") {
+            credentials {
+                if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+                    username = providers.environmentVariable("KORE_PACKAGES_USER").orNull
+                    password = providers.environmentVariable("KORE_PACKAGES_TOKEN").orNull
+                } else {
+                    username = providers.gradleProperty("keltam.gpr.user").orNull
+                    password = providers.gradleProperty("keltam.gpr.token").orNull
+                }
+            }
+            content { includeGroup("com.keltam.kore") } // the marker and plugin
+        }
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    plugins {
+        id("com.keltam.kore") version "0.2.0"
+        id("com.google.devtools.ksp") version "2.3.15"
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        maven("https://maven.pkg.github.com/keltam-labs/kore") {
+            credentials {
+                if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+                    username = providers.environmentVariable("KORE_PACKAGES_USER").orNull
+                    password = providers.environmentVariable("KORE_PACKAGES_TOKEN").orNull
+                } else {
+                    username = providers.gradleProperty("keltam.gpr.user").orNull
+                    password = providers.gradleProperty("keltam.gpr.token").orNull
+                }
+            }
+            content { includeGroup("com.keltam.kore") }
+        }
+    }
+}
+```
+
+### Configure CI
+
+In your app repository, create the `KORE_PACKAGES_USER` variable with the GitHub username and the
+`KORE_PACKAGES_TOKEN` secret with that user's classic token with `read:packages`. Pass both in the
+Gradle step of the client workflow.
+
+```yaml
+- run: ./gradlew build
+  env:
+    KORE_PACKAGES_USER: ${{ vars.KORE_PACKAGES_USER }}
+    KORE_PACKAGES_TOKEN: ${{ secrets.KORE_PACKAGES_TOKEN }}
+```
+
+Gradle uses both environment variables when `GITHUB_ACTIONS` is `true`. Outside Actions, it reads
+both credentials from `~/.gradle/gradle.properties`. Reading private Kore packages from your app
+repository requires the classic token.
+
+## Compatibility
+
+| Requirement | Version or platform |
+|---|---|
+| Kotlin | 2.5 or later for libraries. E3 and its migration require 2.5.x. With other versions, Kore skips E3 and warns once per build. |
+| Mokkery | 3.7.0 with Kotlin 2.5.x. KMP, JVM and Android tests. [AGP 9 setup](/kore/reference/plugin/#mocks). |
+| Compose UI Test | 1.13.0. Screens and app root in `desktopTest` and desktop JVM tests. |
+| Robolectric | 4.17. Android app startup in `androidHostTest` on the JVM. |
+| Gradle | 9.6.0 or later for the Kore plugin. |
+| KSP | KSP2 (2.3.15). |
+| JVM and Android | JDK 17 or later. |
+| Android runtime | API 24 minimum (`minSdk`). |
+| Android build | Install `platforms;android-37.1` to build the Android modules in Kore and in the CLI-generated project. |
+| iOS | `iosArm64` and `iosSimulatorArm64`. |
+| Desktop and Web | JVM on Desktop. `js` and `wasmJs` in the browser. |
+| `kore` dependencies | Coroutines 1.11.0, Lifecycle ViewModel and Saved State 2.11.0, Koin 4.2.2. |
+| `kore-compose` dependencies | Compose Multiplatform 1.13.0 and Koin Compose ViewModel 4.2.2. |
+| `kore-networking` dependency | Ktor 3.6.2. |

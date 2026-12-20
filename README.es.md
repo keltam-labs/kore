@@ -9,7 +9,7 @@
 
 [English](README.md)
 
-**Guía interactiva con un tutorial paso a paso** · <https://docs.keltam.com/kore/>
+**Guía interactiva con un tutorial paso a paso** · <https://docs.keltam.com/kore/es/>
 
 Framework MVI para Kotlin Multiplatform y Compose Multiplatform (Android, iOS, Desktop y Web), con generación de registros para
 dominio y datos. Consulta la [hoja de ruta](doc/roadmap.es.md).
@@ -20,7 +20,7 @@ los ViewModels, los casos de uso, los repositorios, las fuentes de datos y las d
 sin capa.
 
 Kore conecta rutas tipadas con pantallas y permite navegar desde las acciones del ViewModel.
-Consulta la [guía de Navegación](https://docs.keltam.com/kore/guias/navegacion/).
+Consulta la [guía de Navegación](https://docs.keltam.com/kore/es/guides/navigation/).
 
 ## Estado
 
@@ -33,12 +33,12 @@ nombre con el sufijo `.es.md`. Consulta el [glosario](doc/glossary.md) para ver 
 
 - [Usar Kore](doc/guide.es.md): una pantalla de punta a punta, del contrato MVI al registro en Koin.
 - [El procesador](doc/processor.es.md): qué genera y cada error `[Kore]` de compilación.
-- [Deep links](site/src/content/docs/guias/deep-links.md) para abrir pantallas desde URLs en Android, iOS, Desktop y Web.
-- [MCP de desarrollo](site/src/content/docs/guias/mcp.md) para consultar el proyecto y operar una app depurable.
-- [Usar el driver](site/src/content/docs/guias/driver.md) para consultar y operar la app en proceso.
-- [Integrar el agente](site/src/content/docs/guias/agente.md) para operar la app con un asistente embebido.
-- [Montar el chat del agente](site/src/content/docs/guias/kore-agent-ui.md) con burbuja, panel o una UI propia.
-- [Integrar voz](site/src/content/docs/guias/kore-speech.md) con el navegador o Whisper.
+- [Deep links](site/src/content/docs/es/guides/deep-links.md) para abrir pantallas desde URLs en Android, iOS, Desktop y Web.
+- [MCP de desarrollo](site/src/content/docs/es/guides/mcp.md) para consultar el proyecto y operar una app depurable.
+- [Usar el driver](site/src/content/docs/es/guides/driver.md) para consultar y operar la app en proceso.
+- [Integrar el agente](site/src/content/docs/es/guides/agent.md) para operar la app con un asistente embebido.
+- [Montar el chat del agente](site/src/content/docs/es/guides/kore-agent-ui.md) con burbuja, panel o una UI propia.
+- [Integrar voz](site/src/content/docs/es/guides/kore-speech.md) con el navegador o Whisper.
 - [Pruebas unitarias, de UI y de integración](doc/testing.es.md), con `kore-test`.
 - [La app de ejemplo](samples/desktop/README.es.md), de escritorio, que usa todo Kore y corre en el CI.
 - [La hoja de ruta](doc/roadmap.es.md): la comprobación de la estructura y la CLI.
@@ -94,7 +94,7 @@ para indicar qué solicita y en sus propiedades para explicar los argumentos.
 la salida en CI. `kore mcp` sirve el spec y el índice a un cliente MCP y se conecta a la app
 depurable si habilitas el puente.
 
-Consulta la [referencia de la CLI](https://docs.keltam.com/kore/referencia/cli/).
+Consulta la [referencia de la CLI](https://docs.keltam.com/kore/es/reference/cli/).
 
 ## Requisitos
 
@@ -221,7 +221,7 @@ kore {
 Con Kotlin 2.5.x, el plugin exige [argumentos nombrados](doc/style.es.md#e3--los-argumentos-siempre-van-nombrados) por defecto.
 Para migrar por módulo, usa `kore { namedArguments = false }` en los que aún no estén listos.
 Con Kotlin 2.5.x, corre `./gradlew koreNameArguments`, luego `./gradlew spotlessApply`, revisa los cambios
-y vuelve a activar E3. Consulta la [referencia del plugin](site/src/content/docs/referencia/plugin.mdx).
+y vuelve a activar E3. Consulta la [referencia del plugin](site/src/content/docs/es/reference/plugin.mdx).
 
 Kore aplica la versión de KSP que declares, y agrega `kore` y `kore-compiler` con la versión del plugin.
 También agrega `kore-output` en todas las capas salvo Navigation y `kore-sync` donde configura KSP.
@@ -489,7 +489,7 @@ Consulta la [guía de clientes HTTP](doc/guide.es.md#6-clientes-http).
 
 Los tests de `js` y `wasmJs` en el navegador de un módulo que trae Ktor necesitan un ajuste de Karma.
 Kotlinx-io, que llega con Ktor, deja un `import.meta` que el navegador rechaza en el bundle de los tests.
-Aplica el [ajuste de la guía de pruebas](https://docs.keltam.com/kore/guias/pruebas/#karma-y-ktor-en-web).
+Aplica el [ajuste de la guía de pruebas](https://docs.keltam.com/kore/es/guides/testing/#karma-y-ktor-en-web).
 
 ### Voz en Web
 

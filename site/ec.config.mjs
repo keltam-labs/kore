@@ -1,7 +1,4 @@
-// Configuración de expressive-code (los bloques de código). Va aquí, y no en
-// astro.config.mjs, porque el componente <Code> (que usan TutorialCode y
-// TutorialDiff) necesita los plugins y no puede leerlos de la configuración de
-// Astro.
+// The standalone Code component reads its plugins here, outside the Astro configuration.
 import { defineEcConfig } from '@astrojs/starlight/expressive-code';
 import { pluginLineNumbers } from '@expressive-code/plugin-line-numbers';
 import {

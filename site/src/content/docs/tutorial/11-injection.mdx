@@ -1,0 +1,52 @@
+---
+title: Dependency injection
+description: Share storage and resolve the title policy with a qualifier.
+---
+
+import Checkpoint from '../../../components/Checkpoint.astro';
+import Quiz from '../../../components/Quiz.astro';
+import StepProgress from '../../../components/StepProgress.astro';
+import NextStep from '../../../components/NextStep.astro';
+import StepFiles from '../../../components/StepFiles.astro';
+import MviTimeline from '../../../components/MviTimeline.astro';
+import TutorialCode from '../../../components/TutorialCode.astro';
+
+export const step = '11-injection';
+
+Koin provides the storage and title policy that the use case uses.
+
+## Register the store and policy
+
+`@Single` shares a `TaskStore` across the data sources that Koin creates.
+`@Factory(name = "task-title")` creates a policy for each resolution.
+`@Named(value = "task-title")` requests that policy when constructing `SaveTaskUC`.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[15, 28]} />
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[98, 128]} />
+
+## Try it
+
+Review `draft` and `add` to see how separating dependencies preserves the contract. The injection test also checks title normalization and reloading the list from the shared store.
+
+<MviTimeline step={step} />
+
+## Project files
+
+<StepFiles step={step} />
+
+## Checkpoint
+
+<Checkpoint command="./gradlew -p site/tutorial/11-injection -Pkore.ios=false :app:test">
+  The test resolves two policies by name, verifies that they share the store and checks that the ViewModel created by Koin can add a task and reload the list.
+</Checkpoint>
+
+<Quiz
+  question='Which registration supplies the @Named(value = "task-title") parameter of SaveTaskUC?'
+  options={["The taskTitlePolicy factory registered under that name", "The TaskStore singleton", "Any TitlePolicy chosen by registration order"]}
+  answer={0}
+  explanation="Koin uses the TitlePolicy type and the task-title qualifier to resolve the parameter."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

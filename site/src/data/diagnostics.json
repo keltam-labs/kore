@@ -3,2810 +3,3025 @@
 		{
 			"id": "kore-d0001",
 			"legacyAnchor": "kore-d6f98a595e27",
-			"group": "Estilo de Kotlin",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] E3: name the argument: `<name> = …`",
-				"correction": "Escribe el nombre del parámetro o ejecuta `koreNameArguments` y luego `spotlessApply`."
-			},
+			"message": "[Kore] E3: name the argument: `<name> = …`",
 			"en": {
+				"group": "Kotlin style",
 				"correction": "Write the parameter name or run `koreNameArguments` followed by `spotlessApply`."
+			},
+			"es": {
+				"group": "Estilo de Kotlin",
+				"correction": "Escribe el nombre del parámetro o ejecuta `koreNameArguments` y luego `spotlessApply`."
 			}
 		},
 		{
 			"id": "kore-d0002",
 			"legacyAnchor": "kore-ff4875945af7",
-			"group": "Estilo de Kotlin",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] The koreNameArguments migration requires Kotlin 2.5.x. Current version: <version>.",
-				"correction": "Ejecuta la migración con Kotlin 2.5.x."
-			},
+			"message": "[Kore] The koreNameArguments migration requires Kotlin 2.5.x. Current version: <version>.",
 			"en": {
+				"group": "Kotlin style",
 				"correction": "Run the migration with Kotlin 2.5.x."
+			},
+			"es": {
+				"group": "Estilo de Kotlin",
+				"correction": "Ejecuta la migración con Kotlin 2.5.x."
 			}
 		},
 		{
 			"id": "kore-d0003",
 			"legacyAnchor": "kore-6cf9421c2027",
-			"group": "Estilo de Kotlin",
 			"severity": "warning",
-			"es": {
-				"message": "[Kore] E3 disabled: requires Kotlin 2.5.x, but the project uses <version>.",
-				"correction": "Usa Kotlin 2.5.x para activar E3 o silencia el aviso con `kore { namedArguments = false }`.",
-				"context": "Una vez por build si un módulo solicita E3 con otra versión de Kotlin, incluido el integrado de AGP."
-			},
+			"message": "[Kore] E3 disabled: requires Kotlin 2.5.x, but the project uses <version>.",
 			"en": {
+				"group": "Kotlin style",
 				"correction": "Use Kotlin 2.5.x to enable E3 or silence the warning with `kore { namedArguments = false }`.",
 				"context": "Once per build if a module requests E3 with a different Kotlin version, including AGP's built-in Kotlin."
+			},
+			"es": {
+				"group": "Estilo de Kotlin",
+				"correction": "Usa Kotlin 2.5.x para activar E3 o silencia el aviso con `kore { namedArguments = false }`.",
+				"context": "Una vez por build si un módulo solicita E3 con otra versión de Kotlin, incluido el integrado de AGP."
 			}
 		},
 		{
 			"id": "kore-d0004",
 			"legacyAnchor": "kore-38f30eb12d37",
-			"group": "Mocks",
 			"severity": "warning",
-			"es": {
-				"message": "[Kore] Mokkery disabled: requires Kotlin 2.5.x, but the project uses <version>.",
-				"correction": "Usa Kotlin 2.5.x o desactiva los mocks con `kore { mocks = false }`.",
-				"context": "Una vez por build si se solicitan mocks con otra versión de Kotlin."
-			},
+			"message": "[Kore] Mokkery disabled: requires Kotlin 2.5.x, but the project uses <version>.",
 			"en": {
+				"group": "Mocks",
 				"correction": "Use Kotlin 2.5.x or disable mocks with `kore { mocks = false }`.",
 				"context": "Once per build if mocks are requested with a different Kotlin version."
+			},
+			"es": {
+				"group": "Mocks",
+				"correction": "Usa Kotlin 2.5.x o desactiva los mocks con `kore { mocks = false }`.",
+				"context": "Una vez por build si se solicitan mocks con otra versión de Kotlin."
 			}
 		},
 		{
 			"id": "kore-d0005",
 			"legacyAnchor": "kore-fd3bc8e07c96",
-			"group": "Opciones y descubrimiento",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] kore.app=false does not allow an @Kore entry point",
-				"correction": "Declarar la entrada en la app."
-			},
+			"message": "[Kore] kore.app=false does not allow an @Kore entry point",
 			"en": {
+				"group": "Options and discovery",
 				"correction": "Declare the entry point in the app."
+			},
+			"es": {
+				"group": "Opciones y descubrimiento",
+				"correction": "Declarar la entrada en la app."
 			}
 		},
 		{
 			"id": "kore-d0006",
 			"legacyAnchor": "kore-47a5732bea10",
-			"group": "Opciones y descubrimiento",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] kore.app=true does not allow an @KoreModule entry point",
-				"correction": "Reservar `@KoreModule` para una feature."
-			},
+			"message": "[Kore] kore.app=true does not allow an @KoreModule entry point",
 			"en": {
+				"group": "Options and discovery",
 				"correction": "Reserve `@KoreModule` for a feature module."
+			},
+			"es": {
+				"group": "Opciones y descubrimiento",
+				"correction": "Reservar `@KoreModule` para una feature."
 			}
 		},
 		{
 			"id": "kore-d0007",
 			"legacyAnchor": "kore-babf1273a2df",
-			"group": "Opciones y descubrimiento",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] kore.app only accepts true or false",
-				"correction": "Usar uno de esos valores."
-			},
+			"message": "[Kore] kore.app only accepts true or false",
 			"en": {
+				"group": "Options and discovery",
 				"correction": "Use `true` or `false`."
+			},
+			"es": {
+				"group": "Opciones y descubrimiento",
+				"correction": "Usar uno de esos valores."
 			}
 		},
 		{
 			"id": "kore-d0008",
 			"legacyAnchor": "kore-200736c68537",
-			"group": "Opciones y descubrimiento",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] kore.start only accepts true or false",
-				"correction": "Usar uno de esos valores."
-			},
+			"message": "[Kore] kore.start only accepts true or false",
 			"en": {
+				"group": "Options and discovery",
 				"correction": "Use `true` or `false`."
+			},
+			"es": {
+				"group": "Opciones y descubrimiento",
+				"correction": "Usar uno de esos valores."
 			}
 		},
 		{
 			"id": "kore-d0009",
 			"legacyAnchor": "kore-cf90b99fd723",
-			"group": "Opciones y descubrimiento",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] An app without @Kore needs kore.package to generate koreModules",
-				"correction": "Configurar `packageName` en el plugin o pasar `kore.package` a KSP."
-			},
+			"message": "[Kore] An app without @Kore needs kore.package to generate koreModules",
 			"en": {
+				"group": "Options and discovery",
 				"correction": "Configure `packageName` in the plugin or pass `kore.package` to KSP."
+			},
+			"es": {
+				"group": "Opciones y descubrimiento",
+				"correction": "Configurar `packageName` en el plugin o pasar `kore.package` a KSP."
 			}
 		},
 		{
 			"id": "kore-d0010",
 			"legacyAnchor": "kore-1e76e57b4aee",
-			"group": "Opciones y descubrimiento",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] This Gradle module uses Kore but has no entry point. Pass kore.moduleId (the com.keltam.kore plugin does this) or declare @KoreModule",
-				"correction": "Aplicar el plugin o pasar el id a KSP."
-			},
+			"message": "[Kore] This Gradle module uses Kore but has no entry point. Pass kore.moduleId (the com.keltam.kore plugin does this) or declare @KoreModule",
 			"en": {
+				"group": "Options and discovery",
 				"correction": "Apply the plugin or pass the id to KSP."
+			},
+			"es": {
+				"group": "Opciones y descubrimiento",
+				"correction": "Aplicar el plugin o pasar el id a KSP."
 			}
 		},
 		{
 			"id": "kore-d0011",
 			"legacyAnchor": "kore-4a37db5db00e",
-			"group": "Opciones y descubrimiento",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] kore.moduleId cannot be empty",
-				"correction": "Pasar un id único con algún carácter distinto de un espacio en blanco."
-			},
+			"message": "[Kore] kore.moduleId cannot be empty",
 			"en": {
+				"group": "Options and discovery",
 				"correction": "Pass a unique id with at least one non-whitespace character."
+			},
+			"es": {
+				"group": "Opciones y descubrimiento",
+				"correction": "Pasar un id único con algún carácter distinto de un espacio en blanco."
 			}
 		},
 		{
 			"id": "kore-d0012",
 			"legacyAnchor": "kore-3c961eb90295",
-			"group": "Opciones y descubrimiento",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Multiple hints have the same id '`<id>`': `<classes>`",
-				"correction": "Corregir ids repetidos entre dependencias."
-			},
+			"message": "[Kore] Multiple hints have the same id '`<id>`': `<classes>`",
 			"en": {
+				"group": "Options and discovery",
 				"correction": "Give each dependency a unique id."
+			},
+			"es": {
+				"group": "Opciones y descubrimiento",
+				"correction": "Corregir ids repetidos entre dependencias."
 			}
 		},
 		{
 			"id": "kore-d0013",
 			"legacyAnchor": "kore-0fcede5bd171",
-			"group": "Opciones y descubrimiento",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Multiple hints have the same class name `<class>`: `<ids>`",
-				"correction": "Resolver la colisión entre clases generadas de las dependencias."
-			},
+			"message": "[Kore] Multiple hints have the same class name `<class>`: `<ids>`",
 			"en": {
+				"group": "Options and discovery",
 				"correction": "Resolve the name collision between generated dependency classes."
+			},
+			"es": {
+				"group": "Opciones y descubrimiento",
+				"correction": "Resolver la colisión entre clases generadas de las dependencias."
 			}
 		},
 		{
 			"id": "kore-d0014",
 			"legacyAnchor": "kore-85308f24c635",
-			"group": "Opciones y descubrimiento",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] kore.moduleId '`<id>`' conflicts with the hint for '`<other id>`' (`<class>`)",
-				"correction": "Comprobar si el id o la clase generada se repiten, o si una dependencia ya incluye ese id."
-			},
+			"message": "[Kore] kore.moduleId '`<id>`' conflicts with the hint for '`<other id>`' (`<class>`)",
 			"en": {
+				"group": "Options and discovery",
 				"correction": "Check for duplicate ids or generated classes and whether a dependency already includes this id."
+			},
+			"es": {
+				"group": "Opciones y descubrimiento",
+				"correction": "Comprobar si el id o la clase generada se repiten, o si una dependencia ya incluye ese id."
 			}
 		},
 		{
 			"id": "kore-d0015",
 			"legacyAnchor": "kore-2c4849c3f93a",
-			"group": "Opciones y descubrimiento",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] kore.exclude lists `<id>`, but its hint was not found",
-				"correction": "Corregir el id o revisar qué dependencias son visibles."
-			},
+			"message": "[Kore] kore.exclude lists `<id>`, but its hint was not found",
 			"en": {
+				"group": "Options and discovery",
 				"correction": "Correct the id or check which dependencies are visible."
+			},
+			"es": {
+				"group": "Opciones y descubrimiento",
+				"correction": "Corregir el id o revisar qué dependencias son visibles."
 			}
 		},
 		{
 			"id": "kore-d0016",
 			"legacyAnchor": "kore-4a9ce94887ce",
-			"group": "Opciones y descubrimiento",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] kore.exclude cannot remove `<id>` while `<ids>` remain included: each of these hints includes `<id>`",
-				"correction": "Excluir también las pistas que lo incluyen o recompilarlas sin esa inclusión."
-			},
+			"message": "[Kore] kore.exclude cannot remove `<id>` while `<ids>` remain included: each of these hints includes `<id>`",
 			"en": {
+				"group": "Options and discovery",
 				"correction": "Also exclude the hints that include it or recompile them without that inclusion."
+			},
+			"es": {
+				"group": "Opciones y descubrimiento",
+				"correction": "Excluir también las pistas que lo incluyen o recompilarlas sin esa inclusión."
 			}
 		},
 		{
 			"id": "kore-d0017",
 			"legacyAnchor": "kore-dc44983620fc",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreTheme requires a @Composable function",
-				"correction": "Agregar `@Composable` a la función."
-			},
+			"message": "[Kore] @KoreTheme requires a @Composable function",
 			"en": {
+				"group": "Design system",
 				"correction": "Annotate the function with `@Composable`."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Agregar `@Composable` a la función."
 			}
 		},
 		{
 			"id": "kore-d0018",
 			"legacyAnchor": "kore-efb58a389b09",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreTheme requires a top-level function",
-				"correction": "Declarar la función fuera de clases y objetos."
-			},
+			"message": "[Kore] @KoreTheme requires a top-level function",
 			"en": {
+				"group": "Design system",
 				"correction": "Declare the function outside classes and objects."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Declarar la función fuera de clases y objetos."
 			}
 		},
 		{
 			"id": "kore-d0019",
 			"legacyAnchor": "kore-f1146ab7b26a",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreTheme requires a public function",
-				"correction": "Hacer pública la función para que otros módulos puedan llamarla."
-			},
+			"message": "[Kore] @KoreTheme requires a public function",
 			"en": {
+				"group": "Design system",
 				"correction": "Make the function public so other modules can call it."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Hacer pública la función para que otros módulos puedan llamarla."
 			}
 		},
 		{
 			"id": "kore-d0020",
 			"legacyAnchor": "kore-141119db06fd",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreTheme does not allow a receiver",
-				"correction": "Quitar el receptor de extensión."
-			},
+			"message": "[Kore] @KoreTheme does not allow a receiver",
 			"en": {
+				"group": "Design system",
 				"correction": "Remove the extension receiver."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Quitar el receptor de extensión."
 			}
 		},
 		{
 			"id": "kore-d0021",
 			"legacyAnchor": "kore-4432852b89a1",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreTheme does not allow type parameters",
-				"correction": "Quitar los parámetros de tipo del tema."
-			},
+			"message": "[Kore] @KoreTheme does not allow type parameters",
 			"en": {
+				"group": "Design system",
 				"correction": "Remove the theme's type parameters."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Quitar los parámetros de tipo del tema."
 			}
 		},
 		{
 			"id": "kore-d0022",
 			"legacyAnchor": "kore-be7d54fa5faf",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreTheme does not support context parameters",
-				"correction": "Quitar los parámetros de contexto del tema."
-			},
+			"message": "[Kore] @KoreTheme does not support context parameters",
 			"en": {
+				"group": "Design system",
 				"correction": "Remove the theme's context parameters."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Quitar los parámetros de contexto del tema."
 			}
 		},
 		{
 			"id": "kore-d0023",
 			"legacyAnchor": "kore-6e1b2851edcf",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreTheme is overloaded. Kore calls it by name and cannot select the annotated overload. Rename it",
-				"correction": "Darle al tema un nombre único en el paquete, aunque las otras funciones no tengan `@KoreTheme`."
-			},
+			"message": "[Kore] @KoreTheme is overloaded. Kore calls it by name and cannot select the annotated overload. Rename it",
 			"en": {
+				"group": "Design system",
 				"correction": "Give the theme a unique name in its package, even if the other functions lack `@KoreTheme`."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Darle al tema un nombre único en el paquete, aunque las otras funciones no tengan `@KoreTheme`."
 			}
 		},
 		{
 			"id": "kore-d0024",
 			"legacyAnchor": "kore-d1c1a0232a34",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreTheme requires content: @Composable () -> Unit as the last parameter",
-				"correction": "Terminar la firma con `content: @Composable () -> Unit`."
-			},
+			"message": "[Kore] @KoreTheme requires content: @Composable () -> Unit as the last parameter",
 			"en": {
+				"group": "Design system",
 				"correction": "End the signature with `content: @Composable () -> Unit`."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Terminar la firma con `content: @Composable () -> Unit`."
 			}
 		},
 		{
 			"id": "kore-d0025",
 			"legacyAnchor": "kore-a411d4aeb40b",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreTheme requires default values before content",
-				"correction": "Dar un valor por defecto a cada parámetro anterior a `content`."
-			},
+			"message": "[Kore] @KoreTheme requires default values before content",
 			"en": {
+				"group": "Design system",
 				"correction": "Give each parameter before `content` a default value."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Dar un valor por defecto a cada parámetro anterior a `content`."
 			}
 		},
 		{
 			"id": "kore-d0026",
 			"legacyAnchor": "kore-44e6fb228970",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Only one @KoreTheme is allowed per module",
-				"correction": "Conservar la anotación solo en el tema de la app."
-			},
+			"message": "[Kore] Only one @KoreTheme is allowed per module",
 			"en": {
+				"group": "Design system",
 				"correction": "Keep the annotation only on the app theme."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Conservar la anotación solo en el tema de la app."
 			}
 		},
 		{
 			"id": "kore-d0027",
 			"legacyAnchor": "kore-6ff2ed0946a9",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<file>`:N Reading `MaterialTheme.colorScheme` directly uses the Material theme. Read colors from the design system's theme object.",
-				"correction": "Leer `colors` del tema de marca."
-			},
+			"message": "[Kore] `<file>`:N Reading `MaterialTheme.colorScheme` directly uses the Material theme. Read colors from the design system's theme object.",
 			"en": {
+				"group": "Design system",
 				"correction": "Read `colors` from the brand theme."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Leer `colors` del tema de marca."
 			}
 		},
 		{
 			"id": "kore-d0028",
 			"legacyAnchor": "kore-37b7bffd2eff",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<file>`:N Reading `MaterialTheme.typography` directly uses the Material theme. Read typography from the design system's theme object.",
-				"correction": "Leer `typography` del tema de marca."
-			},
+			"message": "[Kore] `<file>`:N Reading `MaterialTheme.typography` directly uses the Material theme. Read typography from the design system's theme object.",
 			"en": {
+				"group": "Design system",
 				"correction": "Read `typography` from the brand theme."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Leer `typography` del tema de marca."
 			}
 		},
 		{
 			"id": "kore-d0029",
 			"legacyAnchor": "kore-0a08d12ba018",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<file>`:N Reading `MaterialTheme.shapes` directly uses the Material theme. Read shapes from the design system's theme object.",
-				"correction": "Leer `shapes` del tema de marca."
-			},
+			"message": "[Kore] `<file>`:N Reading `MaterialTheme.shapes` directly uses the Material theme. Read shapes from the design system's theme object.",
 			"en": {
+				"group": "Design system",
 				"correction": "Read `shapes` from the brand theme."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Leer `shapes` del tema de marca."
 			}
 		},
 		{
 			"id": "kore-d0030",
 			"legacyAnchor": "kore-dc217e7b8416",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<file>`:N Color(...) hardcodes a color. Use a color role from `<Prefix>Theme.colors`.",
-				"correction": "Elegir un color semántico del tema."
-			},
+			"message": "[Kore] `<file>`:N Color(...) hardcodes a color. Use a color role from `<Prefix>Theme.colors`.",
 			"en": {
+				"group": "Design system",
 				"correction": "Choose a semantic color from the theme."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Elegir un color semántico del tema."
 			}
 		},
 		{
 			"id": "kore-d0031",
 			"legacyAnchor": "kore-86e514881d7c",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<file>`:N Color.`<color>` hardcodes a color. Use a color role from `<Prefix>Theme.colors`.",
-				"correction": "Elegir un color semántico del tema."
-			},
+			"message": "[Kore] `<file>`:N Color.`<color>` hardcodes a color. Use a color role from `<Prefix>Theme.colors`.",
 			"en": {
+				"group": "Design system",
 				"correction": "Choose a semantic color from the theme."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Elegir un color semántico del tema."
 			}
 		},
 		{
 			"id": "kore-d0032",
 			"legacyAnchor": "kore-386a0b6a6853",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<file>`:N isSystemInDarkTheme() queries the system. Read `<Prefix>Theme.isDark`.",
-				"correction": "Consultar el modo efectivo del tema."
-			},
+			"message": "[Kore] `<file>`:N isSystemInDarkTheme() queries the system. Read `<Prefix>Theme.isDark`.",
 			"en": {
+				"group": "Design system",
 				"correction": "Read the theme's effective dark mode setting."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Consultar el modo efectivo del tema."
 			}
 		},
 		{
 			"id": "kore-d0033",
 			"legacyAnchor": "kore-ef33719a5bd5",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<file>`:N `<property>` hardcodes a typography property. Use a role from `<Prefix>Theme.typography`.",
-				"correction": "Elegir un rol tipográfico de la marca."
-			},
+			"message": "[Kore] `<file>`:N `<property>` hardcodes a typography property. Use a role from `<Prefix>Theme.typography`.",
 			"en": {
+				"group": "Design system",
 				"correction": "Choose a typography role from the brand theme."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Elegir un rol tipográfico de la marca."
 			}
 		},
 		{
 			"id": "kore-d0034",
 			"legacyAnchor": "kore-49486c97f47b",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<file>`:N `<shape>`(...) hardcodes a dimension. Use a shape from `<Prefix>Theme.shapes`.",
-				"correction": "Elegir una forma con nombre para la pieza."
-			},
+			"message": "[Kore] `<file>`:N `<shape>`(...) hardcodes a dimension. Use a shape from `<Prefix>Theme.shapes`.",
 			"en": {
+				"group": "Design system",
 				"correction": "Choose a named shape for the component."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Elegir una forma con nombre para la pieza."
 			}
 		},
 		{
 			"id": "kore-d0035",
 			"legacyAnchor": "kore-4c0c125c7409",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<file>`:N copy(alpha = …) hardcodes opacity. Use a named Alpha value.",
-				"correction": "Mover la transparencia a un valor de `Alpha`."
-			},
+			"message": "[Kore] `<file>`:N copy(alpha = …) hardcodes opacity. Use a named Alpha value.",
 			"en": {
+				"group": "Design system",
 				"correction": "Move the opacity into an `Alpha` value."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Mover la transparencia a un valor de `Alpha`."
 			}
 		},
 		{
 			"id": "kore-d0036",
 			"legacyAnchor": "kore-34f455aeaff9",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<file>`:N @OutsideTheme requires a nonblank reason. Explain why this element is outside the theme.",
-				"correction": "Añadir el motivo a la excepción."
-			},
+			"message": "[Kore] `<file>`:N @OutsideTheme requires a nonblank reason. Explain why this element is outside the theme.",
 			"en": {
+				"group": "Design system",
 				"correction": "Add a reason for the exception."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Añadir el motivo a la excepción."
 			}
 		},
 		{
 			"id": "kore-d0037",
 			"legacyAnchor": "kore-b863f547e18f",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<file>`:N `<class>` requires @Immutable. Annotate the component's color class.",
-				"correction": "Añadir `@Immutable` a la clase."
-			},
+			"message": "[Kore] `<file>`:N `<class>` requires @Immutable. Annotate the component's color class.",
 			"en": {
+				"group": "Design system",
 				"correction": "Annotate the class with `@Immutable`."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Añadir `@Immutable` a la clase."
 			}
 		},
 		{
 			"id": "kore-d0038",
 			"legacyAnchor": "kore-2542ad53d638",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<file>`:N `<class>` requires object `<object>` with fun colors returning `<class>`. Declare the component's color factory.",
-				"correction": "Declarar la fábrica con su tipo de retorno exacto."
-			},
+			"message": "[Kore] `<file>`:N `<class>` requires object `<object>` with fun colors returning `<class>`. Declare the component's color factory.",
 			"en": {
+				"group": "Design system",
 				"correction": "Declare the factory with the exact return type."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Declarar la fábrica con su tipo de retorno exacto."
 			}
 		},
 		{
 			"id": "kore-d0039",
 			"legacyAnchor": "kore-fd87f8a4ecf7",
-			"group": "Design system",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<file>`:N `<X>` takes `<colors>`. Use the component's own colors, `<class>`.",
-				"correction": "Usar la clase de colores del componente."
-			},
+			"message": "[Kore] `<file>`:N `<X>` takes `<colors>`. Use the component's own colors, `<class>`.",
 			"en": {
+				"group": "Design system",
 				"correction": "Use the component's color class."
+			},
+			"es": {
+				"group": "Design system",
+				"correction": "Usar la clase de colores del componente."
 			}
 		},
 		{
 			"id": "kore-d0040",
 			"legacyAnchor": "kore-1ef96f4c2d74",
-			"group": "ViewModels",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreModel must annotate a class",
-				"correction": "Ponerla sobre la clase del ViewModel"
-			},
+			"message": "[Kore] @KoreModel must annotate a class",
 			"en": {
+				"group": "ViewModels",
 				"correction": "Annotate the ViewModel class."
+			},
+			"es": {
+				"group": "ViewModels",
+				"correction": "Ponerla sobre la clase del ViewModel"
 			}
 		},
 		{
 			"id": "kore-d0041",
 			"legacyAnchor": "kore-e75f909616e3",
-			"group": "ViewModels",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreModel `<X>` must be a concrete class",
-				"correction": "No puede ser `abstract`, `sealed`, una interfaz ni un `object`"
-			},
+			"message": "[Kore] @KoreModel `<X>` must be a concrete class",
 			"en": {
+				"group": "ViewModels",
 				"correction": "Use a concrete class. Abstract and sealed classes, interfaces and objects are unsupported."
+			},
+			"es": {
+				"group": "ViewModels",
+				"correction": "No puede ser `abstract`, `sealed`, una interfaz ni un `object`"
 			}
 		},
 		{
 			"id": "kore-d0042",
 			"legacyAnchor": "kore-b710c95aac2a",
-			"group": "ViewModels",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreModel `<X>` cannot be generic or inner because Koin calls its constructor",
-				"correction": "Sacarle los parámetros de tipo, o moverla al primer nivel"
-			},
+			"message": "[Kore] @KoreModel `<X>` cannot be generic or inner because Koin calls its constructor",
 			"en": {
+				"group": "ViewModels",
 				"correction": "Remove the type parameters or move the class to the top level."
+			},
+			"es": {
+				"group": "ViewModels",
+				"correction": "Sacarle los parámetros de tipo, o moverla al primer nivel"
 			}
 		},
 		{
 			"id": "kore-d0043",
 			"legacyAnchor": "kore-91e827137ee4",
-			"group": "ViewModels",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreModel `<X>` must be public or internal because the generated Koin module instantiates it",
-				"correction": "Hacer públicos o `internal` el ViewModel y todos sus contenedores."
-			},
+			"message": "[Kore] @KoreModel `<X>` must be public or internal because the generated Koin module instantiates it",
 			"en": {
+				"group": "ViewModels",
 				"correction": "Make the ViewModel and all enclosing declarations public or `internal`."
+			},
+			"es": {
+				"group": "ViewModels",
+				"correction": "Hacer públicos o `internal` el ViewModel y todos sus contenedores."
 			}
 		},
 		{
 			"id": "kore-d0044",
 			"legacyAnchor": "kore-59ba87713574",
-			"group": "ViewModels",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreModel classes `<classes>` generate the same file `<file>`.kt",
-				"correction": "Renombrar una clase o cambiarla de paquete para distinguir los nombres concatenados."
-			},
+			"message": "[Kore] @KoreModel classes `<classes>` generate the same file `<file>`.kt",
 			"en": {
+				"group": "ViewModels",
 				"correction": "Rename a class or move it to another package to distinguish the concatenated names."
+			},
+			"es": {
+				"group": "ViewModels",
+				"correction": "Renombrar una clase o cambiarla de paquete para distinguir los nombres concatenados."
 			}
 		},
 		{
 			"id": "kore-d0045",
 			"legacyAnchor": "kore-ce078add25da",
-			"group": "ViewModels",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<X>` has both @KoreModel and @KoinViewModel, which would register it twice in Koin. Remove @KoinViewModel",
-				"correction": "Dejar solo `@KoreModel`"
-			},
+			"message": "[Kore] `<X>` has both @KoreModel and @KoinViewModel, which would register it twice in Koin. Remove @KoinViewModel",
 			"en": {
+				"group": "ViewModels",
 				"correction": "Keep only `@KoreModel`."
+			},
+			"es": {
+				"group": "ViewModels",
+				"correction": "Dejar solo `@KoreModel`"
 			}
 		},
 		{
 			"id": "kore-d0046",
 			"legacyAnchor": "kore-ad05353d53fb",
-			"group": "ViewModels",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreModel `<X>` must extend KoreViewModel",
-				"correction": "Extender `KoreViewModel<S, I, E>`"
-			},
+			"message": "[Kore] @KoreModel `<X>` must extend KoreViewModel",
 			"en": {
+				"group": "ViewModels",
 				"correction": "Extend `KoreViewModel<S, I, E>`."
+			},
+			"es": {
+				"group": "ViewModels",
+				"correction": "Extender `KoreViewModel<S, I, E>`"
 			}
 		},
 		{
 			"id": "kore-d0047",
 			"legacyAnchor": "kore-a5c28ded1c55",
-			"group": "ViewModels",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Could not read the intent (second type argument of KoreViewModel) of `<X>`",
-				"correction": "El tipo `I` no resuelve: suele ser un import que falta"
-			},
+			"message": "[Kore] Could not read the intent (second type argument of KoreViewModel) of `<X>`",
 			"en": {
+				"group": "ViewModels",
 				"correction": "Check for missing imports that prevent type `I` from resolving."
+			},
+			"es": {
+				"group": "ViewModels",
+				"correction": "El tipo `I` no resuelve: suele ser un import que falta"
 			}
 		},
 		{
 			"id": "kore-d0048",
 			"legacyAnchor": "kore-4a12d2906358",
-			"group": "ViewModels",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Intent `<I>` of `<X>` must be sealed",
-				"correction": "Declararlo `sealed interface` (o `sealed class`)"
-			},
+			"message": "[Kore] Intent `<I>` of `<X>` must be sealed",
 			"en": {
+				"group": "ViewModels",
 				"correction": "Declare a `sealed interface` or `sealed class`."
+			},
+			"es": {
+				"group": "ViewModels",
+				"correction": "Declararlo `sealed interface` (o `sealed class`)"
 			}
 		},
 		{
 			"id": "kore-d0049",
 			"legacyAnchor": "kore-2bf03b2a06c2",
-			"group": "ViewModels",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreModel `<X>` needs a primary constructor for Koin to instantiate it",
-				"correction": "Declarar uno"
-			},
+			"message": "[Kore] @KoreModel `<X>` needs a primary constructor for Koin to instantiate it",
 			"en": {
+				"group": "ViewModels",
 				"correction": "Declare a primary constructor."
+			},
+			"es": {
+				"group": "ViewModels",
+				"correction": "Declarar uno"
 			}
 		},
 		{
 			"id": "kore-d0050",
 			"legacyAnchor": "kore-cc465f24a24e",
-			"group": "ViewModels",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] The constructor of @KoreModel `<X>` must be public or internal because the generated Koin module calls it",
-				"correction": "Quitar `private` del constructor"
-			},
+			"message": "[Kore] The constructor of @KoreModel `<X>` must be public or internal because the generated Koin module calls it",
 			"en": {
+				"group": "ViewModels",
 				"correction": "Remove `private` from the constructor."
+			},
+			"es": {
+				"group": "ViewModels",
+				"correction": "Quitar `private` del constructor"
 			}
 		},
 		{
 			"id": "kore-d0051",
 			"legacyAnchor": "kore-e96a0cf05fd6",
-			"group": "Acciones",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Action `<X>` is outside a class annotated with @KoreModel and would never be called",
-				"correction": "Moverla al ViewModel, o anotarlo con `@KoreModel`"
-			},
+			"message": "[Kore] @Action `<X>` is outside a class annotated with @KoreModel and would never be called",
 			"en": {
+				"group": "Actions",
 				"correction": "Move the action into the ViewModel or annotate the ViewModel with `@KoreModel`."
+			},
+			"es": {
+				"group": "Acciones",
+				"correction": "Moverla al ViewModel, o anotarlo con `@KoreModel`"
 			}
 		},
 		{
 			"id": "kore-d0052",
 			"legacyAnchor": "kore-e5a06f296d8c",
-			"group": "Acciones",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Action `<X>` must be public (neither internal nor private) because generated code calls it",
-				"correction": "Quitar el modificador"
-			},
+			"message": "[Kore] @Action `<X>` must be public (neither internal nor private) because generated code calls it",
 			"en": {
+				"group": "Actions",
 				"correction": "Remove the visibility modifier."
+			},
+			"es": {
+				"group": "Acciones",
+				"correction": "Quitar el modificador"
 			}
 		},
 		{
 			"id": "kore-d0053",
 			"legacyAnchor": "kore-00de6afc00ed",
-			"group": "Acciones",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Action `<X>` does not support context parameters",
-				"correction": "Inyectar las dependencias en el constructor del ViewModel."
-			},
+			"message": "[Kore] @Action `<X>` does not support context parameters",
 			"en": {
+				"group": "Actions",
 				"correction": "Inject dependencies through the ViewModel constructor."
+			},
+			"es": {
+				"group": "Acciones",
+				"correction": "Inyectar las dependencias en el constructor del ViewModel."
 			}
 		},
 		{
 			"id": "kore-d0054",
 			"legacyAnchor": "kore-56252b827211",
-			"group": "Acciones",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Action `<X>` cannot be an extension or generic",
-				"correction": "Hacerla una función miembro común"
-			},
+			"message": "[Kore] @Action `<X>` cannot be an extension or generic",
 			"en": {
+				"group": "Actions",
 				"correction": "Use a regular member function."
+			},
+			"es": {
+				"group": "Acciones",
+				"correction": "Hacerla una función miembro común"
 			}
 		},
 		{
 			"id": "kore-d0055",
 			"legacyAnchor": "kore-225aacefb418",
-			"group": "Acciones",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Action `<X>` does not specify an intent",
-				"correction": "`@Action(Intent::class)`"
-			},
+			"message": "[Kore] @Action `<X>` does not specify an intent",
 			"en": {
+				"group": "Actions",
 				"correction": "Specify an intent with `@Action(Intent::class)`."
+			},
+			"es": {
+				"group": "Acciones",
+				"correction": "`@Action(Intent::class)`"
 			}
 		},
 		{
 			"id": "kore-d0056",
 			"legacyAnchor": "kore-cbee0e5ac020",
-			"group": "Acciones",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<I>` in @Action `<X>` is not an intent of `<Root>`",
-				"correction": "Nombrar intents del sealed del ViewModel"
-			},
+			"message": "[Kore] `<I>` in @Action `<X>` is not an intent of `<Root>`",
 			"en": {
+				"group": "Actions",
 				"correction": "Specify intents from the ViewModel's sealed hierarchy."
+			},
+			"es": {
+				"group": "Acciones",
+				"correction": "Nombrar intents del sealed del ViewModel"
 			}
 		},
 		{
 			"id": "kore-d0057",
 			"legacyAnchor": "kore-46c48ac018c0",
-			"group": "Acciones",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] The parameter of @Action `<X>` must be `<T>`",
-				"correction": "El tipo del intent, o un supertipo común si atiende varios"
-			},
+			"message": "[Kore] The parameter of @Action `<X>` must be `<T>`",
 			"en": {
+				"group": "Actions",
 				"correction": "Use the intent type or a common supertype for multiple intents."
+			},
+			"es": {
+				"group": "Acciones",
+				"correction": "El tipo del intent, o un supertipo común si atiende varios"
 			}
 		},
 		{
 			"id": "kore-d0058",
 			"legacyAnchor": "kore-477522dd77f8",
-			"group": "Acciones",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Intent `<I>` has multiple @Action handlers in `<X>`",
-				"correction": "Dejar una"
-			},
+			"message": "[Kore] Intent `<I>` has multiple @Action handlers in `<X>`",
 			"en": {
+				"group": "Actions",
 				"correction": "Keep one handler."
+			},
+			"es": {
+				"group": "Acciones",
+				"correction": "Dejar una"
 			}
 		},
 		{
 			"id": "kore-d0059",
 			"legacyAnchor": "kore-cc8848be5a3a",
-			"group": "Acciones",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Missing @Action for intent `<I>` in `<X>`",
-				"correction": "Agregarla, o cubrirlo con la `@Action` de un sealed que lo contenga"
-			},
+			"message": "[Kore] Missing @Action for intent `<I>` in `<X>`",
 			"en": {
+				"group": "Actions",
 				"correction": "Add an action or handle the intent with an `@Action` on an enclosing sealed type."
+			},
+			"es": {
+				"group": "Acciones",
+				"correction": "Agregarla, o cubrirlo con la `@Action` de un sealed que lo contenga"
 			}
 		},
 		{
 			"id": "kore-d0060",
 			"legacyAnchor": "kore-56018a5c1652",
-			"group": "Acciones",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] The @Action for `<I>` would never be called because an @Action on an enclosing sealed type already handles it",
-				"correction": "Quitar una de las dos"
-			},
+			"message": "[Kore] The @Action for `<I>` would never be called because an @Action on an enclosing sealed type already handles it",
 			"en": {
+				"group": "Actions",
 				"correction": "Remove one of the two actions."
+			},
+			"es": {
+				"group": "Acciones",
+				"correction": "Quitar una de las dos"
 			}
 		},
 		{
 			"id": "kore-d0061",
 			"legacyAnchor": "kore-f168c2e6cab7",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreScreen requires a @Composable function",
-				"correction": "Agregar `@Composable` a la función que registra el destino."
-			},
+			"message": "[Kore] @KoreScreen requires a @Composable function",
 			"en": {
+				"group": "Navigation",
 				"correction": "Annotate the destination function with `@Composable`."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Agregar `@Composable` a la función que registra el destino."
 			}
 		},
 		{
 			"id": "kore-d0062",
 			"legacyAnchor": "kore-58618dc3a377",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreScreen does not support context parameters",
-				"correction": "Obtener el contexto dentro del composable."
-			},
+			"message": "[Kore] @KoreScreen does not support context parameters",
 			"en": {
+				"group": "Navigation",
 				"correction": "Obtain the context inside the composable."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Obtener el contexto dentro del composable."
 			}
 		},
 		{
 			"id": "kore-d0063",
 			"legacyAnchor": "kore-48282effe942",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreScreen requires an accessible top-level composable without a receiver or type parameters",
-				"correction": "Declarar una función de nivel superior pública o internal, sin receptor ni genéricos."
-			},
+			"message": "[Kore] @KoreScreen requires an accessible top-level composable without a receiver or type parameters",
 			"en": {
+				"group": "Navigation",
 				"correction": "Declare a public or internal top-level function without a receiver or type parameters."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Declarar una función de nivel superior pública o internal, sin receptor ni genéricos."
 			}
 		},
 		{
 			"id": "kore-d0064",
 			"legacyAnchor": "kore-2d59c0a02c71",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreScreen is overloaded. Kore calls it by name and cannot select the annotated overload. Rename it",
-				"correction": "Darle a la pantalla un nombre único en el paquete y conservar el sufijo `Screen`."
-			},
+			"message": "[Kore] @KoreScreen is overloaded. Kore calls it by name and cannot select the annotated overload. Rename it",
 			"en": {
+				"group": "Navigation",
 				"correction": "Give the screen a unique name in the package and retain the `Screen` suffix."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Darle a la pantalla un nombre único en el paquete y conservar el sufijo `Screen`."
 			}
 		},
 		{
 			"id": "kore-d0065",
 			"legacyAnchor": "kore-64abb1cc12ba",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreScreen requires a name of the form `<X>Screen` with a nonempty base",
-				"correction": "Usar, por ejemplo, `NotesScreen` para cualquier tipo de destino."
-			},
+			"message": "[Kore] @KoreScreen requires a name of the form `<X>Screen` with a nonempty base",
 			"en": {
+				"group": "Navigation",
 				"correction": "Use a name such as `NotesScreen` for any destination kind."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Usar, por ejemplo, `NotesScreen` para cualquier tipo de destino."
 			}
 		},
 		{
 			"id": "kore-d0066",
 			"legacyAnchor": "kore-f7bf057dec92",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreScreen does not accept KoreViewModel parameters. Kore resolves the ViewModel by name",
-				"correction": "Quitar el parámetro y usar `Stateful<XViewModel> { … }`."
-			},
+			"message": "[Kore] @KoreScreen does not accept KoreViewModel parameters. Kore resolves the ViewModel by name",
 			"en": {
+				"group": "Navigation",
 				"correction": "Remove the parameter and use `Stateful<XViewModel> { … }`."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Quitar el parámetro y usar `Stateful<XViewModel> { … }`."
 			}
 		},
 		{
 			"id": "kore-d0067",
 			"legacyAnchor": "kore-e857484405e7",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Could not find `<VM>`. Declare the ViewModel in the same package as `<screen>`",
-				"correction": "Declarar `<X>ViewModel` en el paquete de `<X>Screen`."
-			},
+			"message": "[Kore] Could not find `<VM>`. Declare the ViewModel in the same package as `<screen>`",
 			"en": {
+				"group": "Navigation",
 				"correction": "Declare `<X>ViewModel` in the same package as `<X>Screen`."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Declarar `<X>ViewModel` en el paquete de `<X>Screen`."
 			}
 		},
 		{
 			"id": "kore-d0068",
 			"legacyAnchor": "kore-a80f59a7ec07",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] ViewModel `<VM>` must be accessible from the generated registry",
-				"correction": "Usar una clase pública o interna del módulo."
-			},
+			"message": "[Kore] ViewModel `<VM>` must be accessible from the generated registry",
 			"en": {
+				"group": "Navigation",
 				"correction": "Use a public or internal class in the module."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Usar una clase pública o interna del módulo."
 			}
 		},
 		{
 			"id": "kore-d0069",
 			"legacyAnchor": "kore-e9d7fba195b3",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<VM>` must be a concrete, non-generic class extending KoreViewModel",
-				"correction": "Declarar una subclase concreta sin parámetros de tipo."
-			},
+			"message": "[Kore] `<VM>` must be a concrete, non-generic class extending KoreViewModel",
 			"en": {
+				"group": "Navigation",
 				"correction": "Declare a concrete subclass without type parameters."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Declarar una subclase concreta sin parámetros de tipo."
 			}
 		},
 		{
 			"id": "kore-d0070",
 			"legacyAnchor": "kore-83b02cd4c9a5",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Missing @KoreModel on `<VM>`",
-				"correction": "Anotar el ViewModel con `@KoreModel`."
-			},
+			"message": "[Kore] Missing @KoreModel on `<VM>`",
 			"en": {
+				"group": "Navigation",
 				"correction": "Annotate the ViewModel with `@KoreModel`."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Anotar el ViewModel con `@KoreModel`."
 			}
 		},
 		{
 			"id": "kore-d0071",
 			"legacyAnchor": "kore-e8e9d82bfa85",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreScreen parameter `<P>` needs a default value",
-				"correction": "Agregar un valor por defecto al parámetro."
-			},
+			"message": "[Kore] @KoreScreen parameter `<P>` needs a default value",
 			"en": {
+				"group": "Navigation",
 				"correction": "Add a default value for the parameter."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Agregar un valor por defecto al parámetro."
 			}
 		},
 		{
 			"id": "kore-d0072",
 			"legacyAnchor": "kore-3d719a0a257b",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] The @KoreScreen route must be accessible from the generated registry",
-				"correction": "Declarar un tipo que el registro pueda referenciar."
-			},
+			"message": "[Kore] The @KoreScreen route must be accessible from the generated registry",
 			"en": {
+				"group": "Navigation",
 				"correction": "Declare a type the registry can reference."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Declarar un tipo que el registro pueda referenciar."
 			}
 		},
 		{
 			"id": "kore-d0073",
 			"legacyAnchor": "kore-573bf12d143e",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreScreen route `<R>` must be @Serializable",
-				"correction": "Anotar la ruta y activar la serialización de Kotlin."
-			},
+			"message": "[Kore] @KoreScreen route `<R>` must be @Serializable",
 			"en": {
+				"group": "Navigation",
 				"correction": "Annotate the route and enable Kotlin serialization."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Anotar la ruta y activar la serialización de Kotlin."
 			}
 		},
 		{
 			"id": "kore-d0074",
 			"legacyAnchor": "kore-f0b9f28c2b50",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreScreen route `<R>` must be a concrete, non-generic class or an object",
-				"correction": "Usar una clase concreta sin parámetros de tipo ni modificador `inner`, o un objeto."
-			},
+			"message": "[Kore] @KoreScreen route `<R>` must be a concrete, non-generic class or an object",
 			"en": {
+				"group": "Navigation",
 				"correction": "Use an object or a concrete class without type parameters or the `inner` modifier."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Usar una clase concreta sin parámetros de tipo ni modificador `inner`, o un objeto."
 			}
 		},
 		{
 			"id": "kore-d0075",
 			"legacyAnchor": "kore-672b1ee68f58",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] The @KoreScreen graph must be an accessible KoreGraph object",
-				"correction": "Declarar un objeto que extienda `KoreGraph`."
-			},
+			"message": "[Kore] The @KoreScreen graph must be an accessible KoreGraph object",
 			"en": {
+				"group": "Navigation",
 				"correction": "Declare an object extending `KoreGraph`."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Declarar un objeto que extienda `KoreGraph`."
 			}
 		},
 		{
 			"id": "kore-d0076",
 			"legacyAnchor": "kore-4bdce13c6ea6",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Missing deepLink on @KoreScreen. Use deepLink = \"<pattern>\" or KoreScreen.NO_LINK",
-				"correction": "Declarar el patrón sugerido, adaptarlo o excluir la pantalla con `KoreScreen.NO_LINK`."
-			},
+			"message": "[Kore] Missing deepLink on @KoreScreen. Use deepLink = \"<pattern>\" or KoreScreen.NO_LINK",
 			"en": {
+				"group": "Navigation",
 				"correction": "Use or adapt the suggested pattern, or opt out with `KoreScreen.NO_LINK`."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Declarar el patrón sugerido, adaptarlo o excluir la pantalla con `KoreScreen.NO_LINK`."
 			}
 		},
 		{
 			"id": "kore-d0077",
 			"legacyAnchor": "kore-73f1185e9285",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Invalid deepLink pattern: '<pattern>'",
-				"correction": "Usar segmentos literales o `{campo}` separados por `/`, sin esquema, host, query ni barra inicial y sin repetir campos."
-			},
+			"message": "[Kore] Invalid deepLink pattern: '<pattern>'",
 			"en": {
+				"group": "Navigation",
 				"correction": "Separate literals or `{field}` placeholders with `/`. Omit the scheme, host, query and leading slash. Use each field once."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Usar segmentos literales o `{campo}` separados por `/`, sin esquema, host, query ni barra inicial y sin repetir campos."
 			}
 		},
 		{
 			"id": "kore-d0078",
 			"legacyAnchor": "kore-e35b1eb10715",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] deepLink field '<field>' does not exist on the route",
-				"correction": "Usar el nombre serial de un campo de la ruta."
-			},
+			"message": "[Kore] deepLink field '<field>' does not exist on the route",
 			"en": {
+				"group": "Navigation",
 				"correction": "Use the serial name of a route field."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Usar el nombre serial de un campo de la ruta."
 			}
 		},
 		{
 			"id": "kore-d0079",
 			"legacyAnchor": "kore-1accb1f39c3a",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] The required deepLink field needs a valid serial name for a placeholder",
-				"correction": "Usar un nombre serial que se pueda escribir como `{campo}` en el camino."
-			},
+			"message": "[Kore] The required deepLink field needs a valid serial name for a placeholder",
 			"en": {
+				"group": "Navigation",
 				"correction": "Choose a serial name that works as a `{field}` placeholder in the path."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Usar un nombre serial que se pueda escribir como `{campo}` en el camino."
 			}
 		},
 		{
 			"id": "kore-d0080",
 			"legacyAnchor": "kore-a8382af73b02",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Missing required fields in the deepLink path: <fields>. Use deepLink = \"<pattern>\"",
-				"correction": "Agregar cada campo sin valor por defecto al camino como `{campo}`. La query admite los campos con valor por defecto."
-			},
+			"message": "[Kore] Missing required fields in the deepLink path: <fields>. Use deepLink = \"<pattern>\"",
 			"en": {
+				"group": "Navigation",
 				"correction": "Add each field without a default to the path as `{field}`. Fields with defaults can go in the query."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Agregar cada campo sin valor por defecto al camino como `{campo}`. La query admite los campos con valor por defecto."
 			}
 		},
 		{
 			"id": "kore-d0081",
 			"legacyAnchor": "kore-84980f41af7a",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @WithTransition is only allowed on Screen destinations",
-				"correction": "Aplicar la transición a una pantalla."
-			},
+			"message": "[Kore] @WithTransition is only allowed on Screen destinations",
 			"en": {
+				"group": "Navigation",
 				"correction": "Apply the transition to a screen."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Aplicar la transición a una pantalla."
 			}
 		},
 		{
 			"id": "kore-d0082",
 			"legacyAnchor": "kore-11cef38ac25f",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @InShell and @NoShell cannot be used on the same screen",
-				"correction": "Elegir una de las dos anotaciones."
-			},
+			"message": "[Kore] @InShell and @NoShell cannot be used on the same screen",
 			"en": {
+				"group": "Navigation",
 				"correction": "Choose one of the annotations."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Elegir una de las dos anotaciones."
 			}
 		},
 		{
 			"id": "kore-d0083",
 			"legacyAnchor": "kore-3f1b54068c4d",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Guarded needs an accessible guard key declared as an object",
-				"correction": "Declarar un objeto accesible que implemente `KoreGuardKey`."
-			},
+			"message": "[Kore] @Guarded needs an accessible guard key declared as an object",
 			"en": {
+				"group": "Navigation",
 				"correction": "Declare an accessible object implementing `KoreGuardKey`."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Declarar un objeto accesible que implemente `KoreGuardKey`."
 			}
 		},
 		{
 			"id": "kore-d0084",
 			"legacyAnchor": "kore-88e6ac09fd9e",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Guarded repeats key `<X>` on the same screen",
-				"correction": "Declarar esa clave una vez."
-			},
+			"message": "[Kore] @Guarded repeats key `<X>` on the same screen",
 			"en": {
+				"group": "Navigation",
 				"correction": "Declare the key once."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Declarar esa clave una vez."
 			}
 		},
 		{
 			"id": "kore-d0085",
 			"legacyAnchor": "kore-ceedb63c836e",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @`<Annotation>` needs an accessible navigation key declared as an object",
-				"correction": "Declarar una clave visible del tipo que requiere la anotación."
-			},
+			"message": "[Kore] @`<Annotation>` needs an accessible navigation key declared as an object",
 			"en": {
+				"group": "Navigation",
 				"correction": "Declare a visible key of the type required by the annotation."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Declarar una clave visible del tipo que requiere la anotación."
 			}
 		},
 		{
 			"id": "kore-d0086",
 			"legacyAnchor": "kore-76e0ec71c6b5",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreGuard requires a class that implements Guard",
-				"correction": "Implementar `Guard` en una clase que Koin pueda construir."
-			},
+			"message": "[Kore] @KoreGuard requires a class that implements Guard",
 			"en": {
+				"group": "Navigation",
 				"correction": "Implement `Guard` in a class that Koin can instantiate."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Implementar `Guard` en una clase que Koin pueda construir."
 			}
 		},
 		{
 			"id": "kore-d0087",
 			"legacyAnchor": "kore-2fe04c4a07cd",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreShell does not support context parameters",
-				"correction": "Obtener el contexto dentro del composable."
-			},
+			"message": "[Kore] @KoreShell does not support context parameters",
 			"en": {
+				"group": "Navigation",
 				"correction": "Obtain the context inside the composable."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Obtener el contexto dentro del composable."
 			}
 		},
 		{
 			"id": "kore-d0088",
 			"legacyAnchor": "kore-6e9867bbab30",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreShell requires a top-level @Composable function with content: @Composable () -> Unit and defaults for all other parameters",
-				"correction": "Ajustar la firma del composable de la Shell."
-			},
+			"message": "[Kore] @KoreShell requires a top-level @Composable function with content: @Composable () -> Unit and defaults for all other parameters",
 			"en": {
+				"group": "Navigation",
 				"correction": "Adjust the shell composable's signature."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Ajustar la firma del composable de la Shell."
 			}
 		},
 		{
 			"id": "kore-d0089",
 			"legacyAnchor": "kore-2e95a6af6978",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @KoreTransition requires an accessible object that implements NavTransition",
-				"correction": "Declarar la implementación como objeto visible."
-			},
+			"message": "[Kore] @KoreTransition requires an accessible object that implements NavTransition",
 			"en": {
+				"group": "Navigation",
 				"correction": "Declare the implementation as a visible object."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Declarar la implementación como objeto visible."
 			}
 		},
 		{
 			"id": "kore-d0090",
 			"legacyAnchor": "kore-c9b32951294c",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Navigation key `<X>` has multiple implementations: `<implementations>`",
-				"correction": "Conservar una implementación por clave y reservar las claves incorporadas."
-			},
+			"message": "[Kore] Navigation key `<X>` has multiple implementations: `<implementations>`",
 			"en": {
+				"group": "Navigation",
 				"correction": "Keep one implementation per key and reserve the built-in keys."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Conservar una implementación por clave y reservar las claves incorporadas."
 			}
 		},
 		{
 			"id": "kore-d0091",
 			"legacyAnchor": "kore-bd2d7c8a4107",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Missing implementation for navigation key `<X>`",
-				"correction": "Registrar su implementación e incluir el módulo en la app."
-			},
+			"message": "[Kore] Missing implementation for navigation key `<X>`",
 			"en": {
+				"group": "Navigation",
 				"correction": "Register the implementation and include its module in the app."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Registrar su implementación e incluir el módulo en la app."
 			}
 		},
 		{
 			"id": "kore-d0092",
 			"legacyAnchor": "kore-1ebe493b71bd",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Route `<R>` is registered more than once: `<modules>`",
-				"correction": "Conservar un destino por clase de ruta."
-			},
+			"message": "[Kore] Route `<R>` is registered more than once: `<modules>`",
 			"en": {
+				"group": "Navigation",
 				"correction": "Keep one destination per route class."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Conservar un destino por clase de ruta."
 			}
 		},
 		{
 			"id": "kore-d0093",
 			"legacyAnchor": "kore-183d8deef332",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Route serial name '`<X>`' is ambiguous: `<routes>`",
-				"correction": "Asignar nombres seriales distintos con `@SerialName`."
-			},
+			"message": "[Kore] Route serial name '`<X>`' is ambiguous: `<routes>`",
 			"en": {
+				"group": "Navigation",
 				"correction": "Assign distinct serial names with `@SerialName`."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Asignar nombres seriales distintos con `@SerialName`."
 			}
 		},
 		{
 			"id": "kore-d0094",
 			"legacyAnchor": "kore-38e3d242f2e3",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Action `<X>` allows only one Navigator",
-				"correction": "Declarar un único parámetro `Navigator`."
-			},
+			"message": "[Kore] @Action `<X>` allows only one Navigator",
 			"en": {
+				"group": "Navigation",
 				"correction": "Declare a single `Navigator` parameter."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Declarar un único parámetro `Navigator`."
 			}
 		},
 		{
 			"id": "kore-d0095",
 			"legacyAnchor": "kore-907860e9acaa",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] The Navigator of @Action `<X>` cannot be nullable",
-				"correction": "Declarar `Navigator` sin `?`."
-			},
+			"message": "[Kore] The Navigator of @Action `<X>` cannot be nullable",
 			"en": {
+				"group": "Navigation",
 				"correction": "Declare `Navigator` without `?`."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Declarar `Navigator` sin `?`."
 			}
 		},
 		{
 			"id": "kore-d0096",
 			"legacyAnchor": "kore-780c2e7db952",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] The Navigator of @Action `<X>` cannot be vararg",
-				"correction": "Quitar `vararg`."
-			},
+			"message": "[Kore] The Navigator of @Action `<X>` cannot be vararg",
 			"en": {
+				"group": "Navigation",
 				"correction": "Remove `vararg`."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Quitar `vararg`."
 			}
 		},
 		{
 			"id": "kore-d0097",
 			"legacyAnchor": "kore-8e4b122b5a6e",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] The Navigator of @Action `<X>` must follow the intent",
-				"correction": "Colocarlo al final de la firma."
-			},
+			"message": "[Kore] The Navigator of @Action `<X>` must follow the intent",
 			"en": {
+				"group": "Navigation",
 				"correction": "Place it at the end of the signature."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Colocarlo al final de la firma."
 			}
 		},
 		{
 			"id": "kore-d0098",
 			"legacyAnchor": "kore-e3e556f367d9",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Action `<X>` takes the intent or no argument, with an optional trailing Navigator",
-				"correction": "Ajustar la firma de la acción a esos parámetros."
-			},
+			"message": "[Kore] @Action `<X>` takes the intent or no argument, with an optional trailing Navigator",
 			"en": {
+				"group": "Navigation",
 				"correction": "Adjust the action signature to match these parameters."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Ajustar la firma de la acción a esos parámetros."
 			}
 		},
 		{
 			"id": "kore-d0099",
 			"legacyAnchor": "kore-992c75d82ffe",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Type `<T>` for `<argument>` in @Action `<X>` must be accessible from the generated dispatch code",
-				"correction": "Hacer visible el tipo declarado en `navigatesTo` o `returnsResult`."
-			},
+			"message": "[Kore] Type `<T>` for `<argument>` in @Action `<X>` must be accessible from the generated dispatch code",
 			"en": {
+				"group": "Navigation",
 				"correction": "Make the type declared in `navigatesTo` or `returnsResult` visible."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Hacer visible el tipo declarado en `navigatesTo` o `returnsResult`."
 			}
 		},
 		{
 			"id": "kore-d0100",
 			"legacyAnchor": "kore-15698878694e",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Route `<R>` in navigatesTo on @Action `<X>` must be @Serializable",
-				"correction": "Anotar la clase de ruta con `@Serializable`."
-			},
+			"message": "[Kore] Route `<R>` in navigatesTo on @Action `<X>` must be @Serializable",
 			"en": {
+				"group": "Navigation",
 				"correction": "Annotate the route class with `@Serializable`."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Anotar la clase de ruta con `@Serializable`."
 			}
 		},
 		{
 			"id": "kore-d0101",
 			"legacyAnchor": "kore-6d2f2d9a1152",
-			"group": "Navegación",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Generating the shell, transition and guard registry requires kore-navigation",
-				"correction": "Agregar `kore-navigation` al módulo."
-			},
+			"message": "[Kore] Generating the shell, transition and guard registry requires kore-navigation",
 			"en": {
+				"group": "Navigation",
 				"correction": "Add `kore-navigation` to the module."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Agregar `kore-navigation` al módulo."
 			}
 		},
 		{
 			"id": "kore-d0102",
 			"legacyAnchor": "kore-77e747d291c8",
-			"group": "Navegación",
 			"severity": "warning",
-			"es": {
-				"message": "[Kore] Missing kore-navigation. @KoreScreen appears in the spec without generated destinations.",
-				"correction": "Agregar `kore-navigation` al módulo para generar destinos.",
-				"context": "El módulo declara pantallas y carece del artefacto de navegación."
-			},
+			"message": "[Kore] Missing kore-navigation. @KoreScreen appears in the spec without generated destinations.",
 			"en": {
+				"group": "Navigation",
 				"correction": "Add `kore-navigation` to the module to generate destinations.",
 				"context": "The module declares screens but lacks the navigation artifact."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Agregar `kore-navigation` al módulo para generar destinos.",
+				"context": "El módulo declara pantallas y carece del artefacto de navegación."
 			}
 		},
 		{
 			"id": "kore-d0103",
 			"legacyAnchor": "kore-d31081652538",
-			"group": "Navegación",
 			"severity": "warning",
-			"es": {
-				"message": "[Kore] The screen's UiState is missing @Serializable. The driver only publishes its shape.",
-				"correction": "Anotar el estado con `@Serializable` si se necesitan sus valores en el driver.",
-				"context": "El módulo tiene `kore-driver` y la pantalla expuesta usa un estado sin serializer."
-			},
+			"message": "[Kore] The screen's UiState is missing @Serializable. The driver only publishes its shape.",
 			"en": {
+				"group": "Navigation",
 				"correction": "Annotate the state with `@Serializable` if the driver needs its values.",
 				"context": "The module includes `kore-driver` and the exposed screen uses a state without a serializer."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Anotar el estado con `@Serializable` si se necesitan sus valores en el driver.",
+				"context": "El módulo tiene `kore-driver` y la pantalla expuesta usa un estado sin serializer."
 			}
 		},
 		{
 			"id": "kore-d0104",
 			"legacyAnchor": "kore-a67c0a35533b",
-			"group": "Intents serializables",
 			"severity": "warning",
-			"es": {
-				"message": "[Kore] Missing kotlinx-serialization-json in the module of `<root>`. Dispatch by type and JSON is disabled.",
-				"correction": "Agregar `kotlinx-serialization-json` al módulo.",
-				"context": "La raíz y las variantes concretas son serializables, pero falta la dependencia JSON."
-			},
+			"message": "[Kore] Missing kotlinx-serialization-json in the module of `<root>`. Dispatch by type and JSON is disabled.",
 			"en": {
+				"group": "Serializable intents",
 				"correction": "Add `kotlinx-serialization-json` to the module.",
 				"context": "The root and concrete variants are serializable but the JSON dependency is missing."
+			},
+			"es": {
+				"group": "Intents serializables",
+				"correction": "Agregar `kotlinx-serialization-json` al módulo.",
+				"context": "La raíz y las variantes concretas son serializables, pero falta la dependencia JSON."
 			}
 		},
 		{
 			"id": "kore-d0105",
 			"legacyAnchor": "kore-e9ffdbd83266",
-			"group": "Intents serializables",
 			"severity": "warning",
-			"es": {
-				"message": "[Kore] Intent hierarchy `<root>` is partially serializable. Missing @Serializable on `<types>`. Dispatch by type and JSON is disabled.",
-				"correction": "Anotar la raíz sellada y todas las variantes concretas con `@Serializable`.",
-				"context": "Solo una parte de la jerarquía requerida está anotada."
-			},
+			"message": "[Kore] Intent hierarchy `<root>` is partially serializable. Missing @Serializable on `<types>`. Dispatch by type and JSON is disabled.",
 			"en": {
+				"group": "Serializable intents",
 				"correction": "Annotate the sealed root and all concrete variants with `@Serializable`.",
 				"context": "Only part of the required hierarchy is annotated."
+			},
+			"es": {
+				"group": "Intents serializables",
+				"correction": "Anotar la raíz sellada y todas las variantes concretas con `@Serializable`.",
+				"context": "Solo una parte de la jerarquía requerida está anotada."
 			}
 		},
 		{
 			"id": "kore-d0106",
 			"legacyAnchor": "kore-dc535be6807b",
-			"group": "Intents serializables",
 			"severity": "warning",
-			"es": {
-				"message": "[Kore] Open polymorphism for `<type>` does not validate the constraints on `<subclass>`",
-				"correction": "Usar una jerarquía sellada serializable para validar las variantes.",
-				"context": "KSP ve una subclase con restricciones en el módulo."
-			},
+			"message": "[Kore] Open polymorphism for `<type>` does not validate the constraints on `<subclass>`",
 			"en": {
+				"group": "Serializable intents",
 				"correction": "Use a serializable sealed hierarchy to validate variants.",
 				"context": "KSP sees a subclass with constraints in this module."
+			},
+			"es": {
+				"group": "Intents serializables",
+				"correction": "Usar una jerarquía sellada serializable para validar las variantes.",
+				"context": "KSP ve una subclase con restricciones en el módulo."
 			}
 		},
 		{
 			"id": "kore-d0107",
 			"legacyAnchor": "kore-ff59801c1a0a",
-			"group": "Restricciones de campos",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<field>`: cannot resolve the type of the constrained field",
-				"correction": "Corregir el tipo o sus imports."
-			},
+			"message": "[Kore] `<field>`: cannot resolve the type of the constrained field",
 			"en": {
+				"group": "Field constraints",
 				"correction": "Fix the type or its imports."
+			},
+			"es": {
+				"group": "Restricciones de campos",
+				"correction": "Corregir el tipo o sus imports."
 			}
 		},
 		{
 			"id": "kore-d0108",
 			"legacyAnchor": "kore-733093fc57ab",
-			"group": "Restricciones de campos",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<field>`: @`<Min or Max>` requires a signed integer",
-				"correction": "Usar `Byte`, `Short`, `Int` o `Long`."
-			},
+			"message": "[Kore] `<field>`: @`<Min or Max>` requires a signed integer",
 			"en": {
+				"group": "Field constraints",
 				"correction": "Use `Byte`, `Short`, `Int` or `Long`."
+			},
+			"es": {
+				"group": "Restricciones de campos",
+				"correction": "Usar `Byte`, `Short`, `Int` o `Long`."
 			}
 		},
 		{
 			"id": "kore-d0109",
 			"legacyAnchor": "kore-1d006049366b",
-			"group": "Restricciones de campos",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<field>`: @Min must be less than or equal to @Max",
-				"correction": "Ordenar los límites."
-			},
+			"message": "[Kore] `<field>`: @Min must be less than or equal to @Max",
 			"en": {
+				"group": "Field constraints",
 				"correction": "Put the bounds in ascending order."
+			},
+			"es": {
+				"group": "Restricciones de campos",
+				"correction": "Ordenar los límites."
 			}
 		},
 		{
 			"id": "kore-d0110",
 			"legacyAnchor": "kore-8eb01ffa2555",
-			"group": "Restricciones de campos",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<field>`: @`<DecimalMin or DecimalMax>` requires a Float or Double",
-				"correction": "Usar `Float` o `Double`."
-			},
+			"message": "[Kore] `<field>`: @`<DecimalMin or DecimalMax>` requires a Float or Double",
 			"en": {
+				"group": "Field constraints",
 				"correction": "Use `Float` or `Double`."
+			},
+			"es": {
+				"group": "Restricciones de campos",
+				"correction": "Usar `Float` o `Double`."
 			}
 		},
 		{
 			"id": "kore-d0111",
 			"legacyAnchor": "kore-b11ac9be49e3",
-			"group": "Restricciones de campos",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<field>`: @`<DecimalMin or DecimalMax>` requires a finite bound",
-				"correction": "Usar un valor finito."
-			},
+			"message": "[Kore] `<field>`: @`<DecimalMin or DecimalMax>` requires a finite bound",
 			"en": {
+				"group": "Field constraints",
 				"correction": "Use a finite value."
+			},
+			"es": {
+				"group": "Restricciones de campos",
+				"correction": "Usar un valor finito."
 			}
 		},
 		{
 			"id": "kore-d0112",
 			"legacyAnchor": "kore-e908b12cfa47",
-			"group": "Restricciones de campos",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<field>`: @DecimalMin must be less than or equal to @DecimalMax",
-				"correction": "Ordenar los límites."
-			},
+			"message": "[Kore] `<field>`: @DecimalMin must be less than or equal to @DecimalMax",
 			"en": {
+				"group": "Field constraints",
 				"correction": "Put the bounds in ascending order."
+			},
+			"es": {
+				"group": "Restricciones de campos",
+				"correction": "Ordenar los límites."
 			}
 		},
 		{
 			"id": "kore-d0113",
 			"legacyAnchor": "kore-aeeac4d11d64",
-			"group": "Restricciones de campos",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<field>`: @`<Length, Pattern or NotBlank>` requires a String",
-				"correction": "Aplicar la anotación a un `String`."
-			},
+			"message": "[Kore] `<field>`: @`<Length, Pattern or NotBlank>` requires a String",
 			"en": {
+				"group": "Field constraints",
 				"correction": "Apply the annotation to a `String`."
+			},
+			"es": {
+				"group": "Restricciones de campos",
+				"correction": "Aplicar la anotación a un `String`."
 			}
 		},
 		{
 			"id": "kore-d0114",
 			"legacyAnchor": "kore-76667b22fb70",
-			"group": "Restricciones de campos",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<field>`: @Size requires a list or set",
-				"correction": "Aplicar la anotación a una lista o un set."
-			},
+			"message": "[Kore] `<field>`: @Size requires a list or set",
 			"en": {
+				"group": "Field constraints",
 				"correction": "Apply the annotation to a list or set."
+			},
+			"es": {
+				"group": "Restricciones de campos",
+				"correction": "Aplicar la anotación a una lista o un set."
 			}
 		},
 		{
 			"id": "kore-d0115",
 			"legacyAnchor": "kore-3427048ba711",
-			"group": "Restricciones de campos",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<field>`: @`<Length or Size>` requires nonnegative bounds and min ≤ max",
-				"correction": "Usar límites no negativos y ordenados."
-			},
+			"message": "[Kore] `<field>`: @`<Length or Size>` requires nonnegative bounds and min ≤ max",
 			"en": {
+				"group": "Field constraints",
 				"correction": "Use nonnegative bounds in ascending order."
+			},
+			"es": {
+				"group": "Restricciones de campos",
+				"correction": "Usar límites no negativos y ordenados."
 			}
 		},
 		{
 			"id": "kore-d0116",
 			"legacyAnchor": "kore-9372fe52b7ad",
-			"group": "Restricciones de campos",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<field>`: @Pattern requires @Length(max = …) on the same field, for example @Length(max = 100)",
-				"correction": "Agregar un máximo explícito."
-			},
+			"message": "[Kore] `<field>`: @Pattern requires @Length(max = …) on the same field, for example @Length(max = 100)",
 			"en": {
+				"group": "Field constraints",
 				"correction": "Add an explicit maximum."
+			},
+			"es": {
+				"group": "Restricciones de campos",
+				"correction": "Agregar un máximo explícito."
 			}
 		},
 		{
 			"id": "kore-d0117",
 			"legacyAnchor": "kore-1a7c3f4bd1a1",
-			"group": "Restricciones de campos",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<field>`: @Pattern contains an invalid regex or one outside the common subset of Kotlin Regex and ECMA-262",
-				"correction": "Corregir la sintaxis y usar el subconjunto admitido."
-			},
+			"message": "[Kore] `<field>`: @Pattern contains an invalid regex or one outside the common subset of Kotlin Regex and ECMA-262",
 			"en": {
+				"group": "Field constraints",
 				"correction": "Fix the syntax and use the supported subset."
+			},
+			"es": {
+				"group": "Restricciones de campos",
+				"correction": "Corregir la sintaxis y usar el subconjunto admitido."
 			}
 		},
 		{
 			"id": "kore-d0118",
 			"legacyAnchor": "kore-c3cf0b6bf667",
-			"group": "Restricciones de campos",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<field>`: @Pattern contains a regex at risk of catastrophic backtracking: a quantified group with nested quantifiers or potentially overlapping alternatives",
-				"correction": "Acotar la repetición externa o simplificar el grupo."
-			},
+			"message": "[Kore] `<field>`: @Pattern contains a regex at risk of catastrophic backtracking: a quantified group with nested quantifiers or potentially overlapping alternatives",
 			"en": {
+				"group": "Field constraints",
 				"correction": "Bound the outer repetition or simplify the group."
+			},
+			"es": {
+				"group": "Restricciones de campos",
+				"correction": "Acotar la repetición externa o simplificar el grupo."
 			}
 		},
 		{
 			"id": "kore-d0119",
 			"legacyAnchor": "kore-0c0420a2b56f",
-			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @HttpClientInstance must annotate a function that returns HttpClient",
-				"correction": "Anotar la función que crea el cliente"
-			},
+			"message": "[Kore] @HttpClientInstance must annotate a function that returns HttpClient",
 			"en": {
+				"group": "Ktor HTTP clients",
 				"correction": "Annotate the client factory function."
+			},
+			"es": {
+				"group": "Clientes HTTP de Ktor",
+				"correction": "Anotar la función que crea el cliente"
 			}
 		},
 		{
 			"id": "kore-d0120",
 			"legacyAnchor": "kore-cab287abeb82",
-			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @HttpClientInstance `<X>` must be a top-level function",
-				"correction": "Moverla fuera de la clase o del objeto"
-			},
+			"message": "[Kore] @HttpClientInstance `<X>` must be a top-level function",
 			"en": {
+				"group": "Ktor HTTP clients",
 				"correction": "Move it outside the class or object."
+			},
+			"es": {
+				"group": "Clientes HTTP de Ktor",
+				"correction": "Moverla fuera de la clase o del objeto"
 			}
 		},
 		{
 			"id": "kore-d0121",
 			"legacyAnchor": "kore-6d4dabc6f904",
-			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @HttpClientInstance `<X>` must be public or internal because the generated Koin module calls it",
-				"correction": "Darle visibilidad pública o interna"
-			},
+			"message": "[Kore] @HttpClientInstance `<X>` must be public or internal because the generated Koin module calls it",
 			"en": {
+				"group": "Ktor HTTP clients",
 				"correction": "Make it public or internal."
+			},
+			"es": {
+				"group": "Clientes HTTP de Ktor",
+				"correction": "Darle visibilidad pública o interna"
 			}
 		},
 		{
 			"id": "kore-d0122",
 			"legacyAnchor": "kore-afee79ce6dd8",
-			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @HttpClientInstance `<X>` does not support context parameters",
-				"correction": "Declarar las dependencias como parámetros ordinarios."
-			},
+			"message": "[Kore] @HttpClientInstance `<X>` does not support context parameters",
 			"en": {
+				"group": "Ktor HTTP clients",
 				"correction": "Declare dependencies as ordinary parameters."
+			},
+			"es": {
+				"group": "Clientes HTTP de Ktor",
+				"correction": "Declarar las dependencias como parámetros ordinarios."
 			}
 		},
 		{
 			"id": "kore-d0123",
 			"legacyAnchor": "kore-5d43bbeef829",
-			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @HttpClientInstance `<X>` cannot be an extension or generic",
-				"correction": "Quitar el receptor y los parámetros de tipo"
-			},
+			"message": "[Kore] @HttpClientInstance `<X>` cannot be an extension or generic",
 			"en": {
+				"group": "Ktor HTTP clients",
 				"correction": "Remove the receiver and type parameters."
+			},
+			"es": {
+				"group": "Clientes HTTP de Ktor",
+				"correction": "Quitar el receptor y los parámetros de tipo"
 			}
 		},
 		{
 			"id": "kore-d0124",
 			"legacyAnchor": "kore-3156c408fbdb",
-			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @HttpClientInstance `<X>` cannot be suspend because Koin calls it from a non-suspending block",
-				"correction": "Crear el cliente desde una función sin suspensión"
-			},
+			"message": "[Kore] @HttpClientInstance `<X>` cannot be suspend because Koin calls it from a non-suspending block",
 			"en": {
+				"group": "Ktor HTTP clients",
 				"correction": "Create the client in a non-suspending function."
+			},
+			"es": {
+				"group": "Clientes HTTP de Ktor",
+				"correction": "Crear el cliente desde una función sin suspensión"
 			}
 		},
 		{
 			"id": "kore-d0125",
 			"legacyAnchor": "kore-ad5f3a1b9375",
-			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @HttpClientInstance `<X>` must return HttpClient",
-				"correction": "Devolver el tipo de Ktor sin nulabilidad"
-			},
+			"message": "[Kore] @HttpClientInstance `<X>` must return HttpClient",
 			"en": {
+				"group": "Ktor HTTP clients",
 				"correction": "Return the non-null Ktor type."
+			},
+			"es": {
+				"group": "Clientes HTTP de Ktor",
+				"correction": "Devolver el tipo de Ktor sin nulabilidad"
 			}
 		},
 		{
 			"id": "kore-d0126",
 			"legacyAnchor": "kore-3324118ad0ae",
-			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @HttpClientInstance `<X>` is overloaded. Kore calls it by name and cannot select the annotated overload. Rename it",
-				"correction": "Darle un nombre único en el paquete"
-			},
+			"message": "[Kore] @HttpClientInstance `<X>` is overloaded. Kore calls it by name and cannot select the annotated overload. Rename it",
 			"en": {
+				"group": "Ktor HTTP clients",
 				"correction": "Give it a unique name in the package."
+			},
+			"es": {
+				"group": "Clientes HTTP de Ktor",
+				"correction": "Darle un nombre único en el paquete"
 			}
 		},
 		{
 			"id": "kore-d0127",
 			"legacyAnchor": "kore-b7af23534bf9",
-			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] The default HttpClient is declared more than once: …",
-				"correction": "Dar un nombre a los demás clientes"
-			},
+			"message": "[Kore] The default HttpClient is declared more than once: …",
 			"en": {
+				"group": "Ktor HTTP clients",
 				"correction": "Name the other clients."
+			},
+			"es": {
+				"group": "Clientes HTTP de Ktor",
+				"correction": "Dar un nombre a los demás clientes"
 			}
 		},
 		{
 			"id": "kore-d0128",
 			"legacyAnchor": "kore-c53572d4ea69",
-			"group": "Clientes HTTP de Ktor",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] The HttpClient named \"`<n>`\" is declared more than once: …",
-				"correction": "Cambiar uno de los nombres que enumera el diagnóstico"
-			},
+			"message": "[Kore] The HttpClient named \"`<n>`\" is declared more than once: …",
 			"en": {
+				"group": "Ktor HTTP clients",
 				"correction": "Change one of the names listed in the diagnostic."
+			},
+			"es": {
+				"group": "Clientes HTTP de Ktor",
+				"correction": "Cambiar uno de los nombres que enumera el diagnóstico"
 			}
 		},
 		{
 			"id": "kore-d0129",
 			"legacyAnchor": "kore-64ec35cde19e",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` needs kore-networking. Enable networking() in the Kore plugin",
-				"correction": "Activar `networking()`."
-			},
+			"message": "[Kore] @RemoteDS `<X>` needs kore-networking. Enable networking() in the Kore plugin",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Enable `networking()`."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Activar `networking()`."
 			}
 		},
 		{
 			"id": "kore-d0130",
 			"legacyAnchor": "kore-098f592c24eb",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` must be named <Base>RemoteDS",
-				"correction": "Dar el sufijo `RemoteDS` a la interfaz."
-			},
+			"message": "[Kore] @RemoteDS `<X>` must be named <Base>RemoteDS",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Give the interface the `RemoteDS` suffix."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Dar el sufijo `RemoteDS` a la interfaz."
 			}
 		},
 		{
 			"id": "kore-d0131",
 			"legacyAnchor": "kore-bf6a165adf74",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` requires an accessible public or internal interface without type parameters",
-				"correction": "Declarar una interfaz accesible sin parámetros de tipo."
-			},
+			"message": "[Kore] @RemoteDS `<X>` requires an accessible public or internal interface without type parameters",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Declare an accessible interface without type parameters."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Declarar una interfaz accesible sin parámetros de tipo."
 			}
 		},
 		{
 			"id": "kore-d0132",
 			"legacyAnchor": "kore-2b536946d401",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` does not support properties",
-				"correction": "Declarar operaciones mediante funciones."
-			},
+			"message": "[Kore] @RemoteDS `<X>` does not support properties",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Declare operations as functions."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Declarar operaciones mediante funciones."
 			}
 		},
 		{
 			"id": "kore-d0133",
 			"legacyAnchor": "kore-939a4610cef2",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` only supports client on an interface",
-				"correction": "Quitar `client` de la clase."
-			},
+			"message": "[Kore] @RemoteDS `<X>` only supports client on an interface",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Remove `client` from the class."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Quitar `client` de la clase."
 			}
 		},
 		{
 			"id": "kore-d0134",
 			"legacyAnchor": "kore-6dbe2cf14183",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` must be suspend",
-				"correction": "Declarar la función con `suspend`."
-			},
+			"message": "[Kore] @RemoteDS `<X>` must be suspend",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Mark the function as `suspend`."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Declarar la función con `suspend`."
 			}
 		},
 		{
 			"id": "kore-d0135",
 			"legacyAnchor": "kore-834f086a8e06",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` requires an accessible function without a receiver, type parameters or context parameters",
-				"correction": "Ajustar la firma del contrato."
-			},
+			"message": "[Kore] @RemoteDS `<X>` requires an accessible function without a receiver, type parameters or context parameters",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Adjust the contract signature."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Ajustar la firma del contrato."
 			}
 		},
 		{
 			"id": "kore-d0136",
 			"legacyAnchor": "kore-0c97c404b704",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` requires exactly one HTTP method annotation",
-				"correction": "Elegir un método HTTP."
-			},
+			"message": "[Kore] @RemoteDS `<X>` requires exactly one HTTP method annotation",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Choose one HTTP method."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Elegir un método HTTP."
 			}
 		},
 		{
 			"id": "kore-d0137",
 			"legacyAnchor": "kore-d7c00f07e2c9",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` must return NetworkOutput<T>",
-				"correction": "Usar `NetworkOutput<T>` o `Output<T, NetworkError>`."
-			},
+			"message": "[Kore] @RemoteDS `<X>` must return NetworkOutput<T>",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Use `NetworkOutput<T>` or `Output<T, NetworkError>`."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Usar `NetworkOutput<T>` o `Output<T, NetworkError>`."
 			}
 		},
 		{
 			"id": "kore-d0138",
 			"legacyAnchor": "kore-76332e406e35",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` requires named parameters",
-				"correction": "Declarar los nombres de los parámetros."
-			},
+			"message": "[Kore] @RemoteDS `<X>` requires named parameters",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Name the parameters."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Declarar los nombres de los parámetros."
 			}
 		},
 		{
 			"id": "kore-d0139",
 			"legacyAnchor": "kore-368918c07c51",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` parameter `<p>` requires exactly one HTTP parameter annotation",
-				"correction": "Elegir una entre `@Path`, `@Query`, `@Header`, `@Body` y `@Url`."
-			},
+			"message": "[Kore] @RemoteDS `<X>` parameter `<p>` requires exactly one HTTP parameter annotation",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Choose one of `@Path`, `@Query`, `@Header`, `@Body` and `@Url`."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Elegir una entre `@Path`, `@Query`, `@Header`, `@Body` y `@Url`."
 			}
 		},
 		{
 			"id": "kore-d0140",
 			"legacyAnchor": "kore-c78d7a5d9a69",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` cannot resolve the type of `<p>`",
-				"correction": "Resolver el tipo del parámetro en el módulo."
-			},
+			"message": "[Kore] @RemoteDS `<X>` cannot resolve the type of `<p>`",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Resolve the parameter type in the module."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Resolver el tipo del parámetro en el módulo."
 			}
 		},
 		{
 			"id": "kore-d0141",
 			"legacyAnchor": "kore-daad85e86554",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` parameter `<p>` cannot be vararg",
-				"correction": "Usar un parámetro regular. Para `@Query` se admite un `Iterable`."
-			},
+			"message": "[Kore] @RemoteDS `<X>` parameter `<p>` cannot be vararg",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Use a regular parameter. `@Query` also accepts an `Iterable`."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Usar un parámetro regular. Para `@Query` se admite un `Iterable`."
 			}
 		},
 		{
 			"id": "kore-d0142",
 			"legacyAnchor": "kore-4afa7c4bc64e",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` @Path requires a non-null parameter",
-				"correction": "Quitar la nulabilidad del segmento."
-			},
+			"message": "[Kore] @RemoteDS `<X>` @Path requires a non-null parameter",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Make the path segment non-null."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Quitar la nulabilidad del segmento."
 			}
 		},
 		{
 			"id": "kore-d0143",
 			"legacyAnchor": "kore-b528a6ccc621",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` @Url requires a non-null String or Url",
-				"correction": "Usar uno de esos tipos para la URL dinámica."
-			},
+			"message": "[Kore] @RemoteDS `<X>` @Url requires a non-null String or Url",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Use one of these types for the dynamic URL."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Usar uno de esos tipos para la URL dinámica."
 			}
 		},
 		{
 			"id": "kore-d0144",
 			"legacyAnchor": "kore-a6821001521b",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` @Header has an invalid name: `<name>`",
-				"correction": "Usar un nombre de cabecera HTTP válido."
-			},
+			"message": "[Kore] @RemoteDS `<X>` @Header has an invalid name: `<name>`",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Use a valid HTTP header name."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Usar un nombre de cabecera HTTP válido."
 			}
 		},
 		{
 			"id": "kore-d0145",
 			"legacyAnchor": "kore-fff2b30cc3b6",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` allows only one @Url",
-				"correction": "Conservar un parámetro de URL dinámica."
-			},
+			"message": "[Kore] @RemoteDS `<X>` allows only one @Url",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Keep one dynamic URL parameter."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Conservar un parámetro de URL dinámica."
 			}
 		},
 		{
 			"id": "kore-d0146",
 			"legacyAnchor": "kore-c653be1356ff",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` @Url requires an empty path",
-				"correction": "Omitir la ruta del método HTTP."
-			},
+			"message": "[Kore] @RemoteDS `<X>` @Url requires an empty path",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Omit the HTTP method's path."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Omitir la ruta del método HTTP."
 			}
 		},
 		{
 			"id": "kore-d0147",
 			"legacyAnchor": "kore-2d122ba6b07b",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` an empty path requires @Url",
-				"correction": "Declarar una ruta relativa o una URL dinámica."
-			},
+			"message": "[Kore] @RemoteDS `<X>` an empty path requires @Url",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Declare a relative path or a dynamic URL."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Declarar una ruta relativa o una URL dinámica."
 			}
 		},
 		{
 			"id": "kore-d0148",
 			"legacyAnchor": "kore-2f3d5223d83b",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` requires a path relative to the base URL without a leading /",
-				"correction": "Usar una ruta como `notes/{id}`."
-			},
+			"message": "[Kore] @RemoteDS `<X>` requires a path relative to the base URL without a leading /",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Use a path such as `notes/{id}`."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Usar una ruta como `notes/{id}`."
 			}
 		},
 		{
 			"id": "kore-d0149",
 			"legacyAnchor": "kore-f59edc42c6dd",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` requires a relative HTTP path with {name} placeholders",
-				"correction": "Mover la URL completa a `@Url` y los parámetros de consulta a `@Query`."
-			},
+			"message": "[Kore] @RemoteDS `<X>` requires a relative HTTP path with {name} placeholders",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Move the full URL to `@Url` and query parameters to `@Query`."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Mover la URL completa a `@Url` y los parámetros de consulta a `@Query`."
 			}
 		},
 		{
 			"id": "kore-d0150",
 			"legacyAnchor": "kore-a81c981257a0",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` repeats a @Path name",
-				"correction": "Usar un parámetro por marcador."
-			},
+			"message": "[Kore] @RemoteDS `<X>` repeats a @Path name",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Use one parameter per placeholder."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Usar un parámetro por marcador."
 			}
 		},
 		{
 			"id": "kore-d0151",
 			"legacyAnchor": "kore-e2725be6ebce",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` has placeholders without @Path: …",
-				"correction": "Añadir el parámetro que reemplaza cada marcador."
-			},
+			"message": "[Kore] @RemoteDS `<X>` has placeholders without @Path: …",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Add a parameter for each placeholder."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Añadir el parámetro que reemplaza cada marcador."
 			}
 		},
 		{
 			"id": "kore-d0152",
 			"legacyAnchor": "kore-c5d6b98e50bc",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` has @Path parameters without placeholders: …",
-				"correction": "Añadir los marcadores a la ruta o ajustar los parámetros."
-			},
+			"message": "[Kore] @RemoteDS `<X>` has @Path parameters without placeholders: …",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Add placeholders to the path or adjust the parameters."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Añadir los marcadores a la ruta o ajustar los parámetros."
 			}
 		},
 		{
 			"id": "kore-d0153",
 			"legacyAnchor": "kore-342b6bd89355",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` allows only one @Body",
-				"correction": "Agrupar los campos del cuerpo en un DTO."
-			},
+			"message": "[Kore] @RemoteDS `<X>` allows only one @Body",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Group the body fields in a DTO."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Agrupar los campos del cuerpo en un DTO."
 			}
 		},
 		{
 			"id": "kore-d0154",
 			"legacyAnchor": "kore-073fa3bffd18",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` @Get does not support @Body",
-				"correction": "Usar parámetros de consulta o un método que admita cuerpo."
-			},
+			"message": "[Kore] @RemoteDS `<X>` @Get does not support @Body",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Use query parameters or a method that accepts a body."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Usar parámetros de consulta o un método que admita cuerpo."
 			}
 		},
 		{
 			"id": "kore-d0155",
 			"legacyAnchor": "kore-e33d66f1145b",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` @Delete does not support @Body",
-				"correction": "Usar parámetros de ruta o un método que admita cuerpo."
-			},
+			"message": "[Kore] @RemoteDS `<X>` @Delete does not support @Body",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Use path parameters or a method that accepts a body."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Usar parámetros de ruta o un método que admita cuerpo."
 			}
 		},
 		{
 			"id": "kore-d0156",
 			"legacyAnchor": "kore-322d2717d833",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` has a malformed @Headers entry: `<header>`. Use \"Name: value\"",
-				"correction": "Ajustar el formato y el nombre de la cabecera fija."
-			},
+			"message": "[Kore] @RemoteDS `<X>` has a malformed @Headers entry: `<header>`. Use \"Name: value\"",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Fix the static header's format and name."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Ajustar el formato y el nombre de la cabecera fija."
 			}
 		},
 		{
 			"id": "kore-d0157",
 			"legacyAnchor": "kore-3dcf495adf32",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` requires a serializable @Body. Declare @DtoMapper fun … with a serializable return type",
-				"correction": "Usar un tipo serializable o convertir el cuerpo con un mapper."
-			},
+			"message": "[Kore] @RemoteDS `<X>` requires a serializable @Body. Declare @DtoMapper fun … with a serializable return type",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Use a serializable type or map the request body with a DTO mapper."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Usar un tipo serializable o convertir el cuerpo con un mapper."
 			}
 		},
 		{
 			"id": "kore-d0158",
 			"legacyAnchor": "kore-767201505445",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` requires a serializable response. Declare @DtoMapper fun … with a serializable receiver",
-				"correction": "Usar un tipo serializable o convertir la respuesta con un mapper."
-			},
+			"message": "[Kore] @RemoteDS `<X>` requires a serializable response. Declare @DtoMapper fun … with a serializable receiver",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Use a serializable type or map the response with a DTO mapper."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Usar un tipo serializable o convertir la respuesta con un mapper."
 			}
 		},
 		{
 			"id": "kore-d0159",
 			"legacyAnchor": "kore-fa537b70882e",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` has an ambiguous response @DtoMapper: …",
-				"correction": "Conservar un mapper para ese retorno exacto."
-			},
+			"message": "[Kore] @RemoteDS `<X>` has an ambiguous response @DtoMapper: …",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Keep one mapper for that exact return type."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Conservar un mapper para ese retorno exacto."
 			}
 		},
 		{
 			"id": "kore-d0160",
 			"legacyAnchor": "kore-90da08d3bde1",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` has an ambiguous request body @DtoMapper: …",
-				"correction": "Conservar un mapper para ese receptor exacto."
-			},
+			"message": "[Kore] @RemoteDS `<X>` has an ambiguous request body @DtoMapper: …",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Keep one mapper for that exact receiver type."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Conservar un mapper para ese receptor exacto."
 			}
 		},
 		{
 			"id": "kore-d0161",
 			"legacyAnchor": "kore-97008e46c40c",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` requests the default HttpClient (from `<id>`), but neither the app nor its features declare it with @HttpClientInstance",
-				"correction": "Registrar el cliente por defecto o seleccionar un cliente con nombre."
-			},
+			"message": "[Kore] @RemoteDS `<X>` requests the default HttpClient (from `<id>`), but neither the app nor its features declare it with @HttpClientInstance",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Register the default client or select a named client."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Registrar el cliente por defecto o seleccionar un cliente con nombre."
 			}
 		},
 		{
 			"id": "kore-d0162",
 			"legacyAnchor": "kore-07f4f36b2f07",
-			"group": "Fuentes remotas HTTP",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @RemoteDS `<X>` requests the HttpClient named \"`<n>`\" (from `<id>`), but neither the app nor its features declare it with @HttpClientInstance",
-				"correction": "Registrar el cliente solicitado en un módulo que cargue la app."
-			},
+			"message": "[Kore] @RemoteDS `<X>` requests the HttpClient named \"`<n>`\" (from `<id>`), but neither the app nor its features declare it with @HttpClientInstance",
 			"en": {
+				"group": "HTTP remote data sources",
 				"correction": "Register the requested client in a module the app loads."
+			},
+			"es": {
+				"group": "Fuentes remotas HTTP",
+				"correction": "Registrar el cliente solicitado en un módulo que cargue la app."
 			}
 		},
 		{
 			"id": "kore-d0163",
 			"legacyAnchor": "kore-189a48a650e3",
-			"group": "Mappers DTO",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @DtoMapper `<X>` must be a public or internal top-level extension without parameters, type parameters or suspend",
-				"correction": "Ajustar la función a la firma de mapper."
-			},
+			"message": "[Kore] @DtoMapper `<X>` must be a public or internal top-level extension without parameters, type parameters or suspend",
 			"en": {
+				"group": "DTO mappers",
 				"correction": "Adjust the function to match the mapper signature."
+			},
+			"es": {
+				"group": "Mappers DTO",
+				"correction": "Ajustar la función a la firma de mapper."
 			}
 		},
 		{
 			"id": "kore-d0164",
 			"legacyAnchor": "kore-dfeb7cfb6603",
-			"group": "Mappers DTO",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @DtoMapper `<X>` requires resolved receiver and return types",
-				"correction": "Resolver ambos tipos en el módulo."
-			},
+			"message": "[Kore] @DtoMapper `<X>` requires resolved receiver and return types",
 			"en": {
+				"group": "DTO mappers",
 				"correction": "Resolve both types in the module."
+			},
+			"es": {
+				"group": "Mappers DTO",
+				"correction": "Resolver ambos tipos en el módulo."
 			}
 		},
 		{
 			"id": "kore-d0165",
 			"legacyAnchor": "kore-3654aaa3768c",
-			"group": "Mappers DTO",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @DtoMapper `<X>` must be named `<name>`",
-				"correction": "Usar `to` seguido del nombre simple del retorno."
-			},
+			"message": "[Kore] @DtoMapper `<X>` must be named `<name>`",
 			"en": {
+				"group": "DTO mappers",
 				"correction": "Use `to` followed by the simple name of the return type."
+			},
+			"es": {
+				"group": "Mappers DTO",
+				"correction": "Usar `to` seguido del nombre simple del retorno."
 			}
 		},
 		{
 			"id": "kore-d0166",
 			"legacyAnchor": "kore-e7c78b507995",
-			"group": "Casos de uso",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @UseCase `<X>` must be named <Base>UC",
-				"correction": "Darle una base y el sufijo `UC`"
-			},
+			"message": "[Kore] @UseCase `<X>` must be named <Base>UC",
 			"en": {
+				"group": "Use cases",
 				"correction": "Use a base name followed by `UC`."
+			},
+			"es": {
+				"group": "Casos de uso",
+				"correction": "Darle una base y el sufijo `UC`"
 			}
 		},
 		{
 			"id": "kore-d0167",
 			"legacyAnchor": "kore-87484714bea1",
-			"group": "Casos de uso",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @UseCase `<X>` must declare exactly one public operator fun invoke",
-				"correction": "Declarar un solo `invoke` público y operador"
-			},
+			"message": "[Kore] @UseCase `<X>` must declare exactly one public operator fun invoke",
 			"en": {
+				"group": "Use cases",
 				"correction": "Declare a single public `operator fun invoke`."
+			},
+			"es": {
+				"group": "Casos de uso",
+				"correction": "Declarar un solo `invoke` público y operador"
 			}
 		},
 		{
 			"id": "kore-d0168",
 			"legacyAnchor": "kore-d45bd1cd7d53",
-			"group": "Casos de uso",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @UseCase `<X>` must declare member `<member>` as private",
-				"correction": "Hacer privado el miembro o moverlo fuera del caso de uso"
-			},
+			"message": "[Kore] @UseCase `<X>` must declare member `<member>` as private",
 			"en": {
+				"group": "Use cases",
 				"correction": "Make the member private or move it outside the use case."
+			},
+			"es": {
+				"group": "Casos de uso",
+				"correction": "Hacer privado el miembro o moverlo fuera del caso de uso"
 			}
 		},
 		{
 			"id": "kore-d0169",
 			"legacyAnchor": "kore-89300601f702",
-			"group": "Casos de uso",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @UseCase `<X>` allows at most one invoke parameter whose class is in the same package",
-				"correction": "Agrupar los datos propios en un parámetro"
-			},
+			"message": "[Kore] @UseCase `<X>` allows at most one invoke parameter whose class is in the same package",
 			"en": {
+				"group": "Use cases",
 				"correction": "Group the local data into one parameter."
+			},
+			"es": {
+				"group": "Casos de uso",
+				"correction": "Agrupar los datos propios en un parámetro"
 			}
 		},
 		{
 			"id": "kore-d0170",
 			"legacyAnchor": "kore-38b08ee3cba8",
-			"group": "Casos de uso",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @UseCase `<X>`: parameter class `<type>` must be named `<expected name>`",
-				"correction": "Usar `<Base>Params` para la clase del mismo paquete"
-			},
+			"message": "[Kore] @UseCase `<X>`: parameter class `<type>` must be named `<expected name>`",
 			"en": {
+				"group": "Use cases",
 				"correction": "Use `<Base>Params` for the class in the same package."
+			},
+			"es": {
+				"group": "Casos de uso",
+				"correction": "Usar `<Base>Params` para la clase del mismo paquete"
 			}
 		},
 		{
 			"id": "kore-d0171",
 			"legacyAnchor": "kore-2f7bf866f030",
-			"group": "Casos de uso",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @UseCase `<X>`: result class `<type>` must be named `<expected name>`",
-				"correction": "Usar `<Base>Result` también dentro de envoltorios como `Result`"
-			},
+			"message": "[Kore] @UseCase `<X>`: result class `<type>` must be named `<expected name>`",
 			"en": {
+				"group": "Use cases",
 				"correction": "Use `<Base>Result` even inside wrappers such as `Result`."
+			},
+			"es": {
+				"group": "Casos de uso",
+				"correction": "Usar `<Base>Result` también dentro de envoltorios como `Result`"
 			}
 		},
 		{
 			"id": "kore-d0172",
 			"legacyAnchor": "kore-f7907b2bf021",
-			"group": "Repositorios",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Repository `<X>` must be named <Base>RepositoryImpl",
-				"correction": "Darle una base y el sufijo `RepositoryImpl`"
-			},
+			"message": "[Kore] @Repository `<X>` must be named <Base>RepositoryImpl",
 			"en": {
+				"group": "Repositories",
 				"correction": "Use a base name followed by `RepositoryImpl`."
+			},
+			"es": {
+				"group": "Repositorios",
+				"correction": "Darle una base y el sufijo `RepositoryImpl`"
 			}
 		},
 		{
 			"id": "kore-d0173",
 			"legacyAnchor": "kore-3b62a2e6f8b9",
-			"group": "Repositorios",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Repository `<X>` must directly implement exactly one `<expected name>` interface",
-				"correction": "Implementar directamente una interfaz con el nombre de la clase sin `Impl`"
-			},
+			"message": "[Kore] @Repository `<X>` must directly implement exactly one `<expected name>` interface",
 			"en": {
+				"group": "Repositories",
 				"correction": "Directly implement an interface named after the class without `Impl`."
+			},
+			"es": {
+				"group": "Repositorios",
+				"correction": "Implementar directamente una interfaz con el nombre de la clase sin `Impl`"
 			}
 		},
 		{
 			"id": "kore-d0174",
 			"legacyAnchor": "kore-9950c934dd51",
-			"group": "Repositorios",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Concurrent `<X>` belongs on a @Repository implementation",
-				"correction": "Mover la anotación a la implementación del repositorio o su función."
-			},
+			"message": "[Kore] @Concurrent `<X>` belongs on a @Repository implementation",
 			"en": {
+				"group": "Repositories",
 				"correction": "Move the annotation to the repository implementation or its function."
+			},
+			"es": {
+				"group": "Repositorios",
+				"correction": "Mover la anotación a la implementación del repositorio o su función."
 			}
 		},
 		{
 			"id": "kore-d0175",
 			"legacyAnchor": "kore-0d073359fb4b",
-			"group": "Repositorios",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @QueueKey `<X>` belongs on a @Repository implementation",
-				"correction": "Aplicar la anotación a un parámetro de una sobrescritura del repositorio."
-			},
+			"message": "[Kore] @QueueKey `<X>` belongs on a @Repository implementation",
 			"en": {
+				"group": "Repositories",
 				"correction": "Annotate a parameter of a repository override."
+			},
+			"es": {
+				"group": "Repositorios",
+				"correction": "Aplicar la anotación a un parámetro de una sobrescritura del repositorio."
 			}
 		},
 		{
 			"id": "kore-d0176",
 			"legacyAnchor": "kore-af0c1cb2e4cc",
-			"group": "Repositorios",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @SharedQueue `<X>` belongs on a @Repository implementation",
-				"correction": "Aplicar la anotación a una sobrescritura del repositorio."
-			},
+			"message": "[Kore] @SharedQueue `<X>` belongs on a @Repository implementation",
 			"en": {
+				"group": "Repositories",
 				"correction": "Annotate a repository override."
+			},
+			"es": {
+				"group": "Repositorios",
+				"correction": "Aplicar la anotación a una sobrescritura del repositorio."
 			}
 		},
 		{
 			"id": "kore-d0177",
 			"legacyAnchor": "kore-0cf2250f333d",
-			"group": "Repositorios",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Concurrent `<X>` must override a function of `<repository>`",
-				"correction": "Aplicar la anotación a una sobrescritura del contrato."
-			},
+			"message": "[Kore] @Concurrent `<X>` must override a function of `<repository>`",
 			"en": {
+				"group": "Repositories",
 				"correction": "Annotate an override of the contract."
+			},
+			"es": {
+				"group": "Repositorios",
+				"correction": "Aplicar la anotación a una sobrescritura del contrato."
 			}
 		},
 		{
 			"id": "kore-d0178",
 			"legacyAnchor": "kore-81081afa0456",
-			"group": "Repositorios",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @QueueKey `<X>` must override a function of `<repository>`",
-				"correction": "Aplicar la anotación a una sobrescritura del contrato."
-			},
+			"message": "[Kore] @QueueKey `<X>` must override a function of `<repository>`",
 			"en": {
+				"group": "Repositories",
 				"correction": "Annotate an override of the contract."
+			},
+			"es": {
+				"group": "Repositorios",
+				"correction": "Aplicar la anotación a una sobrescritura del contrato."
 			}
 		},
 		{
 			"id": "kore-d0179",
 			"legacyAnchor": "kore-4484f6372c8e",
-			"group": "Repositorios",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @SharedQueue `<X>` must override a function of `<repository>`",
-				"correction": "Aplicar la anotación a una sobrescritura del contrato."
-			},
+			"message": "[Kore] @SharedQueue `<X>` must override a function of `<repository>`",
 			"en": {
+				"group": "Repositories",
 				"correction": "Annotate an override of the contract."
+			},
+			"es": {
+				"group": "Repositorios",
+				"correction": "Aplicar la anotación a una sobrescritura del contrato."
 			}
 		},
 		{
 			"id": "kore-d0180",
 			"legacyAnchor": "kore-87c66c4b8f7f",
-			"group": "Repositorios",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Concurrent `<X>` is redundant. The function already bypasses the queue",
-				"correction": "Quitar la anotación redundante."
-			},
+			"message": "[Kore] @Concurrent `<X>` is redundant. The function already bypasses the queue",
 			"en": {
+				"group": "Repositories",
 				"correction": "Remove the redundant annotation."
+			},
+			"es": {
+				"group": "Repositorios",
+				"correction": "Quitar la anotación redundante."
 			}
 		},
 		{
 			"id": "kore-d0181",
 			"legacyAnchor": "kore-483b98b7a9d2",
-			"group": "Repositorios",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @QueueKey `<X>` requires a queued function",
-				"correction": "Usar la anotación en un parámetro de una función en cola."
-			},
+			"message": "[Kore] @QueueKey `<X>` requires a queued function",
 			"en": {
+				"group": "Repositories",
 				"correction": "Annotate a parameter of a queued function."
+			},
+			"es": {
+				"group": "Repositorios",
+				"correction": "Usar la anotación en un parámetro de una función en cola."
 			}
 		},
 		{
 			"id": "kore-d0182",
 			"legacyAnchor": "kore-34e41b5cc0b6",
-			"group": "Repositorios",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @SharedQueue `<X>` requires a queued function",
-				"correction": "Usar la anotación en una función en cola."
-			},
+			"message": "[Kore] @SharedQueue `<X>` requires a queued function",
 			"en": {
+				"group": "Repositories",
 				"correction": "Annotate a queued function."
+			},
+			"es": {
+				"group": "Repositorios",
+				"correction": "Usar la anotación en una función en cola."
 			}
 		},
 		{
 			"id": "kore-d0183",
 			"legacyAnchor": "kore-590c50b134ea",
-			"group": "Repositorios",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @QueueKey `<X>`(`<p>`) requires a type with structural equality",
-				"correction": "Usar un tipo admitido y conservar su igualdad y hash durante la llamada."
-			},
+			"message": "[Kore] @QueueKey `<X>`(`<p>`) requires a type with structural equality",
 			"en": {
+				"group": "Repositories",
 				"correction": "Use a supported type and keep its equality and hash stable throughout the call."
+			},
+			"es": {
+				"group": "Repositorios",
+				"correction": "Usar un tipo admitido y conservar su igualdad y hash durante la llamada."
 			}
 		},
 		{
 			"id": "kore-d0184",
 			"legacyAnchor": "kore-7f2222cdf0cf",
-			"group": "Repositorios",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @SharedQueue `<X>` needs a marker class with a fully qualified name",
-				"correction": "Declarar un tipo marcador con nombre calificado."
-			},
+			"message": "[Kore] @SharedQueue `<X>` needs a marker class with a fully qualified name",
 			"en": {
+				"group": "Repositories",
 				"correction": "Declare a marker type with a fully qualified name."
+			},
+			"es": {
+				"group": "Repositorios",
+				"correction": "Declarar un tipo marcador con nombre calificado."
 			}
 		},
 		{
 			"id": "kore-d0185",
 			"legacyAnchor": "kore-1da93e41b575",
-			"group": "Repositorios",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @SharedQueue `<X>`: functions with `<marker>` share a queue only if they use the same @QueueKey parameters (same count and types in the same order) or none",
-				"correction": "Alinear la cantidad y los tipos de las claves en orden."
-			},
+			"message": "[Kore] @SharedQueue `<X>`: functions with `<marker>` share a queue only if they use the same @QueueKey parameters (same count and types in the same order) or none",
 			"en": {
+				"group": "Repositories",
 				"correction": "Match the key count and types in the same order."
+			},
+			"es": {
+				"group": "Repositorios",
+				"correction": "Alinear la cantidad y los tipos de las claves en orden."
 			}
 		},
 		{
 			"id": "kore-d0186",
 			"legacyAnchor": "kore-ebe5a1352d4a",
-			"group": "Repositorios",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Repository `<X>` needs kore-sync. Apply the Kore plugin or add kore-sync to the classpath. @Concurrent bypasses the queue",
-				"correction": "Aplicar el plugin o agregar el artefacto al classpath."
-			},
+			"message": "[Kore] @Repository `<X>` needs kore-sync. Apply the Kore plugin or add kore-sync to the classpath. @Concurrent bypasses the queue",
 			"en": {
+				"group": "Repositories",
 				"correction": "Apply the plugin or add the artifact to the classpath."
+			},
+			"es": {
+				"group": "Repositorios",
+				"correction": "Aplicar el plugin o agregar el artefacto al classpath."
 			}
 		},
 		{
 			"id": "kore-d0187",
 			"legacyAnchor": "kore-5bf79ce20b95",
-			"group": "Repositorios",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Repository `<X>` has a signature Kore cannot reproduce: mark the function with @Concurrent",
-				"correction": "Marcar la función con `@Concurrent`."
-			},
+			"message": "[Kore] @Repository `<X>` has a signature Kore cannot reproduce: mark the function with @Concurrent",
 			"en": {
+				"group": "Repositories",
 				"correction": "Mark the function with `@Concurrent`."
+			},
+			"es": {
+				"group": "Repositorios",
+				"correction": "Marcar la función con `@Concurrent`."
 			}
 		},
 		{
 			"id": "kore-d0188",
 			"legacyAnchor": "kore-18d4655d5656",
-			"group": "Repositorios",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Repository `<X>` cannot generate `<type>`: …",
-				"correction": "Resolver el conflicto con el nombre del envoltorio generado."
-			},
+			"message": "[Kore] @Repository `<X>` cannot generate `<type>`: …",
 			"en": {
+				"group": "Repositories",
 				"correction": "Resolve the collision with the generated wrapper name."
+			},
+			"es": {
+				"group": "Repositorios",
+				"correction": "Resolver el conflicto con el nombre del envoltorio generado."
 			}
 		},
 		{
 			"id": "kore-d0189",
 			"legacyAnchor": "kore-d47518fb6326",
-			"group": "Fuentes de datos",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] The @DataSource annotation `<X>` must end in DS",
-				"correction": "Darle a la anotación el sufijo `DS`"
-			},
+			"message": "[Kore] The @DataSource annotation `<X>` must end in DS",
 			"en": {
+				"group": "Data sources",
 				"correction": "Give the annotation the `DS` suffix."
+			},
+			"es": {
+				"group": "Fuentes de datos",
+				"correction": "Darle a la anotación el sufijo `DS`"
 			}
 		},
 		{
 			"id": "kore-d0190",
 			"legacyAnchor": "kore-a13ff455d59d",
-			"group": "Fuentes de datos",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<X>` has multiple data source annotations: `<annotations>`",
-				"correction": "Dejar una"
-			},
+			"message": "[Kore] `<X>` has multiple data source annotations: `<annotations>`",
 			"en": {
+				"group": "Data sources",
 				"correction": "Keep one data source annotation."
+			},
+			"es": {
+				"group": "Fuentes de datos",
+				"correction": "Dejar una"
 			}
 		},
 		{
 			"id": "kore-d0191",
 			"legacyAnchor": "kore-e1261437302b",
-			"group": "Fuentes de datos",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] Data source `<X>` must end in `<suffix>`",
-				"correction": "Terminar el nombre de la clase con el nombre de la anotación"
-			},
+			"message": "[Kore] Data source `<X>` must end in `<suffix>`",
 			"en": {
+				"group": "Data sources",
 				"correction": "End the class name with the annotation name."
+			},
+			"es": {
+				"group": "Fuentes de datos",
+				"correction": "Terminar el nombre de la clase con el nombre de la anotación"
 			}
 		},
 		{
 			"id": "kore-d0192",
 			"legacyAnchor": "kore-2fc1e9b32c04",
-			"group": "Calificadores de Koin",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Single: the name cannot be blank. Omit it for an unnamed registration",
-				"correction": "Omitir `name` o indicar un nombre con al menos un carácter distinto de un espacio."
-			},
+			"message": "[Kore] @Single: the name cannot be blank. Omit it for an unnamed registration",
 			"en": {
+				"group": "Koin qualifiers",
 				"correction": "Omit `name` or provide a name with at least one non-whitespace character."
+			},
+			"es": {
+				"group": "Calificadores de Koin",
+				"correction": "Omitir `name` o indicar un nombre con al menos un carácter distinto de un espacio."
 			}
 		},
 		{
 			"id": "kore-d0193",
 			"legacyAnchor": "kore-0a59e68c6af2",
-			"group": "Calificadores de Koin",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Factory: the name cannot be blank. Omit it for an unnamed registration",
-				"correction": "Omitir `name` o indicar un nombre con al menos un carácter distinto de un espacio."
-			},
+			"message": "[Kore] @Factory: the name cannot be blank. Omit it for an unnamed registration",
 			"en": {
+				"group": "Koin qualifiers",
 				"correction": "Omit `name` or provide a name with at least one non-whitespace character."
+			},
+			"es": {
+				"group": "Calificadores de Koin",
+				"correction": "Omitir `name` o indicar un nombre con al menos un carácter distinto de un espacio."
 			}
 		},
 		{
 			"id": "kore-d0194",
 			"legacyAnchor": "kore-eb20cd82e2da",
-			"group": "Calificadores de Koin",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @HttpClientInstance: the name cannot be blank. Omit it for an unnamed registration",
-				"correction": "Omitir `name` para el cliente por defecto o indicar un nombre válido."
-			},
+			"message": "[Kore] @HttpClientInstance: the name cannot be blank. Omit it for an unnamed registration",
 			"en": {
+				"group": "Koin qualifiers",
 				"correction": "Omit `name` for the default client or provide a valid name."
+			},
+			"es": {
+				"group": "Calificadores de Koin",
+				"correction": "Omitir `name` para el cliente por defecto o indicar un nombre válido."
 			}
 		},
 		{
 			"id": "kore-d0195",
 			"legacyAnchor": "kore-02781de5c618",
-			"group": "Calificadores de Koin",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Named: the name cannot be blank. Omit it for an unnamed registration",
-				"correction": "Quitar `@Named` para pedir la dependencia sin nombre o indicar el nombre del registro."
-			},
+			"message": "[Kore] @Named: the name cannot be blank. Omit it for an unnamed registration",
 			"en": {
+				"group": "Koin qualifiers",
 				"correction": "Remove `@Named` to request the unnamed dependency or specify its registered name."
+			},
+			"es": {
+				"group": "Calificadores de Koin",
+				"correction": "Quitar `@Named` para pedir la dependencia sin nombre o indicar el nombre del registro."
 			}
 		},
 		{
 			"id": "kore-d0196",
 			"legacyAnchor": "kore-4d748a4fc130",
-			"group": "@Single y @Factory",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<registration>`: `<type>` in binds must be a supertype of the class",
-				"correction": "Dejar solo supertipos de la clase en `binds`"
-			},
+			"message": "[Kore] `<registration>`: `<type>` in binds must be a supertype of the class",
 			"en": {
+				"group": "@Single and @Factory",
 				"correction": "Keep only supertypes of the class in `binds`."
+			},
+			"es": {
+				"group": "@Single y @Factory",
+				"correction": "Dejar solo supertipos de la clase en `binds`"
 			}
 		},
 		{
 			"id": "kore-d0197",
 			"legacyAnchor": "kore-088a2f070806",
-			"group": "@Single y @Factory",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<registration>` must be a top-level function",
-				"correction": "Moverla al primer nivel del archivo"
-			},
+			"message": "[Kore] `<registration>` must be a top-level function",
 			"en": {
+				"group": "@Single and @Factory",
 				"correction": "Move the function to the top level of the file."
+			},
+			"es": {
+				"group": "@Single y @Factory",
+				"correction": "Moverla al primer nivel del archivo"
 			}
 		},
 		{
 			"id": "kore-d0198",
 			"legacyAnchor": "kore-74ca938bdc1a",
-			"group": "@Single y @Factory",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<registration>` must be public or internal because the generated Koin module calls it",
-				"correction": "Quitar `private`"
-			},
+			"message": "[Kore] `<registration>` must be public or internal because the generated Koin module calls it",
 			"en": {
+				"group": "@Single and @Factory",
 				"correction": "Remove `private`."
+			},
+			"es": {
+				"group": "@Single y @Factory",
+				"correction": "Quitar `private`"
 			}
 		},
 		{
 			"id": "kore-d0199",
 			"legacyAnchor": "kore-987c8cca9380",
-			"group": "@Single y @Factory",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Single `<X>` does not support context parameters",
-				"correction": "Declarar las dependencias como parámetros ordinarios."
-			},
+			"message": "[Kore] @Single `<X>` does not support context parameters",
 			"en": {
+				"group": "@Single and @Factory",
 				"correction": "Declare dependencies as ordinary parameters."
+			},
+			"es": {
+				"group": "@Single y @Factory",
+				"correction": "Declarar las dependencias como parámetros ordinarios."
 			}
 		},
 		{
 			"id": "kore-d0200",
 			"legacyAnchor": "kore-99bfc9b5b885",
-			"group": "@Single y @Factory",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] @Factory `<X>` does not support context parameters",
-				"correction": "Declarar las dependencias como parámetros ordinarios."
-			},
+			"message": "[Kore] @Factory `<X>` does not support context parameters",
 			"en": {
+				"group": "@Single and @Factory",
 				"correction": "Declare dependencies as ordinary parameters."
+			},
+			"es": {
+				"group": "@Single y @Factory",
+				"correction": "Declarar las dependencias como parámetros ordinarios."
 			}
 		},
 		{
 			"id": "kore-d0201",
 			"legacyAnchor": "kore-0f4e0cdddb56",
-			"group": "@Single y @Factory",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<registration>` cannot be an extension or generic",
-				"correction": "Usar una función común sin parámetros de tipo"
-			},
+			"message": "[Kore] `<registration>` cannot be an extension or generic",
 			"en": {
+				"group": "@Single and @Factory",
 				"correction": "Use a regular function without type parameters."
+			},
+			"es": {
+				"group": "@Single y @Factory",
+				"correction": "Usar una función común sin parámetros de tipo"
 			}
 		},
 		{
 			"id": "kore-d0202",
 			"legacyAnchor": "kore-42fc97418e08",
-			"group": "@Single y @Factory",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<registration>` cannot be suspend because Koin calls it from a non-suspending block",
-				"correction": "Quitar `suspend` y hacer el trabajo suspendido después de crear la dependencia"
-			},
+			"message": "[Kore] `<registration>` cannot be suspend because Koin calls it from a non-suspending block",
 			"en": {
+				"group": "@Single and @Factory",
 				"correction": "Remove `suspend` and defer suspending work until after dependency creation."
+			},
+			"es": {
+				"group": "@Single y @Factory",
+				"correction": "Quitar `suspend` y hacer el trabajo suspendido después de crear la dependencia"
 			}
 		},
 		{
 			"id": "kore-d0203",
 			"legacyAnchor": "kore-70340ad92df5",
-			"group": "@Single y @Factory",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<registration>` does not support binds on a function",
-				"correction": "Quitar `binds` y devolver el tipo que se quiere registrar"
-			},
+			"message": "[Kore] `<registration>` does not support binds on a function",
 			"en": {
+				"group": "@Single and @Factory",
 				"correction": "Remove `binds` and return the type to register."
+			},
+			"es": {
+				"group": "@Single y @Factory",
+				"correction": "Quitar `binds` y devolver el tipo que se quiere registrar"
 			}
 		},
 		{
 			"id": "kore-d0204",
 			"legacyAnchor": "kore-96a4b26d698c",
-			"group": "@Single y @Factory",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<registration>` must return a resolved, non-null type other than Unit or Nothing",
-				"correction": "Corregir el tipo de retorno"
-			},
+			"message": "[Kore] `<registration>` must return a resolved, non-null type other than Unit or Nothing",
 			"en": {
+				"group": "@Single and @Factory",
 				"correction": "Correct the return type."
+			},
+			"es": {
+				"group": "@Single y @Factory",
+				"correction": "Corregir el tipo de retorno"
 			}
 		},
 		{
 			"id": "kore-d0205",
 			"legacyAnchor": "kore-b56860448048",
-			"group": "@Single y @Factory",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<registration>` is overloaded. Kore calls it by name and cannot select the annotated overload. Rename it",
-				"correction": "Darle un nombre propio en el paquete"
-			},
+			"message": "[Kore] `<registration>` is overloaded. Kore calls it by name and cannot select the annotated overload. Rename it",
 			"en": {
+				"group": "@Single and @Factory",
 				"correction": "Give the function a unique name in the package."
+			},
+			"es": {
+				"group": "@Single y @Factory",
+				"correction": "Darle un nombre propio en el paquete"
 			}
 		},
 		{
 			"id": "kore-d0206",
 			"legacyAnchor": "kore-97d24e4a227b",
-			"group": "Clases que Kore crea por constructor",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<registration>` must be a concrete class",
-				"correction": "Declarar una clase que se pueda instanciar"
-			},
+			"message": "[Kore] `<registration>` must be a concrete class",
 			"en": {
+				"group": "Classes Kore instantiates through constructors",
 				"correction": "Declare a class that can be instantiated."
+			},
+			"es": {
+				"group": "Clases que Kore crea por constructor",
+				"correction": "Declarar una clase que se pueda instanciar"
 			}
 		},
 		{
 			"id": "kore-d0207",
 			"legacyAnchor": "kore-e6f9355008fa",
-			"group": "Clases que Kore crea por constructor",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<registration>` cannot be generic or inner because Koin calls its constructor",
-				"correction": "Quitar los parámetros de tipo o mover la clase fuera de la instancia que la contiene"
-			},
+			"message": "[Kore] `<registration>` cannot be generic or inner because Koin calls its constructor",
 			"en": {
+				"group": "Classes Kore instantiates through constructors",
 				"correction": "Remove type parameters or move the class outside its enclosing instance."
+			},
+			"es": {
+				"group": "Clases que Kore crea por constructor",
+				"correction": "Quitar los parámetros de tipo o mover la clase fuera de la instancia que la contiene"
 			}
 		},
 		{
 			"id": "kore-d0208",
 			"legacyAnchor": "kore-8606ce0d90f2",
-			"group": "Clases que Kore crea por constructor",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<registration>` must be public or internal because the generated Koin module instantiates it",
-				"correction": "Hacer visibles la clase y las declaraciones que la contienen"
-			},
+			"message": "[Kore] `<registration>` must be public or internal because the generated Koin module instantiates it",
 			"en": {
+				"group": "Classes Kore instantiates through constructors",
 				"correction": "Make the class and its enclosing declarations visible."
+			},
+			"es": {
+				"group": "Clases que Kore crea por constructor",
+				"correction": "Hacer visibles la clase y las declaraciones que la contienen"
 			}
 		},
 		{
 			"id": "kore-d0209",
 			"legacyAnchor": "kore-5d8a6f50936f",
-			"group": "Clases que Kore crea por constructor",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<registration>` needs a primary constructor for Koin to instantiate it",
-				"correction": "Declarar un constructor primario"
-			},
+			"message": "[Kore] `<registration>` needs a primary constructor for Koin to instantiate it",
 			"en": {
+				"group": "Classes Kore instantiates through constructors",
 				"correction": "Declare a primary constructor."
+			},
+			"es": {
+				"group": "Clases que Kore crea por constructor",
+				"correction": "Declarar un constructor primario"
 			}
 		},
 		{
 			"id": "kore-d0210",
 			"legacyAnchor": "kore-7a9bfa5f0188",
-			"group": "Clases que Kore crea por constructor",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] The constructor of `<registration>` must be public or internal because the generated Koin module calls it",
-				"correction": "Darle visibilidad pública o `internal`"
-			},
+			"message": "[Kore] The constructor of `<registration>` must be public or internal because the generated Koin module calls it",
 			"en": {
+				"group": "Classes Kore instantiates through constructors",
 				"correction": "Make it public or `internal`."
+			},
+			"es": {
+				"group": "Clases que Kore crea por constructor",
+				"correction": "Darle visibilidad pública o `internal`"
 			}
 		},
 		{
 			"id": "kore-d0211",
 			"legacyAnchor": "kore-a4cf7d6dab86",
-			"group": "Conflictos y duplicados",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<X>` has multiple Kore registration annotations: `<annotations>`",
-				"correction": "Dejar una anotación de registro"
-			},
+			"message": "[Kore] `<X>` has multiple Kore registration annotations: `<annotations>`",
 			"en": {
+				"group": "Conflicts and duplicates",
 				"correction": "Keep one registration annotation."
+			},
+			"es": {
+				"group": "Conflictos y duplicados",
+				"correction": "Dejar una anotación de registro"
 			}
 		},
 		{
 			"id": "kore-d0212",
 			"legacyAnchor": "kore-bf93a0af4b89",
-			"group": "Conflictos y duplicados",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<X>` has Kore's `<annotations>` and Koin Annotations' @Single, which would register it twice in Koin",
-				"correction": "Quitar el @Single de Koin Annotations"
-			},
+			"message": "[Kore] `<X>` has Kore's `<annotations>` and Koin Annotations' @Single, which would register it twice in Koin",
 			"en": {
+				"group": "Conflicts and duplicates",
 				"correction": "Remove Koin Annotations' `@Single`."
+			},
+			"es": {
+				"group": "Conflictos y duplicados",
+				"correction": "Quitar el @Single de Koin Annotations"
 			}
 		},
 		{
 			"id": "kore-d0213",
 			"legacyAnchor": "kore-9482a4754a17",
-			"group": "Conflictos y duplicados",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<X>` has Kore's `<annotations>` and Koin Annotations' @Factory, which would register it twice in Koin",
-				"correction": "Quitar el @Factory de Koin Annotations"
-			},
+			"message": "[Kore] `<X>` has Kore's `<annotations>` and Koin Annotations' @Factory, which would register it twice in Koin",
 			"en": {
+				"group": "Conflicts and duplicates",
 				"correction": "Remove Koin Annotations' `@Factory`."
+			},
+			"es": {
+				"group": "Conflictos y duplicados",
+				"correction": "Quitar el @Factory de Koin Annotations"
 			}
 		},
 		{
 			"id": "kore-d0214",
 			"legacyAnchor": "kore-4091965914b1",
-			"group": "Conflictos y duplicados",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<X>` has Kore's `<annotations>` and Koin Annotations' @KoinViewModel, which would register it twice in Koin",
-				"correction": "Quitar @KoinViewModel. Con @KoreModel se usa el mensaje de la tabla de ViewModels"
-			},
+			"message": "[Kore] `<X>` has Kore's `<annotations>` and Koin Annotations' @KoinViewModel, which would register it twice in Koin",
 			"en": {
+				"group": "Conflicts and duplicates",
 				"correction": "Remove `@KoinViewModel`. For `@KoreModel`, see the ViewModel diagnostics."
+			},
+			"es": {
+				"group": "Conflictos y duplicados",
+				"correction": "Quitar @KoinViewModel. Con @KoreModel se usa el mensaje de la tabla de ViewModels"
 			}
 		},
 		{
 			"id": "kore-d0215",
 			"legacyAnchor": "kore-ae7e01267f12",
-			"group": "Conflictos y duplicados",
 			"severity": "error",
-			"es": {
-				"message": "[Kore] `<X>` and `<other declarations>` register `<type>` (`<qualifier>`) in Koin. Only one registration would remain",
-				"correction": "Dejar un solo registro o distinguirlos con nombres donde la anotación lo permita"
-			},
+			"message": "[Kore] `<X>` and `<other declarations>` register `<type>` (`<qualifier>`) in Koin. Only one registration would remain",
 			"en": {
+				"group": "Conflicts and duplicates",
 				"correction": "Keep a single registration or use distinct names where the annotation allows them."
+			},
+			"es": {
+				"group": "Conflictos y duplicados",
+				"correction": "Dejar un solo registro o distinguirlos con nombres donde la anotación lo permita"
 			}
 		}
 	]

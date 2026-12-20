@@ -1,0 +1,57 @@
+---
+title: Loading and errors
+description: Show the global indicator and let users retry a failed load.
+---
+
+import TutorialCode from '../../../components/TutorialCode.astro';
+import Checkpoint from '../../../components/Checkpoint.astro';
+import Quiz from '../../../components/Quiz.astro';
+import StepProgress from '../../../components/StepProgress.astro';
+import NextStep from '../../../components/NextStep.astro';
+import StepFiles from '../../../components/StepFiles.astro';
+import MviTimeline from '../../../components/MviTimeline.astro';
+
+export const step = '07-loading-errors';
+
+`Init` and `Reload` run the same loading operation.
+
+## Show progress and allow retries
+
+`load()` sets `isLoading`, fetches the tasks and publishes the result. On failure it opens
+`Failure`. If the coroutine is cancelled, it propagates cancellation. The `finally` block
+turns off the indicator on exit.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[96, 113]} />
+
+Compose observes `isLoading()` to display the bar. “Retry” sends `Reload` and “Close”
+dismisses the notification.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" excerpt={{ from: 'val loading by isLoading()' }} />
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" lines={[56, 67]} />
+
+## Try it
+
+In `loading`, the response is still pending. `error` turns off the indicator and opens `Failure`. The `retry` event loads the list and closes the notification.
+
+<MviTimeline step={step} />
+
+## Project files
+
+<StepFiles step={step} />
+
+## Checkpoint
+
+<Checkpoint command="./gradlew -p site/tutorial/07-loading-errors -Pkore.ios=false :app:test">
+  The test holds the first response, checks the notification after failure and verifies that retrying retrieves the list.
+</Checkpoint>
+
+<Quiz
+  question="Which intent restarts loading after a failure?"
+  options={["Reload", "Draft", "Add"]}
+  answer={0}
+  explanation="The “Retry” button sends Reload, which shares the loading action with Init."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

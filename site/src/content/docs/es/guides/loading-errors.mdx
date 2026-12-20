@@ -1,0 +1,70 @@
+---
+title: Carga y errores
+description: 'Muestra el progreso, conserva datos al recargar y distingue fallos operativos de errores sin tratar.'
+---
+
+## La carga de la pantalla
+
+`Initialization` y `Reload` llaman a la misma acción. `isLoading` activa el indicador de Compose y
+`finally` lo apaga cuando termina la petición. La carga queda dentro del intent, así que `awaitIdle()`
+espera a que termine.
+
+```kotlin
+@Action(NotesUiIntent.Initialization::class, NotesUiIntent.Reload::class)
+suspend fun load() {
+    isLoading = true
+    setUiState { copy(notes = notes.toLoadMoreOrLoading()) }
+    try {
+        val loaded = repository.notes()
+        setUiState { copy(notes = successResource(data = loaded)) }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        setUiState {
+            copy(
+                notes = errorResource(
+                    error = "Could not load notes",
+                    cause = error,
+                ),
+            )
+        }
+    } finally {
+        isLoading = false
+    }
+}
+```
+
+## El recurso y el reintento
+
+| Estado | Qué puede mostrar la UI |
+|---|---|
+| `None` | El recurso aún está sin pedir. |
+| `Loading` | Progreso sin datos. |
+| `LoadMore(data)` | Progreso y los datos que ya había. |
+| `Success(data)` | Los datos cargados, incluida una lista vacía si corresponde. |
+| `Error(data, error, cause)` | Un mensaje de fallo, con datos previos y causa opcionales. |
+
+`toLoadMoreOrLoading()` muestra los datos disponibles durante la carga. Cuando el recurso contiene un
+error, muestra el mensaje y ofrece el reintento dentro de `Stateful`.
+
+```kotlin
+val state by uiState()
+val loading by isLoading()
+if (loading) {
+    LinearProgressIndicator()
+}
+
+val failure = state.notes as? ResourceState.Error
+if (failure != null) {
+    Text(text = failure.error)
+    Button(onClick = { execUiIntent(intent = NotesUiIntent.Reload) }) { Text(text = "Retry") }
+}
+```
+
+## Errores que escapan de la acción
+
+Kore reporta esos errores a `UncaughtIntentErrors` y sigue atendiendo intents. Por defecto imprime su traza.
+`UncaughtIntentErrors.install { … }` instala un receptor global, y `uninstall()` lo retira.
+Una cancelación del intent se propaga sin reporte.
+
+Lee [Pruebas unitarias, de UI y de integración](/kore/es/guides/testing/) para verificar el fallo y la recuperación.

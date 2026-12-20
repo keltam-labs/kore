@@ -1,0 +1,52 @@
+---
+title: Inyección
+description: Comparte el almacenamiento y resuelve la política de títulos con un qualifier.
+---
+
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import StepProgress from '../../../../components/StepProgress.astro';
+import NextStep from '../../../../components/NextStep.astro';
+import StepFiles from '../../../../components/StepFiles.astro';
+import MviTimeline from '../../../../components/MviTimeline.astro';
+import TutorialCode from '../../../../components/TutorialCode.astro';
+
+export const step = '11-injection';
+
+Koin proporciona el almacenamiento y la política de títulos que usa el caso de uso.
+
+## Registra el almacén y la política
+
+`@Single` comparte un `TaskStore` entre las fuentes de datos que crea Koin.
+`@Factory(name = "task-title")` crea una política por resolución.
+`@Named(value = "task-title")` pide esa política al construir `SaveTaskUC`.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[15, 28]} />
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[98, 128]} />
+
+## Pruébalo
+
+Revisa `draft` y `add` para ver cómo se conserva el contrato al separar las dependencias. La prueba de inyección verifica además la normalización del título y la recarga de la lista desde el almacén compartido.
+
+<MviTimeline step={step} />
+
+## Archivos del proyecto
+
+<StepFiles step={step} />
+
+## Punto de control
+
+<Checkpoint command="./gradlew -p site/tutorial/11-injection -Pkore.ios=false :app:test">
+  La prueba resuelve dos políticas por nombre, verifica que el almacén se comparte y comprueba un alta seguida de recarga mediante el ViewModel que crea Koin.
+</Checkpoint>
+
+<Quiz
+  question='¿Qué registro satisface el parámetro @Named(value = "task-title") de SaveTaskUC?'
+  options={["La factory taskTitlePolicy registrada con ese nombre", "El singleton TaskStore", "Cualquier TitlePolicy elegida por orden de registro"]}
+  answer={0}
+  explanation="Koin usa el tipo TitlePolicy y el qualifier task-title para resolver el parámetro."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

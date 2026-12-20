@@ -1,31 +1,31 @@
 ---
+import { ui } from '../../lib/ui';
 import { Image } from 'astro:assets';
 import { LinkButton } from '@astrojs/starlight/components';
 import Default from '@astrojs/starlight/components/Hero.astro';
 import light from '../../assets/isotipo.svg';
 import dark from '../../assets/isotipo-oscuro.svg';
 
+const t = ui(Astro.currentLocale);
 const { entry } = Astro.locals.starlightRoute;
-const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const base = import.meta.env.BASE_URL.replace(/\/$/, '') + (Astro.currentLocale === 'es' ? '/es' : '');
+const connect = Astro.currentLocale === 'es' ? '2-conecta-kore-mcp' : '2-connect-kore-mcp';
 ---
 
-{entry.id === '' ? (
+{entry.id === '' || entry.id === 'es' ? (
 	<div class="portal-hero">
 		<div>
-			<p class="portal-eyebrow">Kore 0.2.0 · Kotlin y Compose Multiplatform</p>
+			<p class="portal-eyebrow">Kore 0.2.0 · {t.platform}</p>
 			<h1 id="_top" data-page-title>
-				<span>Arquitectura MVI verificada al compilar</span>, para desarrollar con agentes
+				<span>{t.heroTitle}</span>{t.heroSuffix}
 			</h1>
 			<p class="portal-lead">
-				KSP genera el despacho de intents, los registros de Koin, las implementaciones de RemoteDS
-				y las colas durante el build, fuera del control de versiones.
-				El plugin y el procesador validan capas, nombres y contratos al compilar.
-				La CLI crea la estructura y <code>kore mcp</code> le permite al agente consultarla.
+				{t.heroLead} {t.heroCli} <code>kore mcp</code> {t.heroMcp}
 			</p>
 			<div class="portal-actions">
-				<LinkButton href={`${base}/inicio-rapido/`} icon="right-arrow">Inicio rápido</LinkButton>
-				<LinkButton href={`${base}/inicio-rapido/#2-conecta-kore-mcp`} variant="secondary">
-					Conectar el MCP
+				<LinkButton href={`${base}/quickstart/`} icon="right-arrow">{t.quickstart}</LinkButton>
+				<LinkButton href={`${base}/quickstart/#${connect}`} variant="secondary">
+					{t.connect}
 				</LinkButton>
 			</div>
 		</div>

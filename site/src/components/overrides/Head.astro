@@ -1,9 +1,26 @@
 ---
 import Default from '@astrojs/starlight/components/Head.astro';
+import { legacyFragments } from '../../lib/legacy-fragments';
 
 const { id, data } = Astro.locals.starlightRoute.entry;
+const fragments = legacyFragments[id.replace(/^es(?:\/|$)/, '')];
 const markdown = id === '404' || data.draft ? undefined : new URL('index.md', Astro.url);
 ---
 
 <Default />
 {markdown && <link rel="alternate" type="text/markdown" href={markdown.pathname} />}
+{fragments && (
+	<script is:inline define:vars={{ fragments }}>
+		// The language selector keeps the hash. Drop a Spanish-only fragment when switching to English.
+		const isLegacy = () => fragments.some((id) => location.hash === '#' + encodeURIComponent(id));
+		if (document.documentElement.lang === 'es') {
+			document.addEventListener('change', (event) => {
+				if (event.target.closest('starlight-lang-select') && isLegacy()) {
+					history.replaceState(history.state, '', location.pathname + location.search);
+				}
+			}, true);
+		} else if (isLegacy()) {
+			location.replace(location.pathname.replace('/kore/', '/kore/es/') + location.search + location.hash);
+		}
+	</script>
+)}

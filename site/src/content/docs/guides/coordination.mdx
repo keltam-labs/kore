@@ -1,0 +1,75 @@
+---
+title: Coordination
+description: Configure the queues that order calls to a repository.
+---
+
+Kore queues the `suspend` functions of a `@Repository` interface, including inherited functions.
+Non-suspending functions and functions returning `Flow` or a subtype run directly. Each call
+waits its turn by key and gets its own result. You can cancel the wait. The call releases its turn
+when it finishes, even if the operation throws an exception.
+
+The default key includes the fully qualified interface name, function name, parameter types
+and bounds of generic type parameters. Overloads have distinct keys. Apply queue annotations
+to the implementation.
+
+- `@Concurrent` lets a function that would otherwise queue run directly. On a class, it applies to all
+  functions. The processor reports an error if you annotate a function that already runs directly
+  because of its signature or a class annotation.
+- `@QueueKey` adds the parameter value to the key. For example, two calls for the same note wait
+  their turn while calls for different notes can proceed in parallel.
+- `@SharedQueue(marker = Marker::class)` shares the base key across functions that use that marker,
+  even in different repositories. In a single compilation, they must declare the same number and
+  types of `@QueueKey` parameters in the same order or all omit them.
+
+Only queued functions support `@QueueKey` and `@SharedQueue`.
+
+```kotlin
+private object NoteWrites
+
+@Repository
+class NotesRepositoryImpl(
+    private val local: NotesLocalDS,
+) : NotesRepository {
+    @Concurrent
+    override suspend fun notes(): List<Note> = local.notes()
+
+    @SharedQueue(marker = NoteWrites::class)
+    override suspend fun save(
+        @QueueKey id: String,
+        text: String,
+    ) = local.save(
+        id = id,
+        text = text,
+    )
+
+    @SharedQueue(marker = NoteWrites::class)
+    override suspend fun delete(
+        @QueueKey id: String,
+    ) = local.delete(id = id)
+}
+```
+
+`@QueueKey` accepts primitives, `String`, enums, `data` and `value` classes and `data object`,
+including nullable variants. Keep equality and hash values stable while waiting and running.
+
+## Generated wrapper
+
+Kore generates `internal class NotesRepositoryQueued` alongside the implementation. The wrapper
+implements the interface by delegation and overrides queued functions. Koin creates it as
+`factory<NotesRepository>` and instances share the queues from `koreSyncModule`. If every
+function runs directly, the factory creates the implementation directly.
+
+```kotlin
+factory<NotesRepository> {
+    NotesRepositoryQueued(
+        impl_ = NotesRepositoryImpl(local = get()),
+        queues = get(),
+    )
+}
+```
+
+A call on `this` inside the implementation bypasses the wrapper. A function that keeps a connection
+or poll open holds its turn until it finishes. A call that reenters the wrapper with the same key
+and waits for its result blocks the non-reentrant queue. Use `@Concurrent` on the operation that
+should run directly. Member extensions, functions with context parameters and signatures with
+`T & Any` types also require `@Concurrent`.

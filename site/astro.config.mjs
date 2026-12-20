@@ -3,87 +3,95 @@ import { readFileSync } from 'node:fs';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
+import { redirects } from './scripts/redirects.mjs';
 import { llms } from './scripts/llms.mjs';
 import { tutorialSteps } from './src/data/tutorial-steps.mjs';
 
 const base = '/kore';
-const errorsPath = `${base}/referencia/errores`;
+const errorPages = new Set([`${base}/reference/errors`, `${base}/es/reference/errors`]);
 /** @type {{ diagnostics: { id: string, legacyAnchor?: string }[] }} */
 const catalog = JSON.parse(readFileSync(new URL('./src/data/diagnostics.json', import.meta.url), 'utf8'));
 const diagnosticAnchors = new Set(catalog.diagnostics.flatMap(({ id, legacyAnchor }) => legacyAnchor ? [id, legacyAnchor] : [id]));
 
 const sidebar = [
 	{
-		label: 'Empezar',
+		label: 'Get started',
+		translations: { es: 'Empezar' },
 		items: [
-			{ slug: 'inicio-rapido' },
+			{ slug: 'quickstart' },
 			{
 				label: 'Tutorial',
 				items: [
-					{ label: 'Qué vas a construir', slug: 'tutorial' },
-					...tutorialSteps.map(({ pageSlug }) => ({ slug: `tutorial/${pageSlug}` })),
+					{ slug: 'tutorial' },
+					...tutorialSteps.map(({ slug }) => ({ slug: `tutorial/${slug}` })),
 				],
 			},
 		],
 	},
 	{
-		label: 'Conceptos',
+		label: 'Concepts',
+		translations: { es: 'Conceptos' },
 		items: [
-			{ slug: 'guias/capas' },
-			{ slug: 'guias/design-system' },
-			{ slug: 'guias/conceptos' },
-			{ slug: 'guias/organizacion' },
-			{ slug: 'guias/multimodulo' },
-			{ slug: 'guias/reglas' },
+			{ slug: 'guides/layers' },
+			{ slug: 'guides/design-system' },
+			{ slug: 'guides/concepts' },
+			{ slug: 'guides/organization' },
+			{ slug: 'guides/multimodule' },
+			{ slug: 'guides/rules' },
 		],
 	},
 	{
-		label: 'Guías',
+		label: 'Guides',
+		translations: { es: 'Guías' },
 		items: [
-			{ slug: 'guias/viewmodel' },
-			{ slug: 'guias/compose' },
-			{ slug: 'guias/navegacion' },
-			{ slug: 'guias/navegacion-avanzada' },
-			{ slug: 'guias/deep-links' },
-			{ slug: 'guias/substates' },
-			{ slug: 'guias/carga-errores' },
-			{ slug: 'guias/senales' },
-			{ slug: 'guias/pruebas' },
-			{ slug: 'guias/resultado' },
-			{ slug: 'guias/coordinacion' },
-			{ slug: 'guias/red' },
+			{ slug: 'guides/viewmodel' },
+			{ slug: 'guides/compose' },
+			{ slug: 'guides/navigation' },
+			{ slug: 'guides/advanced-navigation' },
+			{ slug: 'guides/deep-links' },
+			{ slug: 'guides/substates' },
+			{ slug: 'guides/loading-errors' },
+			{ slug: 'guides/signals' },
+			{ slug: 'guides/testing' },
+			{ slug: 'guides/result' },
+			{ slug: 'guides/coordination' },
+			{ slug: 'guides/networking' },
 		],
 	},
 	{
-		label: 'Anotaciones y código generado',
+		label: 'Annotations and generated code',
+		translations: { es: 'Anotaciones y código generado' },
 		items: [
-			{ slug: 'referencia/anotaciones' },
-			{ slug: 'referencia/archivos-generados' },
-			{ slug: 'referencia/plugin' },
-			{ slug: 'referencia/ksp' },
+			{ slug: 'reference/annotations' },
+			{ slug: 'reference/generated-files' },
+			{ slug: 'reference/plugin' },
+			{ slug: 'reference/ksp' },
 		],
 	},
 	{
-		label: 'Reglas y diagnósticos',
-		items: [{ slug: 'referencia/errores' }, { slug: 'referencia/limites' }],
+		label: 'Rules and diagnostics',
+		translations: { es: 'Reglas y diagnósticos' },
+		items: [{ slug: 'reference/errors' }, { slug: 'reference/limits' }],
 	},
 	{
 		label: 'CLI',
-		items: [{ slug: 'referencia/cli' }, { slug: 'referencia/kore-json' }, { slug: 'referencia/kore-spec' }],
+		items: [{ slug: 'reference/cli' }, { slug: 'reference/kore-json' }, { slug: 'reference/kore-spec' }],
 	},
 	{
-		label: 'MCP y agentes',
+		label: 'MCP and agents',
+		translations: { es: 'MCP y agentes' },
 		items: [
-			{ slug: 'guias/mcp' },
-			{ slug: 'guias/driver' },
-			{ slug: 'guias/agente' },
-			{ slug: 'guias/kore-agent-ui' },
-			{ slug: 'guias/kore-speech' },
+			{ slug: 'guides/mcp' },
+			{ slug: 'guides/driver' },
+			{ slug: 'guides/agent' },
+			{ slug: 'guides/kore-agent-ui' },
+			{ slug: 'guides/kore-speech' },
 		],
 	},
 	{
-		label: 'Referencia',
-		items: [{ slug: 'referencia/versiones' }, { slug: 'licencia' }, { slug: 'muestra' }],
+		label: 'Reference',
+		translations: { es: 'Referencia' },
+		items: [{ slug: 'reference/versions' }, { slug: 'license' }, { slug: 'sample' }],
 	},
 ];
 
@@ -94,7 +102,7 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'Kore',
-			description: 'Guía interactiva de Kore, framework MVI para Kotlin y Compose Multiplatform.',
+			description: 'Interactive guide to Kore, an MVI framework for Kotlin and Compose Multiplatform.',
 			logo: {
 				light: './src/assets/isotipo.svg',
 				dark: './src/assets/isotipo-oscuro.svg',
@@ -102,7 +110,7 @@ export default defineConfig({
 			},
 			favicon: '/favicon.svg',
 			defaultLocale: 'root',
-			locales: { root: { label: 'Español', lang: 'es' } },
+			locales: { root: { label: 'English', lang: 'en' }, es: { label: 'Español', lang: 'es' } },
 			customCss: [
 				'@fontsource-variable/inter',
 				'@fontsource-variable/jetbrains-mono',
@@ -123,7 +131,7 @@ export default defineConfig({
 						'config:setup'({ astroConfig }) {
 							const processor = astroConfig.markdown.processor;
 							if (processor?.name !== 'satteri' || !Array.isArray(processor.options?.hastPlugins)) {
-								throw new Error('[kore-scrollable-tables] Se requiere el procesador Markdown satteri con hastPlugins.');
+								throw new Error('[kore-scrollable-tables] The satteri Markdown processor with hastPlugins is required.');
 							}
 							processor.options.hastPlugins.push(() => {
 								let tableNumber = 0;
@@ -151,7 +159,7 @@ export default defineConfig({
 													className: ['kore-table-scroll'],
 													tabIndex: 0,
 													role: 'region',
-													ariaLabel: name ? `Tabla ${number} · ${name}` : `Tabla ${number}`,
+													ariaLabel: name ? `Table ${number} · ${name}` : `Table ${number}`,
 												},
 												children: [],
 											});
@@ -163,15 +171,16 @@ export default defineConfig({
 					},
 				},
 				starlightLinksValidator({
-					// Los ids los genera el explorador, fuera del MDX que ve el validador.
+					// The explorer renders these IDs outside the MDX seen by the validator.
 					exclude: ({ link, slug }) => {
 						const [path, anchor, extra] = link.split('#');
-						return (path.replace(/\/$/, '') === errorsPath || (!path && `/${slug}` === errorsPath))
+						return errorPages.has((path || `/${slug}`).replace(/\/$/, ''))
 							&& extra === undefined && diagnosticAnchors.has(anchor);
 					},
 				}),
 			],
 		}),
 		llms(sidebar),
+		redirects(),
 	],
 });

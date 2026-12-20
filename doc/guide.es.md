@@ -7,7 +7,7 @@ registro en Koin, las capas y las fuentes remotas HTTP. La configuración de Gra
 [«Usarlo» del README](../README.es.md#usarlo), los tests en [Pruebas unitarias, de UI y de integración](testing.es.md) y las reglas
 que el procesador comprueba al compilar en [El procesador](processor.es.md).
 
-El [tutorial interactivo de Kore](https://docs.keltam.com/kore/tutorial/) construye una app de tareas en 13 pasos.
+El [tutorial interactivo de Kore](https://docs.keltam.com/kore/es/tutorial/) construye una app de tareas en 13 pasos.
 
 ## 1. El contrato
 
@@ -217,8 +217,8 @@ fun App() {
 ```
 
 Los grafos comparten Shell, transiciones, hosts y guards. Consulta la
-[guía de Navegación](https://docs.keltam.com/kore/guias/navegacion/) para montar el host
-y [Navegación avanzada](https://docs.keltam.com/kore/guias/navegacion-avanzada/) para
+[guía de Navegación](https://docs.keltam.com/kore/es/guides/navigation/) para montar el host
+y [Navegación avanzada](https://docs.keltam.com/kore/es/guides/advanced-navigation/) para
 configurar el grafo.
 
 ### Deep links y herramientas de desarrollo
@@ -228,13 +228,13 @@ Los argumentos de ruta sin valor por defecto van en el camino usando su nombre s
 como `notes/{id}`. Los argumentos con valor por defecto que queden fuera del camino
 pueden ir en la query. Desde la app, `KoreNavigation.open(url)` valida la ruta y ejecuta sus guards.
 Para entregar una URL de la plataforma, usa `KoreDeepLinks.open(url)`. En Web el host
-principal lee la URL de arranque. La [guía de Deep links](../site/src/content/docs/guias/deep-links.md)
+principal lee la URL de arranque. La [guía de Deep links](../site/src/content/docs/es/guides/deep-links.md)
 muestra las entradas de las cuatro plataformas y la configuración en `kore.json`.
 
 `kore docs` genera documentación desde el spec y `kore docs --check` comprueba la salida.
-El [driver](../site/src/content/docs/guias/driver.md) permite consultar u operar la app en
-proceso. El [MCP de desarrollo](../site/src/content/docs/guias/mcp.md) expone el spec y
-puede conectar una app depurable. El [agente embebido](../site/src/content/docs/guias/agente.md)
+El [driver](../site/src/content/docs/es/guides/driver.md) permite consultar u operar la app en
+proceso. El [MCP de desarrollo](../site/src/content/docs/es/guides/mcp.md) expone el spec y
+puede conectar una app depurable. El [agente embebido](../site/src/content/docs/es/guides/agent.md)
 usa herramientas del driver con una política de permisos.
 
 ## 4. El registro en Koin
@@ -283,7 +283,7 @@ class App : Application() {
 Con un launcher Android separado y `kore { androidHost("com.example.notes") }`, importa el
 `startKore` generado en el `namespace` del launcher. Ese arranque delega a la app compartida
 e inicia el puente en las variantes depurables habilitadas. Consulta la
-[guía MCP](../site/src/content/docs/guias/mcp.md).
+[guía MCP](../site/src/content/docs/es/guides/mcp.md).
 
 ### Proyectos multimódulo
 
@@ -414,8 +414,8 @@ parámetros y los límites de sus parámetros genéricos. `@QueueKey` y `@Shared
 en funciones en cola. `@Concurrent` hace que una función encolable pase directo. En la clase, se
 aplica a todas las funciones. Si una función que ya pasa directo por su firma o por la anotación
 de clase declara `@Concurrent`, el procesador emite un error. Consulta
-[Coordinación](../site/src/content/docs/guias/coordinacion.mdx) y
-[Resultado](../site/src/content/docs/guias/resultado.mdx).
+[Coordinación](../site/src/content/docs/es/guides/coordination.mdx) y
+[Resultado](../site/src/content/docs/es/guides/result.mdx).
 
 ### Lo que se inyecta sin capa
 

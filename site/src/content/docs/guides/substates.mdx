@@ -1,0 +1,86 @@
+---
+title: Substates
+description: Open dialogs and sheets, queue notifications and derive their visibility from state.
+---
+
+import Checkpoint from '../../../components/Checkpoint.astro';
+
+A substate stores the data an element needs while open. In this example, the `RequestDelete` intent
+opens a dialog that shows the note text and lets the user cancel or send `ConfirmDelete`.
+
+```kotlin title="NotesViewModel.kt"
+@Action(NotesUiIntent.RequestDelete::class)
+fun requestDelete(intent: NotesUiIntent.RequestDelete) {
+    NotesUiSubstate.ConfirmDelete(note = intent.note).enable()
+}
+```
+
+Inside `Stateful`, the dialog receives the note stored in the substate. `dismiss()` closes it.
+
+```kotlin
+DialogUiSubstate<NotesUiSubstate.ConfirmDelete> { confirm ->
+    ConfirmDeleteDialog(
+        note = confirm.note,
+        onConfirm = { execUiIntent(intent = NotesUiIntent.ConfirmDelete(note = confirm.note)) },
+        onCancel = ::dismiss,
+    )
+}
+```
+
+## Class, replacement and duration
+
+`enable()` uses the value’s concrete class as the key. If the key is already open, it keeps the first value.
+To change it without closing the element, use `enableOrReplace()`. To choose the key explicitly, call
+`enableUiSubstate` with its `KClass`. `disableUiSubstate<T>()` closes the corresponding key.
+
+With `enable(duration = …)`, the runtime replaces the value, restarts its timer and closes the substate
+when the time expires. On “About”, the `ResetDone` notification stays enabled for two seconds.
+
+## Render a substate
+
+| Component | When to use it |
+|---|---|
+| `UiSubstateIsEnabled<T>` | Draw inline content while the value exists. The demo uses it for the loading error notification. |
+| `DialogUiSubstate<T>` | Open a dialog with custom content and access to `dismiss()`. |
+| `BottomSheetUiSubstate<T>` | Show a modal bottom sheet. |
+| `FlexModalUiSubstate<T>` | Use a dialog when the window width reaches the threshold or a sheet when it falls below it. The width comes from `LocalWindowInfo.current.containerSize` and the default threshold is `DEFAULT_DIALOG_MIN_WIDTH` (600 dp). |
+| `ModalUiSubstate<T>` | Compose your own modal. The content receives only the active value. Close it with `disableUiSubstate<T>()`. The `onDismiss` callback signals when it closes. |
+| `SnackbarHostUiSubstate` | Declare `SnackbarUiSubstate<T>` and display queued content one item at a time. |
+
+```kotlin title="NotesScreen.kt"
+snackbarHost = {
+    SnackbarHostUiSubstate(defaultDuration = 3.seconds) {
+        SnackbarUiSubstate<NotesUiSubstate.NoteAdded> { added ->
+            Snackbar(modifier = Modifier.padding(all = 16.dp)) { Text(text = "Note added: ${added.text}") }
+        }
+    }
+},
+```
+
+The host consumes the value and disables its key when it queues the value. Configure how long it stays
+visible in the host or in `SnackbarUiSubstate`. The content can call `dismiss()` to move to the next notification.
+
+## Derived and global substates
+
+```kotlin title="NotesViewModel.kt"
+deriveUiSubstate(kClass = NotesUiSubstate.LoadFailed::class) { state ->
+    (state.notes as? ResourceState.Error)?.let { NotesUiSubstate.LoadFailed(message = it.error) }
+}
+```
+
+Place the call in the ViewModel’s `init` block. Kore evaluates it on declaration and when state changes.
+A value opens or updates the substate and `null` closes it. To close a derived substate, change the
+state that produces it. If you call `disableAllUiSubstates()`, Kore reapplies derived substates.
+
+To reuse a presentation, the demo root wraps screens in `GlobalUiSubstate` and declares a
+`DialogUiSubstate<ErrorNotice>` in its `substates` block. Each `Stateful` mounts that declaration with
+its own handler. When you call `ErrorNotice(...).enable()`, the value belongs to that screen’s ViewModel.
+
+<Checkpoint>
+
+Select “Delete” on a note and cancel. The note stays on the list. Confirm deletion on the next attempt
+and check that the dialog closes and the note disappears.
+
+</Checkpoint>
+
+Continue with [Loading and errors](/kore/guides/loading-errors/).

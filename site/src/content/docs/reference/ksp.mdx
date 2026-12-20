@@ -1,0 +1,60 @@
+---
+title: KSP options
+description: Configure processor options in KSP.
+---
+
+The `com.keltam.kore` plugin passes these options. If you configure KSP manually, pass each option like this.
+
+```kotlin
+ksp {
+    arg(
+        k = "key",
+        v = "value",
+    )
+}
+```
+
+| Option | Purpose | Value with the plugin |
+|---|---|---|
+| `kore.moduleId` | Unique module ID. Defaults to `kore.package` if omitted in the app. | Gradle project path, such as `:feature:notes`. |
+| `kore.app` | `true` enables app generation and validation. `false` prevents you from declaring an `@Kore` entry point. | Passes `true` for the `App` layer (`app()`) or for a layerless module with `application` or `com.android.application`. Passes `false` for any other declared or inferred layer. Omits it for layerless modules that are not apps. |
+| `kore.start` | Accepts `true` or `false`. By default, KSP includes both `startKore` overloads in the app's `KoreModules.kt`. With `false` it omits those functions. | `false` in apps, where the plugin writes them. Omitted in features. |
+| `kore.package` | App entry point package. | `packageName`, Android `namespace` or `group`, in that order. |
+| `kore.exclude` | Comma-separated list of IDs. Applies to module discovery in a feature or app. | IDs from `exclude(…)` or an empty string. |
+| `kore.layer` | Identifies the layer the sources belong to. | Lowercase layer name. |
+| `kore.design` | Enables [design system](/kore/guides/design-system/) rules. | `true` if the build has a `Design` module. |
+| `kore.designCheck` | Sets the level of checking. | `strict` by default, `warn` or `off`. |
+
+Validation of the `@KoreTheme` signature is structural and independent of `designCheck`.
+
+The app requires `kore.package`. It defines the package for `KoreStart.kt` and `koreModules`.
+If the plugin cannot resolve a package, it passes an empty string.
+
+`exclude(…)` keeps Gradle dependencies in place and controls which modules Kore loads and which
+HTTP clients it validates.
+
+## Manual setup
+
+Kore uses KSP2 and processes each Gradle module separately. On JVM, it uses the `ksp` configuration.
+On Kotlin Multiplatform, it processes `commonMain` metadata with `kspCommonMainMetadata`.
+Without the Kore plugin, apply KSP and add the processor to the module configuration.
+
+```kotlin
+dependencies {
+    // JVM
+    add("ksp", "com.keltam.kore:kore-compiler:0.2.0")
+}
+```
+
+```kotlin
+dependencies {
+    // Multiplatform
+    add("kspCommonMainMetadata", "com.keltam.kore:kore-compiler:0.2.0")
+}
+```
+
+Also add `kore` to `implementation` on JVM or to the dependencies of `commonMain` on Kotlin Multiplatform.
+On Kotlin Multiplatform, add the generated sources to `commonMain` and connect the tasks as the
+[plugin](/kore/reference/plugin/) does.
+
+See [Generated files](/kore/reference/generated-files/) and [Processor errors](/kore/reference/errors/).

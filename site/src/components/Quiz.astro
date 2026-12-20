@@ -1,17 +1,5 @@
 ---
-/**
- * <Quiz question="¿…?" options={['…', '…']} answer={1} explanation="…" />
- *
- * Una pregunta de opción única. El lector elige, pulsa "Comprobar" y ve si
- * acertó; al acertar (o al pedir la respuesta) ve la explicación. Los textos
- * admiten `código` y **negrita**.
- *
- * Props:
- * - question: string      la pregunta.
- * - options: string[]     las opciones (al menos dos).
- * - answer: number        índice de la correcta, desde 0.
- * - explanation?: string  por qué es la correcta.
- */
+import { ui } from '../lib/ui';
 import { inline } from '../lib/inline';
 
 interface Props {
@@ -21,12 +9,13 @@ interface Props {
 	explanation?: string;
 }
 
+const t = ui(Astro.currentLocale);
 const { question, options, answer, explanation } = Astro.props;
 if (!Array.isArray(options) || options.length < 2) {
-	throw new Error(`[Quiz] "${question}" necesita al menos dos opciones.`);
+	throw new Error(`[Quiz] "${question}" requires at least two options.`);
 }
 if (!Number.isInteger(answer) || answer < 0 || answer >= options.length) {
-	throw new Error(`[Quiz] "${question}": answer=${answer} no es el índice de una opción (0 a ${options.length - 1}).`);
+	throw new Error(`[Quiz] "${question}": answer=${answer} is outside the option range (0 to ${options.length - 1}).`);
 }
 const uid = `quiz-${Math.random().toString(36).slice(2, 8)}`;
 ---
@@ -34,7 +23,7 @@ const uid = `quiz-${Math.random().toString(36).slice(2, 8)}`;
 <form class="kore-quiz kore-card not-content kore-ui" data-kore-quiz data-answer={answer}>
 	<fieldset>
 		<legend>
-			<span class="kore-quiz-kicker">Comprueba lo que aprendiste</span>
+			<span class="kore-quiz-kicker">{t.quizTitle}</span>
 			<span class="kore-quiz-q" set:html={inline(question)} />
 		</legend>
 		<div class="kore-quiz-options">
@@ -50,14 +39,17 @@ const uid = `quiz-${Math.random().toString(36).slice(2, 8)}`;
 		</div>
 	</fieldset>
 	<div class="kore-quiz-actions">
-		<button type="submit" class="kore-btn kore-btn-primary">Comprobar</button>
-		<button type="button" class="kore-btn kore-btn-small" data-reveal hidden>Ver la respuesta</button>
+		<button type="submit" class="kore-btn kore-btn-primary">{t.check}</button>
+		<button type="button" class="kore-btn kore-btn-small" data-reveal hidden>{t.reveal}</button>
 	</div>
 	<div class="kore-quiz-feedback" aria-live="polite" data-feedback></div>
 	{explanation && <template data-explanation set:html={inline(explanation)} />}
 </form>
 
 <script>
+	import { ui } from '../lib/ui';
+	const t = ui(document.documentElement.lang);
+
 	document.querySelectorAll<HTMLFormElement>('[data-kore-quiz]').forEach((form) => {
 		const answer = Number(form.dataset.answer);
 		const feedback = form.querySelector<HTMLElement>('[data-feedback]')!;
@@ -90,25 +82,25 @@ const uid = `quiz-${Math.random().toString(36).slice(2, 8)}`;
 			e.preventDefault();
 			const checked = form.querySelector<HTMLInputElement>('input[type="radio"]:checked');
 			if (!checked) {
-				show('info', 'Elige una opción primero.', false);
+				show('info', t.choose, false);
 				return;
 			}
 			const i = Number(checked.value);
 			if (i === answer) {
 				markCorrect();
 				reveal.hidden = true;
-				show('ok', '¡Correcto!', true);
+				show('ok', t.correct, true);
 			} else {
 				options[i].setAttribute('data-wrong', '');
 				reveal.hidden = false;
-				show('bad', 'No es esa. Prueba otra vez.', false);
+				show('bad', t.retry, false);
 			}
 		});
 
 		reveal.addEventListener('click', () => {
 			markCorrect();
 			reveal.hidden = true;
-			show('info', `La respuesta es la ${String.fromCharCode(65 + answer)}.`, true);
+			show('info', `${t.answer} ${String.fromCharCode(65 + answer)}.`, true);
 		});
 	});
 </script>

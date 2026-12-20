@@ -26,7 +26,7 @@ function matchTemplate(template) {
 			.replace(/ (?:no se pudo determinar la identidad con certeza|the identity could not be determined with certainty)\.$/u, '');
 		if (input.split(' ').every((term) => normalized.includes(term))) return true;
 
-		// KSP puede anteponer la ruta y las coordenadas al copiar una línea del build.
+		// KSP may prefix a build message with a file path and source coordinates.
 		const prefix = input.indexOf('[kore] ');
 		return exact.test(prefix === -1 ? `[kore] ${input}` : input.slice(prefix));
 	};

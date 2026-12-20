@@ -1,9 +1,6 @@
 import { escapeHtml } from './html';
 
-/**
- * Texto con un mínimo de Markdown en línea, para props de texto: `código` y
- * **negrita**. Todo lo demás se escapa.
- */
+/** Support inline code and bold text and escape all other markup. */
 export function inline(text: string): string {
 	return escapeHtml(text)
 		.replace(/`([^`]+)`/g, '<code>$1</code>')

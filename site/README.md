@@ -1,6 +1,6 @@
 # Interactive Kore guide
 
-This Spanish-language site teaches Kore through a Compose Desktop task app. It uses Astro, Starlight,
+This English and Spanish site teaches Kore through a Compose Desktop task app. It uses Astro, Starlight,
 MDX and Expressive Code. See the [repository README](../README.md) for installation and compatibility.
 
 ## Run the site
@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:4321/kore/>. The [sample](http://localhost:4321/kore/muestra/) shows a counter's
+Open <http://localhost:4321/kore/>. The [sample](http://localhost:4321/kore/sample/) shows a counter's
 screen contract and ViewModel.
 
 | Command | Purpose |
@@ -32,8 +32,9 @@ run `npm ci` to reproduce the CI installation.
 
 ## Markdown for agents
 
-`npm run build` generates an index in `llms.txt` and full content in `llms-full.txt`. Each documentation
-page has an `index.md` alongside its `index.html`, such as `/kore/guias/red/index.md`. Each page advertises
+`npm run build` generates an index in `llms.txt` and full content in `llms-full.txt`
+for English under `/kore/` and Spanish under `/kore/es/`. Each documentation
+page has an `index.md` alongside its `index.html`, such as `/kore/guides/networking/index.md`. Each page advertises
 that file with `rel="alternate"` and `type="text/markdown"`.
 
 ## Project layout
@@ -41,7 +42,7 @@ that file with `rel="alternate"` and `type="text/markdown"`.
 - `astro.config.mjs` configures Starlight, the menu, the language and the `/kore/` base path.
 - `ec.config.mjs` configures code blocks, line numbers and collapsible sections.
 - `src/content/docs/` includes the home page, tutorial index and sample. Starlight serves the 404 page
-  with text from `src/content/i18n/es.json`.
+  with text from `src/content/i18n/`.
 - `src/data/diagnostics.json` contains the generated catalog. After editing the tables in `doc/processor.md`
   and `doc/processor.es.md`, run `npm run diagnostics` and track the JSON alongside both documents.
 - `src/styles/theme.css` and `src/assets/` contain the theme and logo variants.
@@ -49,12 +50,19 @@ that file with `rel="alternate"` and `type="text/markdown"`.
 - `tutorial/<step>/` contains each Gradle project.
 - [src/components/README.md](src/components/README.md) describes the tutorial components.
 
+## Legacy links
+
+The build writes static redirects from `scripts/legacy-routes.json` after indexing the site.
+The six paths in `src/lib/legacy-fragments.ts` still serve English pages. Spanish headings on
+these paths redirect to the corresponding Spanish page. An unfragmented URL opens English.
+
 ## Add a page
 
-1. Create an `.mdx` file in `src/content/docs/` with `title` and `description` in the frontmatter.
+1. Create matching files under `src/content/docs/` and `src/content/docs/es/`. Use the same English slug
+   and localize the title, description, body and links.
 2. Add the page to the menu in `astro.config.mjs` when ready. For a tutorial step, use the slug from
    `src/data/tutorial-steps.mjs` and put the MDX file in `src/content/docs/tutorial/`.
-3. Include the base path and trailing slash in internal links, as in `/kore/tutorial/`.
+3. Include the base path and trailing slash in internal links, as in `/kore/tutorial/` and `/kore/es/tutorial/`.
 4. Run `npm run build` to check routes and anchors.
 
 ## Add or change a step

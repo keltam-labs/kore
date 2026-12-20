@@ -1,0 +1,77 @@
+---
+title: Signals
+description: Ask TasksViewModel to reload from the sync screen.
+---
+
+import TutorialCode from '../../../components/TutorialCode.astro';
+import Checkpoint from '../../../components/Checkpoint.astro';
+import Quiz from '../../../components/Quiz.astro';
+import StepProgress from '../../../components/StepProgress.astro';
+import NextStep from '../../../components/NextStep.astro';
+import StepFiles from '../../../components/StepFiles.astro';
+import MviTimeline from '../../../components/MviTimeline.astro';
+
+export const step = '08-signals';
+
+The “Reload tasks” button sends `RefreshIntent.Request` to the sync screen’s ViewModel.
+
+## Open Sync with a route
+
+`TasksRoute` and `RefreshRoute` identify the screens. The host starts at Tasks and
+KSP registers the composables annotated with `@KoreScreen`. Each `Screen` destination
+declares `deepLink`. Tasks uses the `tasks` pattern and Sync opts out with
+`KoreScreen.NO_LINK`. See the [deep links guide](/kore/guides/deep-links/).
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksRoutes.kt" />
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" excerpt={{ from: '@Composable', through: 'fun TasksApp()' }} />
+
+For `RefreshScreen`, KSP looks for `RefreshViewModel` with `@KoreModel` in the same package.
+The screen calls `Stateful<RefreshViewModel>` without taking any parameters.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" lines={[171, 188]} />
+
+The “Open sync” button sends `OpenRefresh`. Its action declares the route in
+`navigatesTo` and uses the `Navigator` it receives at dispatch.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[112, 118]} />
+
+On Sync, “Back to tasks” sends `RefreshIntent.Back`. The action calls
+`nav.back()` and the host returns to the Tasks entry.
+
+## Send and receive the signal
+
+`RefreshViewModel` publishes the key `tutorial.tasks.refresh` with `AppSignal.send`.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" excerpt={{ from: '@Action(RefreshIntent.Request', through: '    }' }} />
+
+`TasksViewModel` listens for the same key with `onSignal` and dispatches `ReloadFromSignal`,
+which calls the loading operation from the previous step.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" excerpt={{ from: '@Action(TasksIntent.ReloadFromSignal', through: 'suspend fun reloadFromSignal()' }} />
+
+## Try it
+
+Find `send-refresh` in `RefreshViewModel` and follow the link to `receive-refresh`, where `TasksViewModel` dispatches `ReloadFromSignal` and “Fold the laundry” appears on the list.
+
+<MviTimeline step={step} />
+
+## Project files
+
+<StepFiles step={step} />
+
+## Checkpoint
+
+<Checkpoint command="./gradlew -p site/tutorial/08-signals -Pkore.ios=false :app:test">
+  The test checks the commands to open the screen and go back and observes the receiver dispatching ReloadFromSignal.
+</Checkpoint>
+
+<Quiz
+  question="What turns the signal into the ReloadFromSignal intent?"
+  options={["TasksViewModel in onSignal", "RefreshViewModel in the button", "The KSP processor at compile time"]}
+  answer={0}
+  explanation="The sender knows the key and the receiving ViewModel decides which intent to run."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

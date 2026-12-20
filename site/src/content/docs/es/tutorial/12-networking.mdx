@@ -1,0 +1,62 @@
+---
+title: Red
+description: Carga tareas desde una fuente HTTP y trata el resultado en el ViewModel.
+---
+
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import StepProgress from '../../../../components/StepProgress.astro';
+import NextStep from '../../../../components/NextStep.astro';
+import TutorialCode from '../../../../components/TutorialCode.astro';
+import StepFiles from '../../../../components/StepFiles.astro';
+import MviTimeline from '../../../../components/MviTimeline.astro';
+
+export const step = '12-networking';
+
+## Declara la fuente HTTP
+
+`networking()` habilita las fuentes remotas. La función `@HttpClientInstance` recibe
+un motor y la URL base `tasks-base-url` de Koin.
+
+<TutorialCode step={step} file="app/src/main/kotlin/Network.kt" lines={[12, 20]} />
+
+`TasksRemoteDS` declara las rutas y devuelve `NetworkOutput`. Kore genera
+`TasksRemoteDSImpl`. Los mappers convierten el DTO de respuesta en una tarea y
+el borrador en un cuerpo serializable.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[21, 59]} />
+
+El repositorio transmite el resultado. `SaveTaskUC` normaliza el título y aplica
+`map` al éxito. El ViewModel muestra `Failure` si falla la operación y conserva la
+lista. Si falla un alta, recupera el título cuando el borrador sigue vacío.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[172, 177]} />
+
+El servidor de desarrollo aporta un motor CIO y una URL local para ejecutar la app.
+
+## Pruébalo
+
+Avanza desde `http-loading` hasta `http-error` para ver cómo el HTTP 503 abre el aviso.
+El reintento cierra el aviso y carga las tareas.
+
+<MviTimeline step={step} />
+
+## Archivos del proyecto
+
+<StepFiles step={step} />
+
+## Punto de control
+
+<Checkpoint command="./gradlew -p site/tutorial/12-networking -Pkore.ios=false :app:test">
+  Las pruebas comprueban la petición y el mapeo con `fakeHttpClient`, los títulos JSON y la recuperación tras un fallo.
+</Checkpoint>
+
+<Quiz
+  question="¿Qué tipo devuelve TasksRemoteDS.list()?"
+  options={['NetworkOutput<List<Task>>', 'List<TaskPayload>', 'HttpResponse']}
+  answer={0}
+  explanation="La fuente devuelve las tareas mapeadas o un NetworkError."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

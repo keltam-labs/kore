@@ -1,0 +1,72 @@
+---
+title: Layers
+description: Extract the use case, repository and data source.
+---
+
+import Checkpoint from '../../../components/Checkpoint.astro';
+import Quiz from '../../../components/Quiz.astro';
+import StepProgress from '../../../components/StepProgress.astro';
+import NextStep from '../../../components/NextStep.astro';
+import StepFiles from '../../../components/StepFiles.astro';
+import MviTimeline from '../../../components/MviTimeline.astro';
+import TutorialCode from '../../../components/TutorialCode.astro';
+
+export const step = '10-layers';
+
+Follow an edit from the ViewModel to the data source.
+
+## Delegate to each layer
+
+The `Save` action calls `SaveTaskUC` and replaces the edited task in the state by ID.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" excerpt={{ from: '@Action(TasksIntent.Save', through: '    }' }} />
+
+The use case validates the title and delegates to `TasksRepository`. Kore requires the name
+`SaveTaskResult` for the result type in the same package as `SaveTaskUC`.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[86, 112]} />
+
+`@Repository` registers the implementation by its interface. To edit a task, the repository
+delegates to `TasksRemoteDS` and returns the edited task. In this step the data source
+keeps tasks in memory.
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[67, 81]} />
+
+<TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[37, 47]} />
+
+When adding a task, the action calls `SaveTaskUC` and updates the list and draft together
+when it receives the saved task. When deleting, it removes the task with the requested ID from state.
+
+## Try it
+
+`buildTask` provides defaults so the test only needs to specify the task title.
+The test uses Mokkery to mock `TasksRepository`. `everySuspend` defines its responses for loading and
+adding tasks. The ViewModel and `SaveTaskUC` are real. After `awaitIdle`, `verifySuspend` checks that
+the repository receives the trimmed title. The test also checks the state and effect.
+
+<TutorialCode step={step} file="app/src/test/kotlin/SnackbarTest.kt" lines={[23, 63]} />
+
+The `editing` scenario checks the calls to add, edit and delete tasks. In `reload`, the first
+query fails and the second returns the initial tasks.
+
+<MviTimeline step={step} />
+
+## Project files
+
+<StepFiles step={step} />
+
+## Checkpoint
+
+<Checkpoint command="./gradlew -p site/tutorial/10-layers -Pkore.ios=false :app:test">
+  The tests inject TasksRepository and check that adding, editing, deleting and retrying preserve the screen contract.
+</Checkpoint>
+
+<Quiz
+  question="What does the ViewModel receive so the test can substitute the data?"
+  options={["The TasksRepository interface", "A TasksRemoteDS created inside the action", "The list Compose displays"]}
+  answer={0}
+  explanation="The constructor lets you use a TasksRepository mock in the test and the repository registered by KSP in the app."
+/>
+
+<StepProgress step={step} />
+<NextStep step={step} />

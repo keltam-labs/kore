@@ -1,0 +1,120 @@
+---
+title: Project organization
+description: Organize features, layers, navigation and tests in a Kore project.
+---
+
+`kore init Notas --package com.ejemplo.notas` creates an app for Android, iOS and Desktop.
+Use `--web` to add JS and Wasm.
+
+The tree outlines the generated project’s configuration and modules.
+
+```text
+Notas/
+├── settings.gradle.kts
+├── build.gradle.kts
+├── gradle.properties
+├── gradle/
+│   ├── libs.versions.toml
+│   └── wrapper/
+├── gradlew
+├── gradlew.bat
+├── kore.json
+├── apps/
+│   └── main/
+│       ├── build.gradle.kts
+│       ├── src/
+│       ├── androidApp/
+│       └── iosApp/
+├── core/
+│   └── network/
+├── navigation/
+│   └── routes/
+└── features/
+    └── notes/
+        ├── domain/
+        ├── data/
+        ├── ui/
+        └── fixture/
+```
+
+Each multiplatform module declares its targets in its `build.gradle.kts`. `kore.json` stores the targets
+and Kore version that the CLI uses to generate modules. Gradle reads the Kore plugin and dependency
+versions from `gradle/libs.versions.toml`. The project pins the Gradle version in
+`gradle/wrapper/gradle-wrapper.properties`.
+
+`apps/main` brings the features together, starts Kore and hosts the `NavHost`. Each feature layer is
+a Gradle project. The optional `fixture` module shares model builders between `data` and `ui` tests.
+Keep `Params` and `Result` builders alongside the use case test in the `domain` module’s `commonTest`.
+
+## When to create a feature
+
+A feature groups an app capability with its own rules and contracts. If a screen or operation shares
+a feature’s vocabulary, data and rules, put it in a package in that feature. A cross-cutting capability
+with its own rules can also be a feature.
+
+| Component | Where it belongs | Reason |
+|---|---|---|
+| Create and list notes | `notes` feature | It’s a complete capability with its own rules and data. |
+| Edit a note title | Package in `notes` | It uses the same note models and contracts. |
+| Start and renew a session | `session` feature | It has its own rules even though several features use it. |
+| Shared HTTP client | `core/network` | It’s common infrastructure. |
+
+Keep reusable technical components such as the HTTP client and its settings in `core`. Declare business
+contracts in the domain layer of the feature that maintains them.
+
+## Layers
+
+| Project | Contents |
+|---|---|
+| `domain` | Models, rules, repository interfaces such as `NotesRepository` and use cases annotated with `@UseCase`, such as `AddNoteUC`. A use case can declare nested `Params` and `Result` or its own types prefixed with the use case name, such as `AddNoteParams` and `AddNoteResult`. Use `operator fun invoke`. |
+| `data` | Implementations annotated with `@Repository`, such as `NotesRepositoryImpl`, which implements `NotesRepository` and can return `Output<T, E>`. Includes `@LocalDS` and `@RemoteDS` sources with matching suffixes, HTTP contracts, DTOs and mappers. A custom annotation with `@DataSource` ends in `DS` and its name is the suffix of the class it registers. |
+| `ui` | Compose screens, state, intent and effect contracts, ViewModels with `@KoreModel` and actions with `@Action`. Register the feature’s destinations here. |
+
+The domain layer uses `kore-annotations` and Koin registration. Keep Compose, lifecycle and HTTP clients
+in the layers that use them. See the naming rules in the [layers guide](/kore/guides/layers/).
+
+The brand theme and shared components live in [`design`](/kore/guides/design-system/).
+
+## Navigation
+
+Put typed, serializable route contracts in `navigation/routes`. The UI can use another feature’s route
+from that module. Each feature registers destinations in its own UI and the app connects the
+registrations to the `NavHost`.
+
+## Project dependencies
+
+| Source | Allowed targets |
+|---|---|
+| `domain` | Other features’ `domain` modules. |
+| `data` | Its own and other features’ `domain` modules and `core`. |
+| `ui` | Its own and other features’ `domain` modules, `core`, `navigation` and `design`. |
+| `design` | `core` and other `design` modules. |
+| `fixture` | Its own feature’s `domain`. |
+| `core` | Projects outside `features` and `design`. |
+| `navigation` | Projects outside `features`, including `design`. |
+| `app` | All layers. |
+
+Reserve `fixture` dependencies for test source sets. `koreCheckModules` checks dependencies when you
+run `check` and reports the project, configuration and target for each violation. The
+[plugin](/kore/reference/plugin/) lets you choose `Strict` (fails by default),
+`Warn` (warns) or `Off` (skips module validation).
+
+## Tests by level
+
+| Test | What it checks |
+|---|---|
+| ViewModel | In `commonTest`, use `kore-test` to connect the generated dispatch code, send the intent and check state and effects. Use real use cases and verify calls to repository mocks. |
+| Use case | In `domain/commonTest`, call `invoke` with an input and check the result and calls to the mocked repository. |
+| Mapper | In `data/commonTest`, transform a DTO without mocks and check the domain model. |
+| Repository | In `data/commonTest`, connect the real repository to mocked sources and check the result through its domain contract. |
+| Integration | In `data/commonTest`, test the real data layer from the repository (`<X>RepositoryIntegrationTest`) or, if there’s no repository, from the generated remote data source and its mapper (`<X>RemoteDSIntegrationTest`). Use `fakeHttpClient` to simulate the server and an in-memory database when applicable. |
+| DI | Load the scenario’s Koin modules and resolve the contracts, use cases or ViewModels that the generated registration connects. |
+| UI | In `ui/desktopTest`, `<X>ScreenTest` mounts the real screen and ViewModel with `runComposeUiTest`, Koin and Mokkery repositories. Keep `<X>Tags` alongside the screen. |
+| Android UI | In `apps/main/src/androidHostTest`, Robolectric checks the root, resources and configuration. |
+
+See [examples and commands for all three levels](/kore/guides/testing/).
+
+In `fixture`, write functions with default values to build models and override only the scenario data.
+Create mocks with Mokkery in the test. Write test names in Spanish with backticks, ASCII characters
+and no underscores, for example
+`` `Dado un borrador cuando se agrega entonces aparece la nota` ``.

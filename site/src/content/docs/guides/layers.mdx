@@ -1,0 +1,53 @@
+---
+title: Layers and dependency injection
+description: Separate domain rules, data and infrastructure dependencies.
+---
+
+Follow the path from the repository to the use case and ViewModel in the
+[Result guide](/kore/guides/result/#from-the-repository-to-the-ui).
+
+## Use cases
+
+Kore registers each `@UseCase` class as a `factory`. Koin resolves its dependencies on construction.
+
+A `@UseCase` class ends in `UC`, exposes a single public `operator fun invoke` and keeps all other
+declared members private except overrides. The processor checks type names in the same package.
+It allows at most one parameter from that package and expects the base name followed by `Params`.
+For the result, it expects the base name followed by `Result`, even inside wrappers such as
+`Output` or `Flow`. See the [use case naming diagnostic](/kore/reference/errors/#kore-e7c78b507995).
+
+## Repositories and data sources
+
+The repository directly implements the interface whose name matches the class name without `Impl`.
+Koin creates a `factory<NotesRepository>` that [queues](/kore/guides/coordination/) eligible functions.
+The domain signature can express data and errors with [Output](/kore/guides/result/).
+
+Use `@RemoteDS` for a remote data source and `@LocalDS` for a local one. Class names end with the
+name of their annotation and Kore registers each class as a `factory` of its concrete type. Kore registers
+a `@RemoteDS` HTTP interface as a factory of that interface. A custom annotation with `@DataSource`
+ends in `DS` and supplies the suffix for the class that uses it.
+
+## Layerless definitions
+
+`@Single` registers a shared instance in Koin and `@Factory` creates one per resolution. Both support
+classes and top-level functions. On classes you can bind supertypes with `binds`. On functions, the
+return type determines the registered type. The remote data source injects this named registration with `@Named`.
+
+```kotlin
+class Request(
+    val path: String,
+)
+
+@Factory(name = "products")
+fun request(): Request = Request(path = "products")
+
+@RemoteDS
+class ProductRemoteDS(
+    @Named(value = "products") private val request: Request,
+)
+```
+
+The generator requests parameters by name. A nullable parameter uses `getOrNull()` and `@Named` adds
+the qualifier to the request. The generator omits parameters with default values.
+
+Continue with [Networking](/kore/guides/networking/) to see how Kore registers `NotesRemoteDS`.

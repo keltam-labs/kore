@@ -1,13 +1,5 @@
 ---
-/**
- * <StepFiles step="02-viewmodel" />
- *
- * Árbol de archivos del paso. Marca los cambios respecto del paso anterior.
- *
- * Props:
- * - step: string            directorio del paso.
- * - title?: string          título (por defecto, "Archivos del proyecto").
- */
+import { ui } from '../lib/ui';
 import { escapeHtml } from '../lib/html';
 import { listFiles, previousStep, readFile, readFileOptional } from '../lib/tutorial';
 
@@ -16,7 +8,8 @@ interface Props {
 	title?: string;
 }
 
-const { step, title = 'Archivos del proyecto' } = Astro.props;
+const t = ui(Astro.currentLocale);
+const { step, title = t.files } = Astro.props;
 
 const prev = previousStep(step);
 const files = listFiles(step);
@@ -70,9 +63,9 @@ function hasChange(node: Node): boolean {
 }
 
 const labels: Record<Status, string> = {
-	new: 'nuevo',
-	changed: 'cambia',
-	removed: 'se quita',
+	new: t.newFile,
+	changed: t.changedFile,
+	removed: t.removedFile,
 	same: '',
 };
 
@@ -92,7 +85,7 @@ function render(children: Map<string, Node>): string {
 		} else {
 			const badges: string[] = [];
 			if (n.status && n.status !== 'same')
-				badges.push(`<span class="kore-badge kore-badge-${n.status}">${labels[n.status]}</span>`);
+				badges.push(`<span class="kore-badge kore-badge-${n.status}">${escapeHtml(labels[n.status])}</span>`);
 			html += `<li class="kore-file" data-status="${n.status}"><span class="kore-icon kore-icon-file" aria-hidden="true"></span><span class="kore-name">${escapeHtml(n.name)}</span>${badges.join('')}</li>`;
 		}
 	}
@@ -109,9 +102,9 @@ const counts = {
 };
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const summary = [
-	plural(counts.new, 'nuevo', 'nuevos'),
-	plural(counts.changed, 'cambia', 'cambian'),
-	...(counts.removed ? [plural(counts.removed, 'se quita', 'se quitan')] : []),
+	plural(counts.new, t.newFile, t.newFiles),
+	plural(counts.changed, t.changedFile, t.changedFiles),
+	...(counts.removed ? [plural(counts.removed, t.removedFile, t.removedFiles)] : []),
 ].join(', ');
 const tree = render(root.children!);
 ---
@@ -126,10 +119,10 @@ const tree = render(root.children!);
 		{
 			prev ? (
 				<span>
-					Respecto de <code>{prev}</code>: {summary}.
+					{t.compared} <code>{prev}</code>: {summary}.
 				</span>
 			) : (
-				<span>Primer paso: todo es nuevo.</span>
+				<span>{t.firstStep}</span>
 			)
 		}
 	</div>
