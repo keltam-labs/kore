@@ -64,6 +64,7 @@ type generator struct {
 	plan
 	cfg          config
 	next         []string
+	warnings     []string
 	themeProject string
 }
 
@@ -191,6 +192,7 @@ func initProject(o options, cwd string) (generator, error) {
 	g.module(app, "app", m)
 	g.kotlin(app, "commonMain", "App", "app", m)
 	g.kotlin(app, "desktopMain", "Main", "desktop", m)
+	g.kotlin(app, "androidHostTest", "AndroidAppTest", "android-app-test", m)
 	g.kotlin(app, "desktopTest", "AppTest", "app-test", m)
 	g.kotlin(app, "iosMain", "MainViewController", "ios", m)
 	g.kotlin(app+"/androidApp", "main", "MainActivity", "android", m)
@@ -413,9 +415,100 @@ func newComponent(o options, cwd string) (generator, error) {
 func (g *generator) module(dir, layer string, m model) {
 	m.Layer = layer
 	g.render(dir+"/build.gradle.kts", "module", m)
+	if layer == "ui" {
+		g.ensureDesktopTest(dir)
+	}
 	if m.Web && slices.Contains([]string{"app", "data", "network", "ui"}, layer) {
 		g.copy(dir+"/karma.config.d/import-meta.js", "project/karma.js", 0644)
 	}
+}
+
+// Los módulos UI de la CLI anterior ya tienen los alias del catálogo, pero solo la app usa ui-test.
+func (g *generator) ensureDesktopTest(dir string) {
+	build := dir + "/build.gradle.kts"
+	entry := g.editable(build, "las dependencias de desktopTest")
+	if entry == nil {
+		return
+	}
+	original := string(entry.data)
+	code := projectCode(original, "desktopTest")
+	header := regexp.MustCompile(`(?m)^([ \t]*)(?:getByName\s*\(\s*"desktopTest"\s*\)|desktopTest)\s*\.\s*dependencies\s*\{`)
+	blocks := header.FindAllStringSubmatchIndex(code, -1)
+	var desktop strings.Builder
+	invalid := false
+	for _, match := range blocks {
+		end := blockEnd(code, match[1])
+		if end < 0 {
+			invalid = true
+			break
+		}
+		desktop.WriteString(code[match[1]:end])
+		desktop.WriteByte('\n')
+	}
+	var missing []string
+	for _, dep := range []string{"compose.desktop.currentOs", "libs.compose.ui.test", "libs.kotlin.test.junit"} {
+		call := regexp.MustCompile(`\bimplementation\s*\(\s*` + regexp.QuoteMeta(dep) + `\s*\)`)
+		if !call.MatchString(desktop.String()) {
+			missing = append(missing, "implementation("+dep+")")
+		}
+	}
+	if len(missing) == 0 {
+		return
+	}
+	lines := strings.Split(original, "\n")
+	newline := "\n"
+	if strings.Contains(original, "\r\n") {
+		newline = "\r\n"
+	}
+	warn := func() {
+		g.warnings = append(g.warnings, fmt.Sprintf(
+			"No se pudo identificar un bloque seguro en %s. Agrega a mano en desktopTest.dependencies: %s",
+			build, strings.Join(missing, ", ")))
+	}
+	if invalid || len(blocks) > 1 {
+		warn()
+		return
+	}
+	dependencies := func(indent string) string {
+		prefix := newline + indent + "    "
+		return prefix + strings.Join(missing, prefix)
+	}
+	if len(blocks) == 0 {
+		line, indent, ok := commonTestLine(original)
+		// No insertar antes de una línea que empieza dentro de un comentario.
+		if !ok || !strings.HasPrefix(lines[line], indent) {
+			warn()
+			return
+		}
+		lines[line] = indent + `getByName("desktopTest").dependencies {` + dependencies(indent) +
+			newline + indent + "}" + newline + lines[line]
+	} else {
+		match := blocks[0]
+		line := strings.Count(code[:match[1]], "\n")
+		indent := code[match[2]:match[3]]
+		before, after, _ := strings.Cut(lines[line], "{")
+		if strings.TrimSpace(after) != "" {
+			after = newline + indent + "    " + strings.TrimLeft(after, " \t")
+		}
+		lines[line] = before + "{" + dependencies(indent) + after
+	}
+	entry.data = []byte(strings.Join(lines, "\n"))
+	g.changes[build] = entry
+}
+
+// La línea del source set completo permite insertar un bloque hermano aunque dependencies
+// esté anidado. Los comentarios enmascarados pueden ocupar más bytes en el original.
+func commonTestLine(original string) (int, string, bool) {
+	code := projectCode(original, "commonTest")
+	header := regexp.MustCompile(`(?m)^([ \t]*)(?:val\s+commonTest\s+by\s+getting|(?:commonTest|getByName\s*\(\s*"commonTest"\s*\))(?:\s*\.\s*dependencies)?)\s*\{`)
+	matches := header.FindAllStringSubmatchIndex(code, -1)
+	if len(matches) != 1 || blockEnd(code, matches[0][1]) < 0 {
+		return 0, "", false
+	}
+	match := matches[0]
+	line := strings.Count(code[:match[0]], "\n")
+	indent := code[match[2]:match[3]]
+	return line, indent, true
 }
 
 func (g *generator) checkNewFeature(name string) error {
@@ -510,6 +603,7 @@ func (g *generator) screen(m model) {
 	}
 
 	dir := "features/" + m.Feature + "/ui"
+	g.ensureDesktopTest(dir)
 	if m.Theme == "" {
 		m.Theme = materialTheme
 	} else {
@@ -520,6 +614,7 @@ func (g *generator) screen(m model) {
 	g.kotlin(dir, "commonMain", m.Name+"ViewModel", "viewmodel", m)
 	g.kotlin(dir, "commonMain", m.Name+"Contract", "contract", m)
 	g.test(m, m.Name+"ViewModel", "viewmodel-test")
+	g.kotlin(dir, "desktopTest", m.Name+"ScreenTest", "screen-test", m)
 
 	route := m
 	route.Package = m.BasePackage + ".navigation.routes." + featurePackageName(m.Feature)
@@ -677,6 +772,7 @@ func (g *generator) repository(m model) {
 	m.Package += ".repository"
 	g.kotlin(dir+"/data", "commonMain", m.Name+"RepositoryImpl", "repository-impl", m)
 	g.test(m, m.Name+"RepositoryImpl", "repository-test")
+	g.test(m, m.Name+"RepositoryIntegration", "repository-integration-test")
 }
 
 var legacyKtorfit = regexp.MustCompile(`(?m)//[ \t]*kore:ktorfit\b|\bktorfit[ \t]*\([ \t]*\)`)
@@ -707,5 +803,10 @@ func (g *generator) api(m model) {
 	m.Package += ".api"
 	g.kotlin(dir, "commonMain", m.Name+"Dto", "dto", m)
 	m.Name += "RemoteDS"
-	g.component(m, "api")
+	g.kotlin(dir, "commonMain", m.Name, "api", m)
+	g.apiTest(m)
+}
+
+func (g *generator) apiTest(m model) {
+	g.test(m, m.Name+"Integration", "api-integration-test")
 }

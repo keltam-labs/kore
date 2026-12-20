@@ -1,0 +1,82 @@
+package {{.Package}}
+
+{{$model := apiBase .Name -}}
+{{$collision := eq $model "NetworkError" "Output" "HttpHeaders" "HttpMethod" "HttpStatusCode" "Test" -}}
+import com.keltam.kore.networking.NetworkError
+import com.keltam.kore.output.Output
+import com.keltam.kore.test.fakeHttpClient
+import {{.FeaturePackage}}.domain.model.{{$model}}{{if $collision}} as DomainModel{{end}}
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.encodedPath
+import io.ktor.http.headersOf
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+
+class {{.Name}}IntegrationTest {
+    @Test
+    fun `Dado el JSON cuando se consultan los elementos entonces se convierten al dominio`() = runTest {
+        val client = fakeHttpClient { request ->
+            assertEquals(
+                expected = HttpMethod.Get,
+                actual = request.method,
+            )
+            assertEquals(
+                expected = "/items",
+                actual = request.url.encodedPath,
+            )
+            respond(
+                content = """[{"text":"Comprar pan"}]""",
+                headers = headersOf(
+                    name = HttpHeaders.ContentType,
+                    value = "application/json",
+                ),
+            )
+        }
+        try {
+            val remote = {{.Name}}Impl(
+                client = client,
+                errorMapper = null,
+            )
+            val item = {{if $collision}}DomainModel{{else}}{{$model}}{{end}}(text = "Comprar pan")
+            assertEquals(
+                expected = Output.Success(data = listOf(element = item)),
+                actual = remote.items(),
+            )
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    fun `Dado un rechazo HTTP cuando se consultan los elementos entonces se conserva el codigo`() = runTest {
+        val client = fakeHttpClient {
+            respond(
+                content = "",
+                status = HttpStatusCode.BadRequest,
+            )
+        }
+        try {
+            val remote = {{.Name}}Impl(
+                client = client,
+                errorMapper = null,
+            )
+
+            val result = remote.items()
+
+            val error = assertIs<NetworkError.Http>(
+                value = assertIs<Output.Failure<NetworkError>>(value = result).error,
+            )
+            assertEquals(
+                expected = 400,
+                actual = error.code,
+            )
+        } finally {
+            client.close()
+        }
+    }
+}

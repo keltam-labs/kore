@@ -16,6 +16,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavHostController
@@ -37,6 +38,14 @@ import com.keltam.kore.sample.notes.ErrorNotice
 import com.keltam.kore.sample.notes.NotesRoute
 import com.keltam.kore.sample.notes.NotesShell
 import org.koin.compose.viewmodel.koinViewModel
+
+internal object AppTags {
+    const val HOME = "app.home"
+
+    const val ABOUT = "app.about"
+
+    const val DISMISS = "app.dismiss"
+}
 
 /**
  * La raíz de la UI: el tema, los substates globales (el diálogo de [ErrorNotice], que cualquier pantalla puede
@@ -65,7 +74,9 @@ internal fun App(
                         Text(text = notice.message)
                         TextButton(
                             onClick = ::dismiss,
-                            modifier = Modifier.align(alignment = Alignment.End),
+                            modifier = Modifier
+                                .align(alignment = Alignment.End)
+                                .testTag(tag = AppTags.DISMISS),
                         ) {
                             Text(text = "Entendido")
                         }
@@ -101,10 +112,16 @@ internal fun NotesSidebar(
             tonalElevation = 3.dp,
         ) {
             Column(modifier = Modifier.padding(all = 12.dp)) {
-                TextButton(onClick = { viewModel.execUiIntent(intent = NotesMenuIntent.OpenNotes) }) {
+                TextButton(
+                    onClick = { viewModel.execUiIntent(intent = NotesMenuIntent.OpenNotes) },
+                    modifier = Modifier.testTag(tag = AppTags.HOME),
+                ) {
                     Text(text = "Inicio")
                 }
-                TextButton(onClick = { viewModel.execUiIntent(intent = NotesMenuIntent.OpenAbout) }) {
+                TextButton(
+                    onClick = { viewModel.execUiIntent(intent = NotesMenuIntent.OpenAbout) },
+                    modifier = Modifier.testTag(tag = AppTags.ABOUT),
+                ) {
                     Text(text = "Acerca de")
                 }
             }

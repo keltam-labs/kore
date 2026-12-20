@@ -1,0 +1,58 @@
+@file:OptIn(ExperimentalTestApi::class)
+
+package {{.Package}}
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+{{if .Example}}import androidx.compose.ui.test.performTextInput
+{{end}}import androidx.compose.ui.test.v2.runComposeUiTest
+{{if .Example}}import {{.FeaturePackage}}.domain.repository.NotesRepository
+import dev.mokkery.answering.calls
+import dev.mokkery.everySuspend
+import dev.mokkery.mock
+import dev.mokkery.verifySuspend
+{{end}}import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.module
+import kotlin.test.AfterTest
+import kotlin.test.Test
+
+class {{.Name}}ScreenTest {
+    @AfterTest
+    fun cerrarKoin() {
+        stopKoin()
+    }
+
+    @Test
+    {{if .Example}}fun `Dada una nota cuando se escribe y agrega otra entonces se guarda el texto`() = runComposeUiTest {
+        val repository = mock<NotesRepository>()
+        val notes = mutableListOf<String>()
+        everySuspend { repository.list() } calls { listOf(element = "Comprar pan") + notes }
+        everySuspend { repository.add(text = "Regar") } calls { notes += "Regar" }
+    {{else}}fun `Dado el contador cuando se pulsa incrementar entonces muestra uno`() = runComposeUiTest {
+    {{end}}    val vm = {{lowerFirst .Name}}ViewModel({{if .Example}}repository = repository{{end}})
+        startKoin { modules(modules = module { viewModel { vm } }) }
+        setContent {
+            {{.Name}}Screen()
+        }
+{{if .Example}}        waitUntil(timeoutMillis = 5_000) { vm.uiState.notes.isNotEmpty() }
+        onNodeWithText(text = "Comprar pan").assertIsDisplayed()
+
+        onNodeWithTag(testTag = NotesTags.DRAFT).performTextInput(text = "Regar")
+        waitUntil(timeoutMillis = 5_000) { vm.uiState.draft == "Regar" }
+        onNodeWithTag(testTag = NotesTags.ADD).performClick()
+
+        waitUntil(timeoutMillis = 5_000) { vm.uiState.draft.isEmpty() }
+        onNodeWithText(text = "Regar").assertIsDisplayed()
+        verifySuspend { repository.add(text = "Regar") }
+{{else}}
+        onNodeWithTag(testTag = {{.Name}}Tags.INCREMENT).performClick()
+
+        waitUntil(timeoutMillis = 5_000) { vm.uiState.count == 1 }
+        onNodeWithText(text = "Contador: 1").assertIsDisplayed()
+{{end}}    }
+}

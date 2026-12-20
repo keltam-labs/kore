@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.keltam.kore.KoreScreen
 import com.keltam.kore.compose.BottomSheetUiSubstate
@@ -34,10 +35,10 @@ import com.keltam.kore.compose.disableUiSubstate
 import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.isLoading
 import com.keltam.kore.compose.uiState
-import com.keltam.kore.navigation.KoreNavHost
 
-@Composable
-fun TasksApp() = KoreNavHost(start = TasksRoute)
+internal object TasksTags {
+    const val REFRESH = "tasks.refresh"
+}
 
 @KoreScreen(
     route = TasksRoute::class,
@@ -62,7 +63,10 @@ internal fun TasksScreen() = Stateful<TasksViewModel> {
         modifier = Modifier.padding(all = 16.dp),
         verticalArrangement = Arrangement.spacedBy(space = 12.dp),
     ) {
-        Button(onClick = { execUiIntent(intent = TasksIntent.OpenRefresh) }) {
+        Button(
+            onClick = { execUiIntent(intent = TasksIntent.OpenRefresh) },
+            modifier = Modifier.testTag(tag = TasksTags.REFRESH),
+        ) {
             Text(text = "Abrir sincronización")
         }
         if (loading) {
@@ -164,25 +168,6 @@ internal fun TasksScreen() = Stateful<TasksViewModel> {
                     }
                 }
             }
-        }
-    }
-}
-
-@KoreScreen(
-    route = RefreshRoute::class,
-    deepLink = KoreScreen.NO_LINK,
-)
-@Composable
-internal fun RefreshScreen() = Stateful<RefreshViewModel> {
-    Column(
-        modifier = Modifier.padding(all = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(space = 12.dp),
-    ) {
-        Button(onClick = { execUiIntent(intent = RefreshIntent.Request) }) {
-            Text(text = "Recargar tareas")
-        }
-        Button(onClick = { execUiIntent(intent = RefreshIntent.Back) }) {
-            Text(text = "Volver a tareas")
         }
     }
 }

@@ -107,9 +107,12 @@ infracción. El [plugin](/kore/referencia/plugin/) permite elegir `Strict` (fall
 | Caso de uso | En `domain/commonTest`, llama a `invoke` con una entrada y comprueba el resultado y las llamadas al repositorio mockeado. |
 | Mapper | En `data/commonTest`, sin mocks, transforma un DTO y comprueba el modelo de dominio. |
 | Repositorio | En `data/commonTest`, conecta el repositorio real con mocks de sus fuentes y comprueba el resultado a través de su contrato de dominio. |
-| API | En `data/commonTest`, prueba la implementación generada con `fakeHttpClient` para comprobar método, ruta y decodificación. |
+| Integración | En `data/commonTest`, prueba la capa de datos real desde el repositorio (`<X>RepositoryIntegrationTest`) o, si no hay repositorio, desde la fuente remota generada y su mapper (`<X>RemoteDSIntegrationTest`). Usa `fakeHttpClient` para simular el servidor y una base en memoria cuando corresponda. |
 | DI | Carga los módulos de Koin del escenario y resuelve los contratos, casos de uso o ViewModels que conecta el registro generado. |
-| UI | En `desktopTest`, usa `runComposeUiTest` para comprobar lo que muestra la pantalla y las interacciones. |
+| UI | En `ui/desktopTest`, `<X>ScreenTest` monta la pantalla y el ViewModel reales con `runComposeUiTest`, Koin y repositorios de Mokkery. Usa `<X>Tags` junto a la Screen. |
+| UI de Android | En `apps/main/src/androidHostTest`, Robolectric comprueba la raíz, los recursos y la configuración. |
+
+Consulta los [ejemplos y comandos de los tres niveles](/kore/guias/pruebas/).
 
 En `fixture`, crea funciones con valores por defecto para construir modelos y sobrescribe solo los datos del escenario. Crea los mocks con Mokkery en el test. Nombra los tests con backticks,
 en español, con ASCII y sin guiones bajos, por ejemplo

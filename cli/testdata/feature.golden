@@ -190,6 +190,11 @@ kotlin {
             implementation(libs.compose.ui.tooling.preview)
             implementation(libs.kotlinx.serialization.json)
         }
+        getByName("desktopTest").dependencies {
+            implementation(compose.desktop.currentOs)
+            implementation(libs.compose.ui.test)
+            implementation(libs.kotlin.test.junit)
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             // kore:test-dependencies
@@ -197,7 +202,8 @@ kotlin {
     }
 }
 
-// Los tests de este módulo no usan el entorno de pruebas de UI de Compose.
+// Los tests de UI de Compose corren en escritorio.
+
 tasks.matching { it.name.startsWith(prefix = "checkComposeUiTestConfiguration") }.configureEach { enabled = false }
 === features/mi-perfil/ui/karma.config.d/import-meta.js ===
 // kotlinx-io, que llega con Ktor, lee `import.meta` en su código de Node. En el navegador ese código no corre, pero
@@ -245,7 +251,10 @@ kotlin {
         minSdk = libs.versions.android.minSdk
             .get()
             .toInt()
-        withHostTest {}
+        androidResources.enable = true
+        withHostTest {
+            isIncludeAndroidResources = true
+        }
     }
     if (iosEnabled) {
         listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
@@ -291,6 +300,11 @@ kotlin {
         getByName("desktopMain").dependencies {
             implementation(compose.desktop.currentOs)
         }
+        getByName("androidHostTest").dependencies {
+            implementation(libs.kotlin.test.junit)
+            implementation(libs.robolectric)
+            implementation(libs.androidx.activity.compose)
+        }
         getByName("desktopTest").dependencies {
             implementation(libs.compose.ui.test)
             implementation(libs.kotlin.test.junit)
@@ -304,7 +318,8 @@ compose.desktop {
     }
 }
 
-// Los tests de UI de la app corren solo en escritorio.
+// Los tests de UI de Compose corren en escritorio.
+
 tasks.matching { it.name.startsWith(prefix = "checkComposeUiTestConfiguration") }.configureEach { enabled = false }
 === settings.gradle.kts ===
 pluginManagement {

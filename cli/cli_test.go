@@ -382,7 +382,7 @@ func TestGeneratedRemoteSourceUsesNetworking(t *testing.T) {
 			t.Fatalf("se esperaba una sola llamada a %s en data", call)
 		}
 	}
-	const test = "features/notes/data/src/commonTest/kotlin/com/ejemplo/notas/features/notes/data/api/CatalogoRemoteDSTest.kt"
+	const test = "features/notes/data/src/commonTest/kotlin/com/ejemplo/notas/features/notes/data/api/CatalogoRemoteDSIntegrationTest.kt"
 	original := read(t, root, test)
 	if err := os.Remove(filepath.Join(root, test)); err != nil {
 		t.Fatal(err)
@@ -832,7 +832,7 @@ func TestAPIReusesNetworkingAndFixture(t *testing.T) {
 	}
 	invoke(t, root, "new", "feature", "perfil")
 	next = invoke(t, root, "new", "repository", "notes", "Usuarios")
-	if len(next.Modified) != 0 || len(next.Created) != 4 {
+	if len(next.Modified) != 0 || len(next.Created) != 5 {
 		t.Fatalf("el segundo repositorio reconfiguró fixture: %v", next)
 	}
 }
@@ -1010,6 +1010,7 @@ func checkScreenGraph(t *testing.T, root string, result report, graph string) {
 func TestScreenImportCollisions(t *testing.T) {
 	root := tempProject(t)
 	initForTest(t, root)
+	invoke(t, root, "new", "graph", "DetalleTags")
 	put(t, root, routes+"/src/commonMain/kotlin/Claves.kt", `package ejemplo.nav
 
 object Button : KoreGraph()
@@ -1025,6 +1026,11 @@ object Paneles {
 		name, graph, shell string
 		expected           []string
 	}{
+		{"Detalle", "DetalleTags", "", []string{
+			"import com.ejemplo.notas.navigation.routes.DetalleTags as DetalleTagsGraph\n",
+			"graph = DetalleTagsGraph::class,",
+			"object DetalleTags {",
+		}},
 		{"Contrato", "UiIntent", "", []string{
 			"import ejemplo.nav.UiIntent as UiIntentGraph\n",
 			"ContratoUiIntent as UiIntent\n",
@@ -1255,6 +1261,139 @@ func TestRepositoryStoreNamesInEitherOrder(t *testing.T) {
 					if !strings.Contains(source, want) {
 						t.Errorf("falta %q en %sRepositoryImpl", want, name)
 					}
+				}
+			}
+		})
+	}
+}
+
+func TestScreenAddsDesktopTestsToPreviousUIOnce(t *testing.T) {
+	root := tempProject(t)
+	initForTest(t, root)
+	const build = "features/notes/ui/build.gradle.kts"
+	original := string(read(t, root, build))
+	start := strings.Index(original, `        getByName("desktopTest").dependencies {`)
+	end := strings.Index(original, "        commonTest.dependencies {")
+	if start < 0 || start >= end {
+		t.Fatal("falta el bloque de pruebas de escritorio")
+	}
+	put(t, root, build, original[:start]+original[end:])
+	for _, name := range []string{"Detalle", "Historial"} {
+		invoke(t, root, "new", "screen", "notes", name)
+		if string(read(t, root, build)) != original {
+			t.Fatal("new screen debe restaurar las dependencias de escritorio una sola vez")
+		}
+	}
+}
+
+func TestScreenCompletesDesktopDependencies(t *testing.T) {
+	const build = "features/notes/ui/build.gradle.kts"
+	const header = `        getByName("desktopTest").dependencies {`
+	for _, test := range []struct{ name, block string }{
+		{"otro source set", ""},
+		{"bloque parcial", header + "\n            implementation(libs.compose.ui.test)\n        }\n"},
+		{"bloque en una línea", header + " implementation(libs.kotlin.test.junit) }\n"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root)
+			original := string(read(t, root, build))
+			start := strings.Index(original, header)
+			end := strings.Index(original, "        commonTest.dependencies {")
+			other := strings.Replace(original[end:], "commonTest.dependencies {", "commonTest.dependencies {\n            implementation(libs.compose.ui.test)", 1)
+			put(t, root, build, original[:start]+test.block+other)
+			for _, name := range []string{"Detalle", "Historial"} {
+				invoke(t, root, "new", "screen", "notes", name)
+				result := string(read(t, root, build))
+				if !strings.HasSuffix(result, other) || strings.Count(result, header) != 1 {
+					t.Fatal("se modificó otro source set o se duplicó desktopTest")
+				}
+				desktop := strings.TrimSuffix(result, other)[start:]
+				for _, dep := range []string{"compose.desktop.currentOs", "libs.compose.ui.test", "libs.kotlin.test.junit"} {
+					if strings.Count(desktop, "implementation("+dep+")") != 1 {
+						t.Fatalf("se esperaba una sola dependencia %s en %s", dep, desktop)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestAPIAndRepositoryHaveIndependentNames(t *testing.T) {
+	for _, first := range []bool{true, false} {
+		root := tempProject(t)
+		initForTest(t, root)
+		if first {
+			invoke(t, root, "new", "api", "notes", "Catalogo")
+		}
+		invoke(t, root, "new", "repository", "notes", "CatalogoApi")
+		if !first {
+			invoke(t, root, "new", "api", "notes", "Catalogo")
+		}
+	}
+}
+
+func TestAPIIntegrationImportCollisions(t *testing.T) {
+	for _, name := range []string{"NetworkError", "HttpMethod", "HttpStatusCode"} {
+		t.Run(name, func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root)
+			invoke(t, root, "new", "api", "notes", name)
+			file := "features/notes/data/src/commonTest/kotlin/com/ejemplo/notas/features/notes/data/api/" + name + "RemoteDSIntegrationTest.kt"
+			body := string(read(t, root, file))
+			for _, want := range []string{
+				"import com.ejemplo.notas.features.notes.domain.model." + name + " as DomainModel\n",
+				"import com.keltam.kore.networking.NetworkError\n",
+				"import io.ktor.http.HttpMethod\n",
+				"import io.ktor.http.HttpStatusCode\n",
+				`val item = DomainModel(text = "Comprar pan")`,
+			} {
+				if !strings.Contains(body, want) {
+					t.Errorf("falta %q en %s", want, file)
+				}
+			}
+		})
+	}
+}
+
+func TestScreenDesktopTestAnchor(t *testing.T) {
+	const build = "features/notes/ui/build.gradle.kts"
+	const comment = "        /* comparación\n        commonTest.dependencies {\n        }\n        */\n"
+	for _, tc := range []struct {
+		name, block string
+		warn        bool
+	}{
+		{"directo", "commonTest.dependencies { }", false},
+		{"anidado", "commonTest { dependencies { } }", false},
+		{"delegado", "val commonTest by getting { dependencies { } }", false},
+		{"por nombre", `getByName("commonTest").dependencies { }`, false},
+		{"solo comentario", "", true},
+		{"ambiguo", "commonTest.dependencies { }\n        commonTest { }", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := tempProject(t)
+			initForTest(t, root)
+			original := string(read(t, root, build))
+			start := strings.Index(original, `        getByName("desktopTest").dependencies {`)
+			end := strings.Index(original, "        commonTest.dependencies {")
+			prefix := original[:start] + comment
+			suffix := "        " + tc.block + "\n    }\n}\n"
+			before := prefix + suffix
+			put(t, root, build, before)
+			for _, name := range []string{"Detalle", "Historial"} {
+				result := invoke(t, root, "new", "screen", "notes", name)
+				got := string(read(t, root, build))
+				if tc.warn {
+					if got != before || len(result.Warnings) != 1 || !strings.Contains(snapshot(t, root, result.Created), "class "+name+"ScreenTest") {
+						t.Fatalf("se esperaba generar la pantalla con aviso sin editar el build: %v", result)
+					}
+					for _, want := range []string{build, "desktopTest", "compose.desktop.currentOs", "libs.compose.ui.test", "libs.kotlin.test.junit"} {
+						if !strings.Contains(result.Warnings[0], want) {
+							t.Errorf("falta %s en el aviso", want)
+						}
+					}
+				} else if got != prefix+original[start:end]+suffix || len(result.Warnings) != 0 {
+					t.Fatalf("inserción inesperada con %q: %s", tc.block, got)
 				}
 			}
 		})

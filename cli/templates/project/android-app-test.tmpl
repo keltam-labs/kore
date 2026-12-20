@@ -1,0 +1,51 @@
+package {{.BasePackage}}
+
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalConfiguration
+import org.junit.runner.RunWith
+import org.koin.core.context.stopKoin
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@RunWith(value = RobolectricTestRunner::class)
+@Config(
+    // Robolectric 4.17 admite el SDK 35 con Java 17 del CI. El SDK 36 requiere Java 21.
+    sdk = [35],
+    qualifiers = "es-rPE",
+)
+class AndroidAppTest {
+    @AfterTest
+    fun cerrarKoin() {
+        stopKoin()
+    }
+
+    @Test
+    fun `Dada la configuracion de Android cuando arranca la app entonces recibe el idioma de los recursos`() {
+        startKore()
+        Robolectric.buildActivity(ComponentActivity::class.java).use { controller ->
+            val activity = controller
+                .create()
+                .start()
+                .resume()
+                .get()
+            var language: String? = null
+            activity.setContent {
+                val locale = LocalConfiguration.current.locales[0]
+                App()
+                SideEffect { language = locale.language }
+            }
+            controller.visible()
+
+            assertEquals(
+                expected = "es",
+                actual = language,
+            )
+        }
+    }
+}

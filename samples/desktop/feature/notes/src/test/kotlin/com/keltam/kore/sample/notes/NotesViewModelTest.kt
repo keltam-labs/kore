@@ -48,27 +48,10 @@ class NotesViewModelTest {
         return repository
     }
 
-    private fun viewModel(repository: NotesRepository) = NotesViewModel(
-        savedStateHandle = SavedStateHandle(),
-        addNote = AddNoteUC(
-            repository = repository,
-            lock = NoteAddLock(),
-        ),
-        repository = repository,
-    ).also {
-        viewModel ->
-        viewModel.bindKoreIntents { intent ->
-            dispatchNotesViewModelIntent(
-                viewModel = viewModel,
-                intent = intent,
-            )
-        }
-    }
-
     @Test
     fun givenRepositoryWithNotes_whenInitialization_thenLoadsThem() = runKoreTest {
         val repository = repositoryWithNotes()
-        val viewModel = viewModel(repository = repository)
+        val viewModel = notesViewModel(repository = repository)
 
         viewModel.execUiIntent(intent = NotesUiIntent.Initialization)
         awaitIdle(owner = viewModel)
@@ -89,7 +72,7 @@ class NotesViewModelTest {
         val repository = mock<NotesRepository>()
         val failure = NotesError(cause = IllegalStateException("sin conexión"))
         everySuspend { repository.notes() } returns Output.Failure(error = failure)
-        val viewModel = viewModel(repository = repository)
+        val viewModel = notesViewModel(repository = repository)
 
         viewModel.execUiIntent(intent = NotesUiIntent.Initialization)
         awaitIdle(owner = viewModel)
@@ -124,7 +107,7 @@ class NotesViewModelTest {
             everySuspend { repository.notes() } calls {
                 Output.Success(data = requests.next().await())
             }
-            val viewModel = viewModel(repository = repository)
+            val viewModel = notesViewModel(repository = repository)
 
             viewModel.execUiIntent(intent = NotesUiIntent.Initialization)
             runCurrent()
@@ -182,7 +165,7 @@ class NotesViewModelTest {
             }
             Output.Success(data = retry.await())
         }
-        val viewModel = viewModel(repository = repository)
+        val viewModel = notesViewModel(repository = repository)
 
         viewModel.execUiIntent(intent = NotesUiIntent.Initialization)
         advanceTimeBy(delayTime = 100.milliseconds)
@@ -226,7 +209,7 @@ class NotesViewModelTest {
             text = " Regar las plantas ",
         )
         everySuspend { repository.add(text = saved.text) } returns Output.Success(data = saved)
-        val viewModel = viewModel(repository = repository)
+        val viewModel = notesViewModel(repository = repository)
         viewModel.execUiIntent(intent = NotesUiIntent.Initialization)
         awaitIdle(owner = viewModel)
         viewModel.execUiIntent(intent = NotesUiIntent.UpdateDraft(text = " Regar las plantas "))
@@ -260,7 +243,7 @@ class NotesViewModelTest {
             delay(duration = 1.seconds)
             Output.Success(data = saved)
         }
-        val viewModel = viewModel(repository = repository)
+        val viewModel = notesViewModel(repository = repository)
         viewModel.execUiIntent(intent = NotesUiIntent.Initialization)
         awaitIdle(owner = viewModel)
         viewModel.execUiIntent(intent = NotesUiIntent.UpdateDraft(text = "Regar las plantas"))
@@ -284,7 +267,7 @@ class NotesViewModelTest {
     @Test
     fun givenDuplicateDraft_whenAdd_thenShowsErrorAndKeepsDraft() = runKoreTest {
         val repository = repositoryWithNotes()
-        val viewModel = viewModel(repository = repository)
+        val viewModel = notesViewModel(repository = repository)
         val draft = "  comprar PAN  "
         viewModel.execUiIntent(intent = NotesUiIntent.Initialization)
         awaitIdle(owner = viewModel)
@@ -314,7 +297,7 @@ class NotesViewModelTest {
 
     @Test
     fun givenFilter_whenTyping_thenAppliesItOnlyAfterTheDebounce() = runKoreTest {
-        val viewModel = viewModel(repository = repositoryWithNotes())
+        val viewModel = notesViewModel(repository = repositoryWithNotes())
         viewModel.execUiIntent(intent = NotesUiIntent.Initialization)
         awaitIdle(owner = viewModel)
 
@@ -341,7 +324,7 @@ class NotesViewModelTest {
     fun givenConfirmDelete_whenConfirmed_thenRemovesNoteAndClosesDialog() = runKoreTest {
         val repository = repositoryWithNotes()
         everySuspend { repository.delete(id = 1) } returns Output.Success(data = Unit)
-        val viewModel = viewModel(repository = repository)
+        val viewModel = notesViewModel(repository = repository)
         viewModel.execUiIntent(intent = NotesUiIntent.Initialization)
         viewModel.execUiIntent(
             intent = NotesUiIntent.RequestDelete(
@@ -390,7 +373,7 @@ class NotesViewModelTest {
     @Test
     fun givenNotesChangedSignal_whenSent_thenReloads() = runKoreTest {
         val repository = repositoryWithNotes()
-        val viewModel = viewModel(repository = repository)
+        val viewModel = notesViewModel(repository = repository)
         viewModel.execUiIntent(intent = NotesUiIntent.Initialization)
         awaitIdle(owner = viewModel)
 
@@ -412,7 +395,7 @@ class NotesViewModelTest {
 
     @Test
     fun `abre Acerca de con una orden de navegación`() = runKoreTest {
-        val viewModel = viewModel(repository = mock<NotesRepository>())
+        val viewModel = notesViewModel(repository = mock<NotesRepository>())
         val navigation = collectNavigation(viewModel = viewModel)
 
         viewModel.execUiIntent(intent = NotesUiIntent.OpenAbout)
@@ -420,5 +403,22 @@ class NotesViewModelTest {
 
         navigation.assertNavigated(route = AboutRoute)
         navigation.assertNoNavigation()
+    }
+}
+
+internal fun notesViewModel(repository: NotesRepository) = NotesViewModel(
+    savedStateHandle = SavedStateHandle(),
+    addNote = AddNoteUC(
+        repository = repository,
+        lock = NoteAddLock(),
+    ),
+    repository = repository,
+).also {
+    viewModel ->
+    viewModel.bindKoreIntents { intent ->
+        dispatchNotesViewModelIntent(
+            viewModel = viewModel,
+            intent = intent,
+        )
     }
 }

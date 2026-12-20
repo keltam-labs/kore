@@ -2,7 +2,7 @@
 
 Esta guía arma una pantalla con Kore de punta a punta: el contrato MVI, el ViewModel, la pantalla de Compose, el
 registro en Koin, las capas y las fuentes remotas HTTP. La configuración de Gradle está en
-[«Usarlo» del README](../README.md#usarlo), los tests en [Testear un ViewModel](testear.md) y las reglas
+[«Usarlo» del README](../README.md#usarlo), los tests en [Pruebas unitarias, de UI y de integración](testear.md) y las reglas
 que el procesador comprueba al compilar en [El procesador](procesador.md).
 
 El [tutorial interactivo de Kore](https://docs.keltam.com/kore/tutorial/) construye una app de tareas en 13 pasos.
@@ -365,7 +365,10 @@ puedes declarar el contrato HTTP directamente en una interfaz:
 @RemoteDS(client = "notes")
 interface NotesRemoteDS {
     @Post("notes")
-    suspend fun add(@Body note: NewNoteDto): NetworkOutput<Note>
+    suspend fun add(
+        @Body
+        note: NewNoteDto,
+    ): NetworkOutput<Note>
 }
 
 @Serializable
@@ -640,7 +643,7 @@ fun givenDraft_whenEdited_thenUpdatesState() = runKoreTest {
 }
 ```
 
-Todo lo demás (la configuración, los efectos, los substates, los errores) está en [Testear un ViewModel](testear.md).
+Todo lo demás (la configuración, los efectos, los substates, los errores) está en [Pruebas unitarias, de UI y de integración](testear.md).
 
 La demo prueba la app con Compose, Koin y el motor simulado en tres suites:
 

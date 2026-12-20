@@ -11,6 +11,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.keltam.kore.KoreScreen
 import com.keltam.kore.ResourceState
@@ -19,11 +20,18 @@ import com.keltam.kore.compose.Stateful
 import com.keltam.kore.compose.UiSubstateIsEnabled
 import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.uiState
-import com.keltam.kore.navigation.Guarded
+import com.keltam.kore.sample.about.AboutUiIntent as UiIntent
+import com.keltam.kore.sample.about.AboutUiSubstate as UiSubstate
 import com.keltam.kore.sample.notes.AboutRoute
 import com.keltam.kore.sample.notes.NotesGraph
-import com.keltam.kore.sample.notes.ServerAvailable
-import com.keltam.kore.sample.notes.ServerInfoRoute
+
+object AboutTags {
+    const val BACK = "about.back"
+
+    const val DETAILS = "about.details"
+
+    const val RESET = "about.reset"
+}
 
 @KoreScreen(
     route = AboutRoute::class,
@@ -33,7 +41,7 @@ import com.keltam.kore.sample.notes.ServerInfoRoute
 @Composable
 fun AboutScreen() = Stateful<AboutViewModel> {
     val state by uiState()
-    OnInit { execUiIntent(intent = AboutUiIntent.Initialization) }
+    OnInit { execUiIntent(intent = UiIntent.Initialization) }
 
     Column(
         modifier = Modifier
@@ -41,7 +49,10 @@ fun AboutScreen() = Stateful<AboutViewModel> {
             .padding(all = 24.dp),
         verticalArrangement = Arrangement.spacedBy(space = 16.dp),
     ) {
-        TextButton(onClick = { execUiIntent(intent = AboutUiIntent.Back) }) {
+        TextButton(
+            onClick = { execUiIntent(intent = UiIntent.Back) },
+            modifier = Modifier.testTag(tag = AboutTags.BACK),
+        ) {
             Text(text = "← Volver")
         }
         Text(
@@ -58,49 +69,29 @@ fun AboutScreen() = Stateful<AboutViewModel> {
         state.serverInfo?.let {
             Text(text = it)
         }
-        TextButton(onClick = { execUiIntent(intent = AboutUiIntent.OpenServerInfo) }) {
+        TextButton(
+            onClick = { execUiIntent(intent = UiIntent.OpenServerInfo) },
+            modifier = Modifier.testTag(tag = AboutTags.DETAILS),
+        ) {
             Text(text = "Detalles del servidor")
         }
-        Button(onClick = { execUiIntent(intent = AboutUiIntent.ResetNotes) }) {
+        Button(
+            onClick = { execUiIntent(intent = UiIntent.ResetNotes) },
+            modifier = Modifier.testTag(tag = AboutTags.RESET),
+        ) {
             Text(text = "Reiniciar las notas")
         }
-        UiSubstateIsEnabled<AboutUiSubstate.ResetDone> {
+        UiSubstateIsEnabled<UiSubstate.ResetDone> {
             Text(
                 text = "Notas reiniciadas",
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-        UiSubstateIsEnabled<AboutUiSubstate.ResetFailed> {
+        UiSubstateIsEnabled<UiSubstate.ResetFailed> {
             Text(
                 text = "No se pudieron reiniciar las notas",
                 color = MaterialTheme.colorScheme.error,
             )
-        }
-    }
-}
-
-@Guarded(key = ServerAvailable::class)
-@KoreScreen(
-    route = ServerInfoRoute::class,
-    deepLink = "notes/server",
-    graph = NotesGraph::class,
-)
-@Composable
-internal fun ServerInfoScreen() = Stateful<ServerInfoViewModel> {
-    Column(
-        modifier = Modifier.padding(all = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(space = 16.dp),
-    ) {
-        Text(
-            text = "Servidor del ejemplo",
-            style = MaterialTheme.typography.headlineSmall,
-        )
-        Text(text = "El servidor de prueba guarda las notas en memoria y permite reiniciar la lista.")
-        Button(onClick = { execUiIntent(intent = ServerInfoUiIntent.ConfirmServerInfo) }) {
-            Text(text = "Marcar como leído")
-        }
-        TextButton(onClick = { execUiIntent(intent = ServerInfoUiIntent.Back) }) {
-            Text(text = "← Volver")
         }
     }
 }

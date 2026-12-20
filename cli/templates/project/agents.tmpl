@@ -22,6 +22,15 @@
   y comprueba el resultado y las llamadas. Prueba los mappers como funciones puras.
 - En `runKoreTest`, envía intents públicos al ViewModel real, recoge efectos con `collectUiEffects` y comprueba
   el estado tras `awaitIdle` o `awaitCondition`. Verifica las llamadas suspendidas con `verifySuspend`.
+- En `ui/src/desktopTest`, monta la pantalla real y su ViewModel con `runComposeUiTest` y Koin. Usa Mokkery
+  para el repositorio. Comparte con el test unitario una función en `commonTest` que cree el ViewModel
+  y conecte el despacho. Declara `<X>Tags` junto a la pantalla con valores `pantalla.elemento`. Espera el cambio
+  con `waitUntil`, comprueba el contenido y cierra Koin en `@AfterTest`.
+- Reserva `apps/main/src/androidHostTest` para arranque, recursos y configuración con Robolectric.
+- En `data/src/commonTest`, conecta el repositorio y las fuentes reales en `<X>RepositoryIntegrationTest`.
+  Si no hay repositorio, prueba la fuente remota generada y su mapper en `<X>RemoteDSIntegrationTest`.
+  Usa una base en memoria si corresponde y `fakeHttpClient` para el servidor. Comprueba petición, mapeo y errores.
+- Ejecuta los tres niveles con `./gradlew desktopTest testAndroidHostTest`.
 - El plugin `com.keltam.kore` infiere la capa por la ruta Gradle. Conserva los marcadores `// kore:…` para los generadores.
 - Describe cada intent con `@Description` en su clase. Declara intents serializables.
 - Genera la documentación con `kore docs` y versiona `docs/kore` con su manifiesto `.kore-docs.json`.

@@ -7,6 +7,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Agregado
 
+- La CLI genera pruebas de pantalla con Compose y Koin en escritorio, de arranque Android con
+  Robolectric y de integración con almacenes reales en memoria o `fakeHttpClient`. `kore new api`
+  prueba la implementación generada y el mapper en `<X>RemoteDSIntegrationTest`. El CI generado
+  ejecuta los tres niveles.
+
 - El plugin de Kore aplica Mokkery 3.7.0 a los tests de KMP, JVM y Android con Kotlin 2.5.x.
   Con Kotlin integrado de AGP 9, declara `id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false` en la raíz.
   `kore { mocks = false }` lo desactiva por módulo. La CLI genera pruebas con mocks de repositorios y fuentes de datos.

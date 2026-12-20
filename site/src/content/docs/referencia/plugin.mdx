@@ -34,6 +34,10 @@ kore {
 
 La validación de la firma de `@KoreTheme` es estructural y no depende de `designCheck`.
 
+La CLI declara Compose UI Test en `desktopTest` de UI y de la app, y Robolectric en
+`androidHostTest` de la app. Estas dependencias pertenecen al catálogo del proyecto.
+`testing()` expone los helpers de ViewModel y `fakeHttpClient` en tests comunes.
+
 ## Mocks
 
 Kore aplica `dev.mokkery` 3.7.0 por defecto con Kotlin 2.5.x. La regla de Mokkery selecciona los

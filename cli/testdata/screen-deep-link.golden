@@ -1,4 +1,4 @@
-Creados: 5
+Creados: 6
 Modificados: 0
 === features/notes/ui/src/commonMain/kotlin/com/ejemplo/notas/features/notes/ui/detalle/DetalleContract.kt ===
 package com.ejemplo.notas.features.notes.ui.detalle
@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ejemplo.notas.features.notes.ui.detalle.DetalleUiIntent as UiIntent
@@ -46,6 +47,10 @@ import com.keltam.kore.compose.ScreenPreview
 import com.keltam.kore.compose.Stateful
 import com.keltam.kore.compose.execUiIntent
 import com.keltam.kore.compose.uiState
+
+object DetalleTags {
+    const val INCREMENT = "detalle.increment"
+}
 
 @KoreScreen(
     route = DetalleRoute::class,
@@ -66,6 +71,7 @@ fun DetalleScreen() = Stateful<DetalleViewModel> {
             onClick = {
                 execUiIntent(intent = UiIntent.Increment)
             },
+            modifier = Modifier.testTag(tag = DetalleTags.INCREMENT),
         ) {
             Text(text = "Incrementar")
         }
@@ -120,15 +126,7 @@ import kotlin.test.assertEquals
 class DetalleViewModelTest {
     @Test
     fun `Dado un contador cuando se incrementa entonces aumenta uno`() = runKoreTest {
-        val vm = DetalleViewModel(
-            savedStateHandle = SavedStateHandle(),
-        )
-        vm.bindKoreIntents {
-            dispatchDetalleViewModelIntent(
-                viewModel = vm,
-                intent = it,
-            )
-        }
+        val vm = detalleViewModel()
 
         vm.execUiIntent(intent = DetalleUiIntent.Increment)
         awaitIdle(owner = vm)
@@ -137,6 +135,56 @@ class DetalleViewModelTest {
             expected = 1,
             actual = vm.uiState.count,
         )
+    }
+}
+
+internal fun detalleViewModel() = DetalleViewModel(
+    savedStateHandle = SavedStateHandle(),
+).also {
+    viewModel ->
+    viewModel.bindKoreIntents { intent ->
+        dispatchDetalleViewModelIntent(
+            viewModel = viewModel,
+            intent = intent,
+        )
+    }
+}
+=== features/notes/ui/src/desktopTest/kotlin/com/ejemplo/notas/features/notes/ui/detalle/DetalleScreenTest.kt ===
+@file:OptIn(ExperimentalTestApi::class)
+
+package com.ejemplo.notas.features.notes.ui.detalle
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.module
+import kotlin.test.AfterTest
+import kotlin.test.Test
+
+class DetalleScreenTest {
+    @AfterTest
+    fun cerrarKoin() {
+        stopKoin()
+    }
+
+    @Test
+    fun `Dado el contador cuando se pulsa incrementar entonces muestra uno`() = runComposeUiTest {
+        val vm = detalleViewModel()
+        startKoin { modules(modules = module { viewModel { vm } }) }
+        setContent {
+            DetalleScreen()
+        }
+
+        onNodeWithTag(testTag = DetalleTags.INCREMENT).performClick()
+
+        waitUntil(timeoutMillis = 5_000) { vm.uiState.count == 1 }
+        onNodeWithText(text = "Contador: 1").assertIsDisplayed()
     }
 }
 === navigation/routes/src/commonMain/kotlin/com/ejemplo/notas/navigation/routes/notes/DetalleRoute.kt ===

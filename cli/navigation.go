@@ -35,7 +35,7 @@ func (m model) NavigationImports(kind string) (*navigationImports, error) {
 	if kind == "screen" {
 		imports.used["UiIntent"] = true
 		imports.used["UiState"] = true
-		for _, suffix := range []string{"Screen", "ScreenPreview", "ViewModel", "UiIntent", "UiState"} {
+		for _, suffix := range []string{"Screen", "ScreenPreview", "Tags", "ViewModel", "UiIntent", "UiState"} {
 			imports.used[m.Name+suffix] = true
 		}
 	} else {
