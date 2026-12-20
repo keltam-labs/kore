@@ -39,9 +39,7 @@ internal class AwaitingDispatch<I : UiIntent>(
                 error = error,
             )
         }
-        if (timeout <=
-            Duration.ZERO
-        ) {
+        if (timeout <= Duration.ZERO) {
             return@coroutineScope snapshot(
                 error = KoreDispatchTimeoutException(
                     timeout = timeout,

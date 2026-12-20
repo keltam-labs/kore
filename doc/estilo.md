@@ -21,8 +21,13 @@ errorResource(
 )
 ```
 
-Si una llamada de un solo argumento no entra en la línea, se parte como en el caso de varios. El formateador
-conserva los saltos si el autor ya separó el argumento.
+Si una llamada de un solo argumento no entra en la línea, se parte como en el caso de varios. Si cabe, el
+formateador vuelve a unirlo y quita la coma final. Si la firma de una función es larga y el cuerpo de expresión
+cabe en la línea siguiente, puede partir después de `=` para mantener la llamada en una línea.
+
+`kore:short-expression` también une condiciones de `if` y operandos cortos. Cuenta la sangría y el resto de la
+línea. Conserva los comentarios y los bloques de contenido de E13. En una lambda final fuera de un composable
+puede unir el bloque si su única llamada se partió por el argumento nombrado.
 
 Formateador: regla propia `kore:named-argument-wrapping`. Se activa si al menos un argumento es nombrado.
 

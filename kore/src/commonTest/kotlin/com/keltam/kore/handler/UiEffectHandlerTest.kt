@@ -116,8 +116,7 @@ class UiEffectHandlerTest {
         val seen = mutableListOf<Effect>()
         backgroundScope.launch(context = UnconfinedTestDispatcher(scheduler = testScheduler)) {
             handler.collectUiEffects {
-                seen +=
-                    it
+                seen += it
             }
         }
 
@@ -138,8 +137,7 @@ class UiEffectHandlerTest {
         val seen = mutableListOf<Effect>()
         backgroundScope.launch(context = UnconfinedTestDispatcher(scheduler = testScheduler)) {
             handler.collectUiEffects {
-                seen +=
-                    it
+                seen += it
             }
         }
 

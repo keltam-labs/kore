@@ -42,8 +42,7 @@ internal class NamedArgumentWrappingRule : KoreRule("named-argument-wrapping", s
         val close = list.rightParenthesis ?: return
         if (arg
                 .getArgumentExpression()
-                .isModifierChain() ||
-            '\n' in arg.text ||
+                .isModifierChain() || '\n' in arg.text ||
             node
                 .getChildren(null)
                 .any { it.psi is PsiComment }

@@ -43,8 +43,7 @@ internal class MicrophoneAudio {
             mode = audioSession.mode,
             options = audioSession.categoryOptions,
         )
-        if (previous.category != AVAudioSessionCategoryRecord ||
-            previous.mode != AVAudioSessionModeMeasurement ||
+        if (previous.category != AVAudioSessionCategoryRecord || previous.mode != AVAudioSessionModeMeasurement ||
             previous.options != 0uL
         ) {
             attempt { error ->

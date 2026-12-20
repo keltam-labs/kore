@@ -146,9 +146,7 @@ public class VoiceModeController(
             languageTag = checkNotNull(value = languageTag),
             onStart = {
                 update(
-                    state = if (reopening ||
-                        relistening
-                    ) {
+                    state = if (reopening || relistening) {
                         state.copy(
                             phase = VoiceModePhase.Listening,
                             level = null,

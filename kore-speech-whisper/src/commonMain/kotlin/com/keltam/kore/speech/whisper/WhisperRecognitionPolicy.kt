@@ -18,9 +18,7 @@ internal class WhisperRecognitionPolicy(
 
     val availabilityChanges: Flow<SpeechAvailability>
         get() = if (engine.isSupported) {
-            presence.changes.map(
-                transform = ::availabilityFor,
-            )
+            presence.changes.map(transform = ::availabilityFor)
         } else {
             flowOf(value = availability)
         }

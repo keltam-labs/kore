@@ -77,9 +77,8 @@ private external interface BrowserPart {
     val isFinal: Boolean
 }
 
-private fun browserIsSecure(): Boolean = js(
-    code = """typeof window === 'undefined' || window.isSecureContext === true""",
-)
+private fun browserIsSecure(): Boolean =
+    js(code = """typeof window === 'undefined' || window.isSecureContext === true""")
 
 private fun browserIsSupported(): Boolean = js(
     code = """typeof window !== 'undefined' &&

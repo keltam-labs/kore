@@ -385,9 +385,7 @@ class KoreProcessorTest {
     @Test
     fun givenIntentWithoutAction_whenProcessed_thenReportsIt() = assertError(
         expected = "Falta la @Action del intent app.f.I.B en app.f.Vm",
-        feature(
-            actions = "@Action(I.A::class, I.G::class) fun a() {}",
-        ),
+        feature(actions = "@Action(I.A::class, I.G::class) fun a() {}"),
     )
 
     @Test
@@ -508,9 +506,7 @@ class KoreProcessorTest {
     @Test
     fun givenTwoEntryPoints_whenProcessed_thenReportsIt() = assertError(
         expected = "Un módulo Gradle tiene un solo punto de entrada (@Kore o @KoreModule), pero hay 2",
-        feature(
-            extra = "@Kore class AppKore",
-        ),
+        feature(extra = "@Kore class AppKore"),
     )
 
     @Test
@@ -522,9 +518,7 @@ class KoreProcessorTest {
     @Test
     fun givenEntryWithConstructorParameters_whenProcessed_thenReportsIt() = assertError(
         expected = "@KoreModule va sobre una clase concreta, no genérica, con un constructor sin parámetros",
-        feature(
-            entry = "@KoreModule class FKore(val id: Int)",
-        ),
+        feature(entry = "@KoreModule class FKore(val id: Int)"),
     )
 
     @Test
@@ -557,9 +551,8 @@ class KoreProcessorTest {
         )
         val dispatch = result
             .generatedFilesByName()
-            .getValue(
-                key = "VmDispatch.kt",
-            ).replace(
+            .getValue(key = "VmDispatch.kt")
+            .replace(
                 regex = Regex(pattern = "\\s+"),
                 replacement = "",
             )

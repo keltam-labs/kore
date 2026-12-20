@@ -131,11 +131,8 @@ public class KoreDriver(
     private val appSpec = Json.parseToJsonElement(string = specJson).jsonObject
     private val modules = appSpec.objects(key = "modules")
     private val destinations = modules
-        .flatMap {
-            it.objects(
-                key = "screens",
-            )
-        }.associateBy { it.obj(key = "route")?.string(key = "type") }
+        .flatMap { it.objects(key = "screens") }
+        .associateBy { it.obj(key = "route")?.string(key = "type") }
     private val graphs = modules.flatMap { it.objects(key = "graphs") }.associateBy { it.string(key = "name") }
     private val models = modules.flatMap { it.objects(key = "viewModels") }.associateBy { it.string(key = "name") }
 
@@ -260,9 +257,7 @@ public class KoreDriver(
         screen: String? = null,
         timeout: Duration = 5.seconds,
     ): KoreDriverDispatchResult {
-        if (timeout <=
-            Duration.ZERO
-        ) {
+        if (timeout <= Duration.ZERO) {
             return KoreDriverDispatchResult(
                 error = KoreDispatchTimeoutException(
                     timeout = timeout,
@@ -491,10 +486,7 @@ public class KoreDriver(
 
     /** Retrocede en el host indicado mediante los guards del router. */
     public suspend fun back(host: KoreHostKey = MainHost): KoreDriverNavigationResult {
-        val result = if (allow(
-                operation = KoreOperation.Back,
-            )
-        ) {
+        val result = if (allow(operation = KoreOperation.Back)) {
             navigation.back(host = host)
         } else {
             KoreNavigationResult.Failed(error = denied())
@@ -518,8 +510,7 @@ public class KoreDriver(
                 throw denied()
             }
             return events.filter {
-                visible(type = it.to.type) &&
-                    it.from?.let { from -> visible(type = from.type) } != false
+                visible(type = it.to.type) && it.from?.let { from -> visible(type = from.type) } != false
             }
         }
         return object : StateFlow<List<KoreNavigationEvent>> {
@@ -569,8 +560,7 @@ public class KoreDriver(
         arguments: JsonObject,
     ): String = withContext(context = Dispatchers.Main.immediate) {
         val description = if (name == "kore_dispatch") dispatchDescription(arguments = arguments) else null
-        description ?: tools().firstOrNull { it.name == name }?.description
-            ?: name
+        description ?: tools().firstOrNull { it.name == name }?.description ?: name
     }
 
     private suspend fun dispatchDescription(arguments: JsonObject): String? {
@@ -686,21 +676,16 @@ public class KoreDriver(
     private fun model(route: String): JsonObject? = models[destinations[route]?.string(key = "viewModel")]
 
     private fun visible(type: String): Boolean = destinations[type]?.let {
-        it["driver"] != JsonPrimitive(value = false) &&
-            allow(operation = KoreOperation.Screen(type = type))
-    } ==
-        true
+        it["driver"] != JsonPrimitive(value = false) && allow(operation = KoreOperation.Screen(type = type))
+    } == true
 
     private fun navigable(type: String): Boolean =
         visible(type = type) && allow(operation = KoreOperation.Navigate(type = type))
 
-    private fun declaredIntents(route: String): List<JsonObject> = model(
-        route = route,
-    )?.objects(key = "intents").orEmpty()
+    private fun declaredIntents(route: String): List<JsonObject> =
+        model(route = route)?.objects(key = "intents").orEmpty()
 
-    private fun intents(route: String): List<JsonObject> = declaredIntents(
-        route = route,
-    ).filter {
+    private fun intents(route: String): List<JsonObject> = declaredIntents(route = route).filter {
         dispatchable(
             route = route,
             intent = it,

@@ -550,9 +550,7 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
         ) {
             val apply: (S) -> Unit = { state ->
                 val value = derive(state)
-                if (value ==
-                    null
-                ) {
+                if (value == null) {
                     disableUiSubstate(kClass = kClass)
                 } else {
                     replaceUiSubstate(

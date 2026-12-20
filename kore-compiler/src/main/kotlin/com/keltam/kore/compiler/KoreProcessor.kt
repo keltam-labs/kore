@@ -84,8 +84,7 @@ internal class KoreProcessor(
                 config = config,
                 local = local,
                 dependencies = dependencies,
-            )
-                ?: return emptyList()
+            ) ?: return emptyList()
         val payloads = local.viewModels.associateWith {
             KoreSpecResolver.payloads(
                 model = it,

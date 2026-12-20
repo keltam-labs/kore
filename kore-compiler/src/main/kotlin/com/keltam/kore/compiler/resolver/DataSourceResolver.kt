@@ -13,8 +13,7 @@ internal object DataSourceResolver {
         .filter { annotation ->
             annotation.annotationType.resolve().declaration.expandedDeclaration().findAnnotation(
                 fqn = KoreNames.DATA_SOURCE,
-            ) !=
-                null
+            ) != null
         }.toList()
 
     fun validateAnnotation(

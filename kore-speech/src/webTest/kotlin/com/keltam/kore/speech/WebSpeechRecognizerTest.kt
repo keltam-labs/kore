@@ -352,9 +352,7 @@ class WebSpeechRecognizerTest {
         assertEquals(
             expected = listOf(
                 SpeechAvailability.Available,
-                SpeechAvailability.Unavailable(
-                    reason = reason,
-                ),
+                SpeechAvailability.Unavailable(reason = reason),
                 SpeechAvailability.Available,
             ),
             actual = changes,
@@ -485,8 +483,7 @@ class WebSpeechRecognizerTest {
             speechRecognizer = recognizer,
             scope = backgroundScope,
             onUpdate = {
-                updates +=
-                    it
+                updates += it
             },
         )
 
@@ -566,8 +563,7 @@ class WebSpeechRecognizerTest {
             speechRecognizer = recognizer,
             scope = backgroundScope,
             onUpdate = {
-                updates +=
-                    it
+                updates += it
             },
         )
 
@@ -614,8 +610,7 @@ class WebSpeechRecognizerTest {
             speechRecognizer = recognizer,
             scope = backgroundScope,
             onUpdate = {
-                updates +=
-                    it
+                updates += it
             },
         )
         voice.start(languageTag = "es")

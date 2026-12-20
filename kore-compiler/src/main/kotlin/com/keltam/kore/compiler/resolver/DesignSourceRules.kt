@@ -112,8 +112,7 @@ internal class DesignSourceRules(
             val localWith = scopes.binding(
                 name = "with",
                 at = open - 1,
-            ) != null ||
-                candidates(index = open - 1).any { it != "kotlin.with" }
+            ) != null || candidates(index = open - 1).any { it != "kotlin.with" }
             return matches.size > 1 || localWith
         }
         return null
@@ -233,9 +232,7 @@ internal class DesignSourceRules(
             return true
         }
         val pkg = name.substringBeforeLast(delimiter = '.')
-        if (pkg != MATERIAL && pkg != "${MATERIAL}3" && pkg != FOUNDATION &&
-            !pkg.startsWith(prefix = "$FOUNDATION.")
-        ) {
+        if (pkg != MATERIAL && pkg != "${MATERIAL}3" && pkg != FOUNDATION && !pkg.startsWith(prefix = "$FOUNDATION.")) {
             return false
         }
         return name == "$FOUNDATION.text.BasicText" || name in materialText ||
@@ -280,9 +277,7 @@ internal class DesignSourceRules(
             setOfNotNull(
                 element = symbol.designName()?.let {
                     (
-                        listOf(
-                            element = it,
-                        ) + path.drop(n = 1)
+                        listOf(element = it) + path.drop(n = 1)
                     ).joinToString(separator = ".")
                 },
             )

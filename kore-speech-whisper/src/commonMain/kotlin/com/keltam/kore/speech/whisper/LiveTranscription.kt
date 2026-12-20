@@ -29,9 +29,8 @@ internal class LiveTranscription(
     /** Todo lo transcrito hasta ahora. */
     val text: String
         get() = (fixed + current)
-            .map(
-                transform = String::trim,
-            ).filter(predicate = String::isNotEmpty)
+            .map(transform = String::trim)
+            .filter(predicate = String::isNotEmpty)
             .joinToString(separator = " ")
 
     /** Suma [samples] a la ventana en curso; [hasVoice] dice si el bloque trae voz, segun quien lee el microfono. */

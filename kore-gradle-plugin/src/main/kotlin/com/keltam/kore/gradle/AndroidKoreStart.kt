@@ -78,8 +78,7 @@ internal object AndroidKoreStart {
                                 ?.orNull
                                 ?.trim()
                                 ?.takeIf(String::isNotEmpty) ?: it.group.toString()
-                        ) ==
-                            hostPackage
+                        ) == hostPackage
                     } ?: sharedModules.singleOrNull()
                     val targets = shared?.extensions?.getByType(KotlinMultiplatformExtension::class.java)?.targets
                     hasJvm.set(

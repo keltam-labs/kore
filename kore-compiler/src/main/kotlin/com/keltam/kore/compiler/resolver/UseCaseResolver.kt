@@ -42,9 +42,7 @@ internal object UseCaseResolver {
         val invokes = functions.filter {
             it.simpleName.asString() == "invoke" && it.getVisibility() == Visibility.PUBLIC && it.isOperatorInvoke()
         }
-        if (invokes.size !=
-            1
-        ) {
+        if (invokes.size != 1) {
             logger.error(
                 message = "@UseCase $name debe declarar una sola función pública operator fun invoke",
                 symbol = declaration,
@@ -54,8 +52,7 @@ internal object UseCaseResolver {
         val otherMembers = (functions - invokes.toSet()).asSequence() + declaration.getDeclaredProperties()
         val exposed = otherMembers
             .filter {
-                it.getVisibility() != Visibility.PRIVATE &&
-                    Modifier.OVERRIDE !in it.modifiers
+                it.getVisibility() != Visibility.PRIVATE && Modifier.OVERRIDE !in it.modifiers
             }.toList()
         exposed.forEach {
             logger.error(
@@ -133,8 +130,7 @@ internal object UseCaseResolver {
                         argument.type?.resolve()?.asUseCaseType(
                             includeArguments = includeArguments,
                             substitutions = substitutions,
-                        )
-                            ?: UseCaseType()
+                        ) ?: UseCaseType()
                     )
             }
             return target.type.resolve().asUseCaseType(

@@ -128,8 +128,7 @@ class WhisperWakeWordAudioTest {
         val pcm =
             activationAudioWithPreRoll().toShortArray() + commandPcm(
                 amplitude = 9_000,
-            ) + commandPcm(amplitude = 10_000) +
-                commandPcm(amplitude = 11_000)
+            ) + commandPcm(amplitude = 10_000) + commandPcm(amplitude = 11_000)
         assertEquals(
             expected = SpeechAudio(
                 samples = pcm,

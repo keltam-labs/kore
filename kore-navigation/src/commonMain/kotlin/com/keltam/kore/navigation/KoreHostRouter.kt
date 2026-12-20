@@ -319,9 +319,7 @@ internal class KoreHostRouter(
             return KoreNavigationResult.Cancelled
         }
         if (!actual.applied) {
-            return KoreNavigationResult.Failed(
-                error = IllegalStateException("No hay un destino al que volver"),
-            )
+            return KoreNavigationResult.Failed(error = IllegalStateException("No hay un destino al que volver"))
         }
         return actual.route?.let { KoreNavigationResult.Navigated(route = it) } ?: KoreNavigationResult.Applied
     }
@@ -539,9 +537,8 @@ internal class KoreHostRouter(
     }
 
     fun hostForRoute(type: KClass<*>): KoreHostKey? = registry
-        .destination(
-            route = type,
-        )?.graph
+        .destination(route = type)
+        ?.graph
         ?.hostFor(compact = isCompact())
 
     private data class Execution(
@@ -593,8 +590,7 @@ internal class KoreHostRouter(
             if (!snapshot.isCurrent(controller = target) || !snapshot.hasSameTarget(
                     source = source,
                     type = type,
-                ) ||
-                (source != null && !snapshot.isCurrent(controller = source))
+                ) || (source != null && !snapshot.isCurrent(controller = source))
             ) {
                 return null
             }
@@ -653,9 +649,7 @@ internal class KoreHostRouter(
                     source = source ?: target,
                     cause = cause,
                     command = command.takeUnless {
-                        source ==
-                            null ||
-                            describeBack
+                        source == null || describeBack
                     },
                 ) {
                     linkStart?.let { start ->

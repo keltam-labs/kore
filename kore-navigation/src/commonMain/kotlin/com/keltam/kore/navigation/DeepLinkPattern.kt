@@ -64,9 +64,7 @@ internal class DeepLinkPattern(
             )
     }
     val shape = segments.zip(other = fields).joinToString(separator = "/") { (segment, field) ->
-        if (field ==
-            null
-        ) {
+        if (field == null) {
             segment
         } else {
             "{}"

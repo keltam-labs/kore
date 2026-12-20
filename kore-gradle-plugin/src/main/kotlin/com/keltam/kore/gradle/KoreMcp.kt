@@ -352,9 +352,7 @@ internal fun isMcpDistributionTask(name: String): Boolean {
     return (task.startsWith("package") && desktopFormats.any { task.endsWith(it) }) ||
         task.startsWith("createdistributable") || task.startsWith("createreleasedistributable") ||
         task.startsWith("proguardrelease") ||
-        task.endsWith("browserdistribution") || "browserproductionwebpack" in task ||
-        task in jvmDistributions ||
-        task == "assemblerelease" || task == "bundlerelease" ||
-        (task.startsWith("package") && "release" in task) ||
+        task.endsWith("browserdistribution") || "browserproductionwebpack" in task || task in jvmDistributions ||
+        task == "assemblerelease" || task == "bundlerelease" || (task.startsWith("package") && "release" in task) ||
         task.startsWith("linkrelease")
 }

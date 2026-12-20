@@ -11,9 +11,7 @@ class ExpectActualTest {
         val actual = "actual fun create()"
         val overload = "fun create(name: String)"
         val expectsOf: (String) -> Sequence<String> = {
-            if (it ==
-                actual
-            ) {
+            if (it == actual) {
                 sequenceOf(element = expect)
             } else {
                 emptySequence()

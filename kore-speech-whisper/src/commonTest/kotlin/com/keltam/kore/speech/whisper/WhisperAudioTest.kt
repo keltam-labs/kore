@@ -224,9 +224,7 @@ class WhisperAudioTest {
         val duringNoise = (1..30).map { block ->
             detector.isVoice(
                 level = WhisperAudio.level(
-                    samples = if (block ==
-                        15
-                    ) {
+                    samples = if (block == 15) {
                         louderNoise
                     } else {
                         noise

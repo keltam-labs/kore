@@ -54,8 +54,7 @@ class IntentDecoderProcessorTest {
         assertEquals(
             expected = mapOf("note_title" to JsonPrimitive(value = true), "category" to JsonPrimitive(value = false)),
             actual = intents.getValue(key = "save-note").objects(key = "fields").associate {
-                it.string(key = "name") to
-                    it.getValue(key = "required")
+                it.string(key = "name") to it.getValue(key = "required")
             },
         )
         assertEquals(

@@ -27,8 +27,7 @@ class WakeWordDetectorTest {
                 wakeWord = phrase,
                 scope = backgroundScope,
             ) {
-                matches +=
-                    it
+                matches += it
             }
 
         val states = mutableListOf<WakeWordState>()
@@ -119,9 +118,7 @@ class WakeWordDetectorTest {
             samples = shortArrayOf(1, -2),
             sampleRate = 16_000,
         )
-        val finalAudio = if (expected.command ==
-            null
-        ) {
+        val finalAudio = if (expected.command == null) {
             phraseAudio
         } else {
             SpeechAudio(
@@ -161,9 +158,7 @@ class WakeWordDetectorTest {
         )
         assertEquals(
             expected = listOf<Pair<WakeWordState, WakeWordMatch>>(
-                element = WakeWordState.Off() to expected.copy(
-                    audio = finalAudio,
-                ),
+                element = WakeWordState.Off() to expected.copy(audio = finalAudio),
             ),
             actual = deliveries,
         )
@@ -202,8 +197,7 @@ class WakeWordDetectorTest {
                 wakeWord = phrase,
                 scope = backgroundScope,
             ) {
-                matches +=
-                    it
+                matches += it
             }
 
         detector.start(languageTag = "es")
@@ -243,8 +237,7 @@ class WakeWordDetectorTest {
                 wakeWord = phrase,
                 scope = backgroundScope,
             ) {
-                matches +=
-                    it
+                matches += it
             }
         detector.start(languageTag = "es")
         runCurrent()

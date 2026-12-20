@@ -93,11 +93,7 @@ class TasksTest {
                 errorMapper = null,
             )
             assertEquals(
-                expected = Output.Success(
-                    data = listOf(
-                        element = buildTask(),
-                    ),
-                ),
+                expected = Output.Success(data = listOf(element = buildTask())),
                 actual = remote.list(),
             )
         }

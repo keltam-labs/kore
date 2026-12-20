@@ -310,8 +310,7 @@ class KoreScreenProcessorTest {
         val sheet = screens.single { it.getValue(key = "kind").jsonPrimitive.content == "BottomSheet" }
         assertFalse(actual = "deepLink" in sheet)
         val normal = screens.single {
-            it.getValue(key = "graph").jsonPrimitive.content ==
-                "com.keltam.kore.navigation.Main"
+            it.getValue(key = "graph").jsonPrimitive.content == "com.keltam.kore.navigation.Main"
         }
         assertEquals(
             expected = "demo.InicioViewModel",
@@ -403,8 +402,7 @@ class KoreScreenProcessorTest {
                 .getValue(key = "route")
                 .jsonObject
                 .getValue(key = "name")
-                .jsonPrimitive.content ==
-                "demo.Redundante"
+                .jsonPrimitive.content == "demo.Redundante"
         }
         assertFalse(actual = "deepLink" in redundant)
         assertFalse(actual = "shell" in redundant)

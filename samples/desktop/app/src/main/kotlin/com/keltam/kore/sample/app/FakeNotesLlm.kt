@@ -63,9 +63,7 @@ internal class FakeNotesLlm : LlmClient {
                 ),
             )
         }
-        if (results.first().isError ||
-            (!clear && results.any { it.isError })
-        ) {
+        if (results.first().isError || (!clear && results.any { it.isError })) {
             return answer(text = "Una operación quedó sin completar.")
         }
 

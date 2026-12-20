@@ -64,11 +64,8 @@ public fun koreGraphSpec(
                             value = nameOf(type = graph.host::class),
                         )
                         graph.compactHost
+                            ?.let { nameOf(type = it::class) }
                             ?.let {
-                                nameOf(
-                                    type = it::class,
-                                )
-                            }?.let {
                                 put(
                                     key = "compactHost",
                                     value = it,

@@ -22,8 +22,7 @@ internal fun KSAnnotation.navigationKey(): KSClassDeclaration? =
     (argument(name = "key") as? KSType)?.declaration?.expandedDeclaration() as? KSClassDeclaration
 
 internal fun KSClassDeclaration.isAccessibleNavigationKey(): Boolean =
-    classKind == ClassKind.OBJECT && qualifiedName != null &&
-        isAccessibleInModule()
+    classKind == ClassKind.OBJECT && qualifiedName != null && isAccessibleInModule()
 
 internal data class ResolvedNavigationBinding(
     val key: KSClassDeclaration,
@@ -139,9 +138,7 @@ internal object NavigationBindings {
 
     // KSP no resuelve la visibilidad de entradas enum compiladas. Las claves se declaran como objetos.
     private fun publicClasses(declaration: KSClassDeclaration): Sequence<KSClassDeclaration> =
-        if (declaration.classKind == ClassKind.ENUM_ENTRY ||
-            declaration.getVisibility() != Visibility.PUBLIC
-        ) {
+        if (declaration.classKind == ClassKind.ENUM_ENTRY || declaration.getVisibility() != Visibility.PUBLIC) {
             emptySequence()
         } else {
             sequenceOf(element = declaration) +
@@ -161,8 +158,7 @@ internal object NavigationBindings {
             return false
         }
         val content = function.parameters.singleOrNull { it.name?.asString() == "content" } ?: return false
-        return content.isComposableContent() &&
-            function.parameters.all { it == content || it.hasDefault }
+        return content.isComposableContent() && function.parameters.all { it == content || it.hasDefault }
     }
 
     fun validate(

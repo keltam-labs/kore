@@ -59,9 +59,7 @@ internal object DesignCheck {
             }
         }
         if (layer == "design") {
-            DesignDeclarations.validate(
-                files = files,
-            ) { file, line, message ->
+            DesignDeclarations.validate(files = files) { file, line, message ->
                 report(
                     file = file,
                     line = line,

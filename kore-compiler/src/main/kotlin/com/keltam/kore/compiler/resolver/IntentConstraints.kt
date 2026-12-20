@@ -463,9 +463,7 @@ private fun portablePattern(pattern: String): PortablePattern? {
                         startIndex = index,
                     )
                     if (end < 0 ||
-                        !Regex(
-                            pattern = "[0-9]+(,[0-9]*)?",
-                        ).matches(
+                        !Regex(pattern = "[0-9]+(,[0-9]*)?").matches(
                             input = pattern.substring(
                                 startIndex = index,
                                 endIndex = end,

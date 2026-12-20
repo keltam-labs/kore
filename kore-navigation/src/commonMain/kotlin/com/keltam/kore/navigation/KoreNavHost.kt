@@ -330,9 +330,7 @@ private fun MountedKoreNavHost(
                         destination.install(
                             this,
                             navController,
-                            registry.transition(
-                                destination = destination,
-                            ),
+                            registry.transition(destination = destination),
                             registry,
                         )
                     }

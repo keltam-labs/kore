@@ -22,6 +22,9 @@ import org.jetbrains.kotlin.psi.KtSuperTypeList
 class KoreRuleSetProvider : RuleSetProviderV3(RuleSetId("kore")) {
     override fun getRuleProviders() = setOf(
         RuleProvider {
+            ShortExpressionRule()
+        },
+        RuleProvider {
             NamedArgumentWrappingRule()
         },
         RuleProvider {

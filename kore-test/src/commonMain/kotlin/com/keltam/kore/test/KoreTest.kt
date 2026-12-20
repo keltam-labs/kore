@@ -205,8 +205,7 @@ public class NavigationAssertions internal constructor(
         matches: (NavCommand) -> Boolean,
     ) {
         val actual =
-            pending.firstOrNull()
-                ?: throw AssertionError("Se esperaba $expected, pero no llegó ninguna orden")
+            pending.firstOrNull() ?: throw AssertionError("Se esperaba $expected, pero no llegó ninguna orden")
         if (!matches(actual)) {
             throw AssertionError("Se esperaba $expected, pero llegó $actual")
         }

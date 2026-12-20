@@ -89,9 +89,7 @@ internal object RemoteDataSourceGenerator {
                 propertySpec = PropertySpec
                     .builder(
                         name = errorMapper,
-                        type = KoreNames.NETWORK_ERROR_MAPPER.copy(
-                            nullable = true,
-                        ),
+                        type = KoreNames.NETWORK_ERROR_MAPPER.copy(nullable = true),
                         KModifier.PRIVATE,
                     ).initializer(format = "errorMapper")
                     .build(),
@@ -397,9 +395,7 @@ internal object RemoteDataSourceGenerator {
         val parts = mutableListOf<CodeBlock>()
         var start = 0
         remotePlaceholder.findAll(input = spec.path).forEach { placeholder ->
-            if (start <
-                placeholder.range.first
-            ) {
+            if (start < placeholder.range.first) {
                 parts +=
                     CodeBlock.of(
                         format = "%S",

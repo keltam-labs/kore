@@ -281,9 +281,7 @@ internal object KoreSpecResolver {
         putJsonArray(key = "substates") {
             substates
                 .filter {
-                    it.displayName().startsWith(
-                        prefix = declaration.displayName() + ".",
-                    )
+                    it.displayName().startsWith(prefix = declaration.displayName() + ".")
                 }.forEach { add(element = shape(declaration = it)) }
         }
     }
@@ -295,8 +293,7 @@ internal object KoreSpecResolver {
         val root = model.mviTypes
             .getOrNull(index = 1)
             ?.declaration
-            ?.expandedDeclaration() as? KSClassDeclaration
-            ?: return emptyMap()
+            ?.expandedDeclaration() as? KSClassDeclaration ?: return emptyMap()
         return variants(declaration = root)
             .distinctBy { it.displayName() }
             .sortedBy { it.displayName() }

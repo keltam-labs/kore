@@ -8,9 +8,7 @@ private val insertion = Regex("""(?:[\p{L}_][\p{L}\p{Nd}_]*|`[^`\t\r\n]+`) = """
 
 private fun isReportRow(line: String): Boolean {
     val fields = line.split('\t')
-    return fields.size == 3 &&
-        fields[0].endsWith(".kt") &&
-        fields[1].toIntOrNull()?.let { it >= 0 } == true &&
+    return fields.size == 3 && fields[0].endsWith(".kt") && fields[1].toIntOrNull()?.let { it >= 0 } == true &&
         insertion.matches(fields[2])
 }
 

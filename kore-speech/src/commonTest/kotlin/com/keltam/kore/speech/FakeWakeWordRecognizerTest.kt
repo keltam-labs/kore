@@ -23,8 +23,7 @@ class FakeWakeWordRecognizerTest {
                     ),
                     languageTag = "es",
                 ).collect {
-                    events +=
-                        it
+                    events += it
                 }
         }
         runCurrent()

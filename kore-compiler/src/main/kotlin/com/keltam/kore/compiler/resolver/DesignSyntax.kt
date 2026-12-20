@@ -115,9 +115,7 @@ internal class DesignSyntax(
     private fun expressionStart(end: Int): Int {
         val open = pair(index = end)
         val start = if (get(index = end) == ")" && open >= 0) {
-            if (isName(index = open - 1) && isCall(index = open - 1) &&
-                get(index = open - 1) !in controlKeywords
-            ) {
+            if (isName(index = open - 1) && isCall(index = open - 1) && get(index = open - 1) !in controlKeywords) {
                 open - 1
             } else {
                 open

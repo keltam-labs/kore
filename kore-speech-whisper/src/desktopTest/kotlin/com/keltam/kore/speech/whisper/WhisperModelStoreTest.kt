@@ -101,9 +101,7 @@ class WhisperModelStoreTest {
                     engine = MockEngine {
                         downloads++
                         respond(
-                            content = if (downloads ==
-                                1
-                            ) {
+                            content = if (downloads == 1) {
                                 payload
                                     .substring(
                                         beginIndex = 0,

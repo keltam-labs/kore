@@ -93,9 +93,7 @@ private class ToolInputs(
                 required.forEach { (key, value) ->
                     put(
                         key = key,
-                        element = if (key == "type" &&
-                            routes.isNotEmpty()
-                        ) {
+                        element = if (key == "type" && routes.isNotEmpty()) {
                             typeSchema(routes = routes)
                         } else {
                             value

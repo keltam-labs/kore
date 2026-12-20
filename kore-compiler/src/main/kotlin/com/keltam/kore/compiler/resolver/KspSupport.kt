@@ -23,8 +23,7 @@ internal fun KSAnnotated.findAnnotation(fqn: String): KSAnnotation? = annotation
         .declaration
         .expandedDeclaration()
         .qualifiedName
-        ?.asString() ==
-        fqn
+        ?.asString() == fqn
 }
 
 internal fun KSDeclaration.displayName(): String = qualifiedName?.asString() ?: simpleName.asString()

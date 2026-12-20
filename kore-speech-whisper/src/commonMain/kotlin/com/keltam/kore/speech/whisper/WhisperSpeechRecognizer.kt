@@ -143,8 +143,7 @@ public class WhisperSpeechRecognizer internal constructor(
             val available = awaitBeforeStop(
                 session = session,
                 block = policy::checkListeningAvailability,
-            )
-                ?: return SpeechEvent.Failure(error = SpeechError.NoSpeech)
+            ) ?: return SpeechEvent.Failure(error = SpeechError.NoSpeech)
             if (available is SpeechAvailability.Unavailable) {
                 return SpeechEvent.Failure(error = SpeechError.Unavailable(reason = available.reason))
             }
@@ -250,9 +249,7 @@ public class WhisperSpeechRecognizer internal constructor(
                             // La ventana queda pendiente para la siguiente pasada o para el final.
                             null
                         }
-                        if (isActive && !session.stop.isCompleted &&
-                            !text.isNullOrBlank()
-                        ) {
+                        if (isActive && !session.stop.isCompleted && !text.isNullOrBlank()) {
                             emit(SpeechEvent.Partial(text = text))
                         }
                         wait = liveUpdateDelayMs(lastPassMs = start.elapsedNow().inWholeMilliseconds)

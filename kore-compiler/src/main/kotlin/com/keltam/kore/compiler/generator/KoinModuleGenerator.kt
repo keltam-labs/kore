@@ -39,10 +39,8 @@ internal object KoinModuleGenerator {
         useCases: List<DefinitionSpec> = emptyList(),
     ): FileSpec {
         val definitions = httpClients.sortedBy { it.name.orEmpty() }.map(transform = ::clientDefinition) +
-            definitionsOf(specs = generalDefinitions) +
-            definitionsOf(specs = dataSources) +
-            definitionsOf(specs = repositories) +
-            definitionsOf(specs = useCases) +
+            definitionsOf(specs = generalDefinitions) + definitionsOf(specs = dataSources) +
+            definitionsOf(specs = repositories) + definitionsOf(specs = useCases) +
             viewModels.sortedBy { it.viewModel.canonicalName }.map {
                 viewModelDefinition(
                     viewModel = it,
@@ -50,9 +48,7 @@ internal object KoinModuleGenerator {
                 )
             }
         val navigation = if (registerDestinations) {
-            listOf(
-                element = CodeBlock.of(format = "single(createdAtStart = true) { destinationRegistry }\n"),
-            )
+            listOf(element = CodeBlock.of(format = "single(createdAtStart = true) { destinationRegistry }\n"))
         } else {
             emptyList()
         }
@@ -185,9 +181,7 @@ internal object KoinModuleGenerator {
         driverAvailable: Boolean = false,
     ): FileSpec {
         val entry = entryPoint?.entry
-        val visibility = if (entryPoint?.isPublic == false ||
-            legacyApp != null
-        ) {
+        val visibility = if (entryPoint?.isPublic == false || legacyApp != null) {
             KModifier.INTERNAL
         } else {
             KModifier.PUBLIC
@@ -442,9 +436,7 @@ internal object KoinModuleGenerator {
     private fun moduleOf(
         definitions: List<CodeBlock>,
         includes: List<CodeBlock> = emptyList(),
-    ): CodeBlock = if (definitions.isEmpty() &&
-        includes.isEmpty()
-    ) {
+    ): CodeBlock = if (definitions.isEmpty() && includes.isEmpty()) {
         CodeBlock.of(
             format = "%M {}",
             KoreNames.KOIN_MODULE_DSL,
@@ -558,9 +550,8 @@ internal object KoinModuleGenerator {
         builder.add(format = " }")
         // Cada bind devuelve la definición tipada por el supertipo. Conserva el tipo original para el siguiente.
         spec.binds
-            .dropLast(
-                n = 1,
-            ).forEach {
+            .dropLast(n = 1)
+            .forEach {
                 builder.add(
                     format = ".also { it %M %T::class }",
                     KoreNames.KOIN_BIND,

@@ -55,13 +55,11 @@ public suspend fun <T> safeApiCall(
                     isTimeout = true,
                 )
             causes.any {
-                it is SerializationException || it is JsonConvertException ||
-                    it is NoTransformationFoundException
+                it is SerializationException || it is JsonConvertException || it is NoTransformationFoundException
             } ->
                 NetworkError.Serialization(cause = failure)
             causes.any {
-                isPlatformFetchFailure(failure = it) || it is IOException ||
-                    platformConnectivity(failure = it) == false
+                isPlatformFetchFailure(failure = it) || it is IOException || platformConnectivity(failure = it) == false
             } ->
                 NetworkError.Connectivity(
                     cause = failure,
@@ -119,8 +117,7 @@ private suspend fun HttpResponse.toNetworkError(): NetworkError.Http {
         code = status.value,
         body = body,
         headers = headers.entries().associate {
-            it.key to
-                it.value.toList()
+            it.key to it.value.toList()
         },
     )
 }

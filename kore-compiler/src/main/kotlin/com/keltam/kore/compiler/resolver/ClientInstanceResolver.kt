@@ -52,8 +52,7 @@ internal object ClientInstanceResolver {
             returnType.declaration
                 .expandedDeclaration()
                 .qualifiedName
-                ?.asString() !=
-            KoreNames.HTTP_CLIENT.canonicalName
+                ?.asString() != KoreNames.HTTP_CLIENT.canonicalName
         ) {
             logger.error(
                 message = "$label debe devolver HttpClient",
@@ -71,9 +70,8 @@ internal object ClientInstanceResolver {
         }
 
         val instanceName = function
-            .findAnnotation(
-                fqn = KoreNames.HTTP_CLIENT_INSTANCE,
-            )?.argument(name = "name") as? String
+            .findAnnotation(fqn = KoreNames.HTTP_CLIENT_INSTANCE)
+            ?.argument(name = "name") as? String
         if (instanceName.reportBlankQualifier(
                 label = "@HttpClientInstance",
                 symbol = function,

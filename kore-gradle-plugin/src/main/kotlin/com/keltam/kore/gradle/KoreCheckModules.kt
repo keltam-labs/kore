@@ -175,9 +175,7 @@ private fun violatedRule(
             }
         from == KoreLayer.App -> null
         from == KoreLayer.Core || from == KoreLayer.Navigation ->
-            if (to in
-                featureLayers
-            ) {
+            if (to in featureLayers) {
                 "${from.name.lowercase()} no puede depender de features.\nMueve el contrato compartido a core."
             } else {
                 null
