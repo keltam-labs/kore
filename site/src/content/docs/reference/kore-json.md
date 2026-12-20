@@ -21,5 +21,5 @@ description: Project configuration for the Kore CLI.
 [Deep links guide](/kore/guides/deep-links/) to apply the changes to the native files.
 See [Development MCP](/kore/guides/mcp/) to enable the bridge.
 
-`kore init --web --web-base-path /mi-app/` writes the base path to `kore.json` and to the JS and Wasm HTML
+`kore init --web --web-base-path /my-app/` writes the base path to `kore.json` and to the JS and Wasm HTML
 files. If you change the field later, update `<base href="…">` in both `index.html` files as well.

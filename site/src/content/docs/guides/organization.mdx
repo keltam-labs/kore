@@ -3,13 +3,13 @@ title: Project organization
 description: Organize features, layers, navigation and tests in a Kore project.
 ---
 
-`kore init Notas --package com.ejemplo.notas` creates an app for Android, iOS and Desktop.
+`kore init Notes --package com.example.notes` creates an app for Android, iOS and Desktop.
 Use `--web` to add JS and Wasm.
 
 The tree outlines the generated project’s configuration and modules.
 
 ```text
-Notas/
+Notes/
 ├── settings.gradle.kts
 ├── build.gradle.kts
 ├── gradle.properties
@@ -115,6 +115,6 @@ run `check` and reports the project, configuration and target for each violation
 See [examples and commands for all three levels](/kore/guides/testing/).
 
 In `fixture`, write functions with default values to build models and override only the scenario data.
-Create mocks with Mokkery in the test. Write test names in Spanish with backticks, ASCII characters
+Create mocks with Mokkery in the test. Write test names in English with backticks, ASCII characters
 and no underscores, for example
-`` `Dado un borrador cuando se agrega entonces aparece la nota` ``.
+`` `Given a draft when added then the note appears` ``.

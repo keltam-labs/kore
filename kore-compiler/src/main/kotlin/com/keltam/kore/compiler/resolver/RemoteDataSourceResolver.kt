@@ -309,7 +309,7 @@ internal class RemoteDataSourceResolver(
         }
         val bodyMapper = matchingBody.singleOrNull()
         if (body != null && bodyMapper == null && !isSerializable(type = body)) {
-            val type = body.rawClass()?.simpleName ?: "Cuerpo"
+            val type = body.rawClass()?.simpleName ?: "Body"
             val dto = "${type}Dto"
             val receiver = body.copy(nullable = false)
             return invalid(

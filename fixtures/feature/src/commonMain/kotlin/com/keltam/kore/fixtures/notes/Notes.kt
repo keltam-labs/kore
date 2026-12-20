@@ -9,7 +9,7 @@ import com.keltam.kore.UiEffect
 import com.keltam.kore.UiIntent
 import com.keltam.kore.UiState
 
-/** El punto de entrada de la feature: Kore genera `NotesKore.koinModule` y `NotesKoreManifest`. */
+/** Feature entry point. Kore generates `NotesKore.koinModule` and `NotesKoreManifest`. */
 @KoreModule
 public class NotesKore
 
@@ -27,7 +27,7 @@ public sealed interface NotesUiIntent : UiIntent {
 
 public sealed interface NotesUiEffect : UiEffect
 
-/** El formateador que Koin inyecta en el ViewModel; lo declara la app. */
+/** The app declares the formatter that Koin injects into the ViewModel. */
 public fun interface NoteFormatter {
     public fun format(text: String): String
 }

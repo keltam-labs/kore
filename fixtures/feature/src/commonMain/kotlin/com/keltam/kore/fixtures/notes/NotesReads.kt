@@ -4,7 +4,7 @@ import com.keltam.kore.Factory
 import com.keltam.kore.Single
 import com.keltam.kore.fixtures.notes.domain.NotesRepository
 
-/** Guarda la última lectura mientras viva la instancia de Koin. */
+/** Keeps the latest read for the lifetime of the Koin instance. */
 @Single
 public class NotesReads(
     private val repository: NotesRepository,

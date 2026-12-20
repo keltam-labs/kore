@@ -25,7 +25,7 @@ or add a token with read access to `~/.netrc`.
 
 ```sh
 go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.0
-kore init Notas --package com.ejemplo.notas
+kore init Notes --package com.example.notes
 ```
 
 By default, `kore init` uses the CLI version. Run `kore version` to see the installed version and
@@ -40,10 +40,10 @@ The templates already use named arguments and require no migration. Outside macO
 ## Commands
 
 ```sh
-kore init Notas --package com.ejemplo.notas
-cd Notas
-kore new feature perfil
-kore new screen perfil Detalle --description "Show the profile"
+kore init Notes --package com.example.notes
+cd Notes
+kore new feature profile
+kore new screen profile Detail --description "Show the profile"
 ```
 
 | Command | Command-specific options | What it generates |
@@ -68,7 +68,7 @@ accept `--force` to authorize replacements. Review the plan before using it. Eve
 
 By default, `init` mounts `KoreNavHost` and generates the `Public` and `Session` graphs with Notes in
 `Session`. Without `--graph`, `new screen` uses the feature's common graph. It uses `Main` if the feature
-is empty or mixes graphs. For nested keys, include the container in the name, as in `Graphs.Cuenta`.
+is empty or mixes graphs. For nested keys, include the container in the name, as in `Graphs.Account`.
 The default host is `MainHost`.
 
 The `new` commands read `koreVersion` from `kore.json`. The `kore init` and `kore new` templates require
@@ -85,7 +85,7 @@ For example, the Notes screen imports its contract with aliases and generates th
 default theme.
 
 ```kotlin
-import com.ejemplo.notas.features.notes.ui.notes.NotesUiState as UiState
+import com.example.notes.features.notes.ui.notes.NotesUiState as UiState
 
 @Preview
 @Composable
@@ -133,15 +133,15 @@ the CLI looks for `build/kore/observed.jsonl` in the app module and reads it if 
 ## Dry runs and JSON output
 
 The `--dry-run` option shows the plan without writing files. With `--json`, the report goes to stdout.
-Here is the output of `kore new feature perfil --dry-run --json` from the root of `Notas`, formatted
+Here is the output of `kore new feature profile --dry-run --json` from the root of `Notes`, formatted
 for readability.
 
 ```json
 {
   "created": [
-    "features/perfil/data/build.gradle.kts",
-    "features/perfil/domain/build.gradle.kts",
-    "features/perfil/ui/build.gradle.kts"
+    "features/profile/data/build.gradle.kts",
+    "features/profile/domain/build.gradle.kts",
+    "features/profile/ui/build.gradle.kts"
   ],
   "modified": [
     "apps/main/build.gradle.kts",

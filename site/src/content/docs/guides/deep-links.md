@@ -12,7 +12,7 @@ of link resolution. Dialogs and sheets can omit `deepLink`.
 @Serializable
 data class NoteRoute(
     @SerialName(value = "id") val noteId: Long,
-    val tab: String = "texto",
+    val tab: String = "text",
 )
 
 @Composable
@@ -38,7 +38,7 @@ Write the pattern without a scheme, domain or leading slash. Each placeholder oc
 segment and uses the property's serial name, such as `{id}` for `noteId` in the example.
 Every argument without a default value must appear in the path. The query accepts arguments
 with defaults that the path omits. For example,
-`https://notas.example/notes/42?tab=historial` opens `NoteRoute` with `noteId = 42` and `tab = "historial"`.
+`https://notes.example/notes/42?tab=history` opens `NoteRoute` with `noteId = 42` and `tab = "history"`.
 Use percent encoding for URL values. If several patterns match, a literal segment takes priority
 at the first position where it differs from a placeholder.
 The registry rejects patterns that differ only in a placeholder name.
@@ -55,28 +55,28 @@ If the host hasn't mounted yet, Kore keeps the URL until `MainHost` mounts.
 
 ```json
 {
-  "basePackage": "com.ejemplo.notas",
+  "basePackage": "com.example.notes",
   "koreVersion": "0.2.0",
   "deepLinks": {
-    "scheme": "notas",
-    "domains": ["notas.example"]
+    "scheme": "notes",
+    "domains": ["notes.example"]
   }
 }
 ```
 
 The default scheme comes from `basePackage` with `_` replaced by `-`. For
-`com.ejemplo.notas`, `kore init` generates the scheme `com.ejemplo.notas` if you omit
+`com.example.notes`, `kore init` generates the scheme `com.example.notes` if you omit
 `--link-scheme`.
 
-To use the `notas` scheme and the example domain, generate the project with this command.
+To use the `notes` scheme and the example domain, generate the project with this command.
 
 ```sh
-kore init Notas --package com.ejemplo.notas --link-scheme notas --link-domains notas.example --web
-cd Notas
+kore init Notes --package com.example.notes --link-scheme notes --link-domains notes.example --web
+cd Notes
 ```
 
-Open `notas://notes/notes` to test the start screen. If you used the default scheme,
-open `com.ejemplo.notas://notes/notes`.
+Open `notes://notes/notes` to test the start screen. If you used the default scheme,
+open `com.example.notes://notes/notes`.
 
 To test the `notes/{id}` pattern, first generate the parameterized screen from the project root.
 
@@ -85,8 +85,8 @@ kore new screen notes NoteDetail --route-args id
 ```
 
 Change the generated `deepLink` in `NoteDetailScreen.kt` from `notes/note-detail/{id}`
-to `notes/{id}`. Rebuild and open `notas://notes/42` (or
-`com.ejemplo.notas://notes/42` with the default scheme). The generated route
+to `notes/{id}`. Rebuild and open `notes://notes/42` (or
+`com.example.notes://notes/42` with the default scheme). The generated route
 takes `id` as a `String`.
 
 In an existing project, synchronize the values in `kore.json` with the manifest,
@@ -103,7 +103,7 @@ add this filter to the Activity that mounts the host and set
     <action android:name="android.intent.action.VIEW" />
     <category android:name="android.intent.category.DEFAULT" />
     <category android:name="android.intent.category.BROWSABLE" />
-    <data android:scheme="notas" />
+    <data android:scheme="notes" />
 </intent-filter>
 ```
 
@@ -143,11 +143,11 @@ from the domains in `--link-domains`.
     <category android:name="android.intent.category.BROWSABLE" />
     <data android:scheme="http" />
     <data android:scheme="https" />
-    <data android:host="notas.example" />
+    <data android:host="notes.example" />
 </intent-filter>
 ```
 
-Serve `https://notas.example/.well-known/assetlinks.json` over HTTPS without redirects.
+Serve `https://notes.example/.well-known/assetlinks.json` over HTTPS without redirects.
 Use the `applicationId` and SHA-256 fingerprint of the certificate that signs the installed app.
 [Verify App Links](https://developer.android.com/training/app-links/verify-applinks)
 
@@ -157,7 +157,7 @@ Use the `applicationId` and SHA-256 fingerprint of the certificate that signs th
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "com.ejemplo.notas",
+      "package_name": "com.example.notes",
       "sha256_cert_fingerprints": ["<SHA-256 certificate fingerprint>"]
     }
   }
@@ -178,7 +178,7 @@ In the target's `Info.plist`, add these keys to the root dictionary.
         <key>CFBundleURLName</key>
         <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
         <key>CFBundleURLSchemes</key>
-        <array><string>notas</string></array>
+        <array><string>notes</string></array>
     </dict>
 </array>
 ```
@@ -202,8 +202,8 @@ KotlinView()
 ```
 
 For Universal Links, add the **Associated Domains** capability to the signed target in
-Xcode and add an entry like `applinks:notas.example` for each domain. Serve
-`https://notas.example/.well-known/apple-app-site-association` over HTTPS with no redirects
+Xcode and add an entry like `applinks:notes.example` for each domain. Serve
+`https://notes.example/.well-known/apple-app-site-association` over HTTPS with no redirects
 or file extension. In `appIDs`, combine the app ID prefix and bundle ID.
 Adjust `components` to match your app's paths.
 [Configure associated domains](https://developer.apple.com/documentation/xcode/supporting-associated-domains)
@@ -213,7 +213,7 @@ Adjust `components` to match your app's paths.
   "applinks": {
     "details": [
       {
-        "appIDs": ["ABCDE12345.com.ejemplo.notas"],
+        "appIDs": ["ABCDE12345.com.example.notes"],
         "components": [{ "/": "/notes/*" }]
       }
     ]
@@ -224,7 +224,7 @@ Adjust `components` to match your app's paths.
 ## Desktop
 
 Pass the URL as the first argument at startup. For Compose Desktop with Gradle, you can
-use `./gradlew :apps:main:run --args='notas://notes/notes'`.
+use `./gradlew :apps:main:run --args='notes://notes/notes'`.
 
 ```kotlin
 import androidx.compose.ui.window.Window
@@ -279,28 +279,28 @@ The fallback accepts paths with dots, such as `/notes/release-1.2`, and only rew
 navigation requests that accept HTML. The server serves assets such as `main.js`
 and `.wasm` files directly. During development, open the app at
 `http://localhost:8080<basePath>`, for example `http://localhost:8080/` with the default
-base or `http://localhost:8080/mi-app/` with the example subpath.
+base or `http://localhost:8080/my-app/` with the example subpath.
 
 ### Deploy to a subpath
 
-To deploy under a subpath such as `/mi-app/`, use `--web-base-path` when generating the project.
+To deploy under a subpath such as `/my-app/`, use `--web-base-path` when generating the project.
 
 ```sh
-kore init Notas --package com.ejemplo.notas --web --web-base-path /mi-app/
+kore init Notes --package com.example.notes --web --web-base-path /my-app/
 ```
 
-The template writes `<base href="/mi-app/">` to both `index.html` files
+The template writes `<base href="/my-app/">` to both `index.html` files
 and stores the path in `web.basePath` in `kore.json`. By default it uses
 `<base href="/">` so the browser loads `main.js` from the root even when you open
 a deep link. To configure the base manually, use the `index.html` files in `jsMain` and `wasmJsMain`
 and adjust `webpack.config.d/history-api-fallback.js` to serve the app under that base in development.
 
 Publish the files under that subpath and configure the server to serve existing assets first
-and rewrite app navigation paths to `/mi-app/index.html`. The browser loads assets from
-`/mi-app/` even when you reload `/mi-app/notes/42`. Kore reads the `notes/{id}` pattern
-under the base and writes history URLs within `/mi-app/`.
+and rewrite app navigation paths to `/my-app/index.html`. The browser loads assets from
+`/my-app/` even when you reload `/my-app/notes/42`. Kore reads the `notes/{id}` pattern
+under the base and writes history URLs within `/my-app/`.
 
-On GitHub Pages, if you publish at `https://user.github.io/mi-app/`, use
-`--web-base-path /mi-app/` and copy the generated `index.html` to `404.html` alongside
+On GitHub Pages, if you publish at `https://user.github.io/my-app/`, use
+`--web-base-path /my-app/` and copy the generated `index.html` to `404.html` alongside
 it in the root of the published files. Pages serves that HTML at the requested URL
 with HTTP status 404.

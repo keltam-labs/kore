@@ -1,6 +1,6 @@
 /*
- * Los convention plugins de Kore. Es un included build: el build principal lo incluye desde sus settings
- * y comparte su catálogo de versiones.
+ * The main build includes Kore’s convention plugins through its settings file
+ * and shares its version catalog with this build.
  */
 dependencyResolutionManagement {
     repositories {

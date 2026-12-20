@@ -4,7 +4,7 @@ import com.keltam.kore.fixtures.notes.STATUS_CLIENT
 import com.keltam.kore.networking.HttpClientInstance
 import io.ktor.client.HttpClient
 
-/** El cliente por defecto de la app. En las pruebas, Koin recibe un cliente simulado. */
+/** Default HTTP client for the app. Tests supply a mock client to Koin. */
 @HttpClientInstance
 internal fun notesHttpClient(config: NotesClientConfig): HttpClient = config.client
 

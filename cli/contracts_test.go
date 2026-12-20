@@ -14,8 +14,8 @@ import (
 	"testing"
 )
 
-// Solo el contenido de las anotaciones es traducible. La propiedad "description"
-// del spec es un objeto de esquema y su nombre también forma parte del contrato.
+// Only annotation text can be translated. The spec's "description" property
+// is a schema object whose name is part of the contract.
 func maskDescriptions(value any) {
 	switch v := value.(type) {
 	case map[string]any:
@@ -33,7 +33,7 @@ func maskDescriptions(value any) {
 	}
 }
 
-// Referencias independientes de go generate y de la actualización de textos del driver.
+// Keep baselines independent of go generate and driver text updates.
 func TestSerializedContracts(t *testing.T) {
 	for _, path := range []string{"kore-spec.schema.json", "testdata/driver-tools.json"} {
 		t.Run(path, func(t *testing.T) {
@@ -53,14 +53,14 @@ func TestSerializedContracts(t *testing.T) {
 			maskDescriptions(got)
 			want := read(filepath.Join("testdata", "contracts", filepath.Base(path)))
 			if !reflect.DeepEqual(got, want) {
-				t.Fatalf("cambió el contrato serializado de %s. Revisa las claves, tipos, required, enums y discriminadores", path)
+				t.Fatalf("serialized contract changed for %s. Check keys, types, required fields, enums and discriminators", path)
 			}
 		})
 	}
 }
 
-// Inspecciona los constructores del puente, incluidos los rechazos anteriores
-// a la conexión. No se cuentan los códigos que llegan de la app y se reenvían.
+// Inspect bridge constructors, including rejections before a connection opens.
+// Exclude codes forwarded from the app.
 func TestBridgeErrorCodes(t *testing.T) {
 	want := []string{"forbidden", "invalid_arguments", "invalid_hello", "invalid_spec", "unauthorized", "unsupported_protocol", "wrong_project"}
 	files, err := filepath.Glob("*.go")
@@ -95,7 +95,7 @@ func TestBridgeErrorCodes(t *testing.T) {
 				}
 				value, ok := field.(*ast.BasicLit)
 				if !ok || value.Kind != token.STRING {
-					t.Fatalf("%s: código del puente sin literal verificable", path)
+					t.Fatalf("%s: bridge code has no verifiable literal", path)
 				}
 				code, err := strconv.Unquote(value.Value)
 				if err != nil {
@@ -108,6 +108,6 @@ func TestBridgeErrorCodes(t *testing.T) {
 	}
 	slices.Sort(got)
 	if !slices.Equal(slices.Compact(got), want) {
-		t.Fatalf("códigos del puente: %v, esperados: %v", got, want)
+		t.Fatalf("bridge codes: got %v, want %v", got, want)
 	}
 }

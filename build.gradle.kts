@@ -1,10 +1,10 @@
 import com.keltam.kore.gradle.NamedArgumentsPlugin
 
-// El JAR debe existir cuando Spotless resuelve su configuración separada, incluso con la caché de configuración.
-// El build incluido sustituye las mismas coordenadas en ambos classpaths. El motor lo aporta Spotless.
+// The JAR must exist when Spotless resolves its detached configuration, even with configuration caching.
+// The included build substitutes the same coordinates on both classpaths. Spotless provides the engine.
 buildscript { dependencies { classpath("com.keltam.kore:kore-ktlint-rules:local") { isTransitive = false } } }
 
-// Los plugins se cargan una sola vez aquí; cada módulo los aplica por sus convention plugins (build-logic).
+// Load plugins once here. Each module applies them through its convention plugins in build-logic.
 plugins {
     base
     id("com.keltam.kore") apply false
@@ -31,7 +31,7 @@ fun kotlinFiles(pattern: String): FileTree {
     return fileTree(projectDir) {
         include(pattern)
         exclude(*kotlinExclusions)
-        // Dentro de src/ también puede haber paquetes llamados build o generated.ksp.
+        // Packages under src/ can also be named build or generated.ksp.
         exclude {
             it.isDirectory &&
                 (it.name == "build" || it.path.endsWith("/generated/ksp") || it.path == "generated/ksp") &&
@@ -59,7 +59,7 @@ spotless {
     }
 }
 
-// Las librerías y las fixtures solo necesitan E3. La demo lo recibe de com.keltam.kore.
+// Libraries and fixtures only need E3. The demo gets it from com.keltam.kore.
 subprojects {
     listOf("kore.kmp-library", "kore.jvm-library", "kore.kmp-fixture").forEach { convention ->
         pluginManager.withPlugin(convention) { pluginManager.apply(NamedArgumentsPlugin::class.java) }
@@ -69,7 +69,7 @@ project(":samples:desktop:navigation:routes") {
     pluginManager.withPlugin("org.jetbrains.kotlin.jvm") { pluginManager.apply(NamedArgumentsPlugin::class.java) }
 }
 
-// La demo puede usar el plugin y probar los módulos de este checkout sin publicar los artefactos.
+// The demo can use the plugin and test modules from this checkout without publishing artifacts.
 allprojects {
     configurations.configureEach {
         resolutionStrategy.dependencySubstitution {
@@ -89,7 +89,7 @@ allprojects {
     }
 }
 
-// Los selectores de tareas de la raíz no recorren los builds incluidos.
+// Root task selectors do not traverse included builds.
 val koreGradlePlugin = gradle.includedBuild("kore-gradle-plugin")
 tasks.named("build") { dependsOn(koreGradlePlugin.task(":build")) }
 tasks.register("publishToMavenLocal") { dependsOn(koreGradlePlugin.task(":publishToMavenLocal")) }

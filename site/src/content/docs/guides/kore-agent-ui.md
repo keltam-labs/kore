@@ -22,7 +22,7 @@ and connect your backend.
 ```kotlin
 val chatDependencies = module {
     single<LlmClient> { client }
-    single { AgentChatConfig(voiceLanguageTag = "es-PE") }
+    single { AgentChatConfig(voiceLanguageTag = "en-US") }
 }
 startKore { modules(modules = chatDependencies) }
 ```

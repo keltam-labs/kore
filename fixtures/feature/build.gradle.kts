@@ -1,4 +1,4 @@
-// Un módulo de prueba del procesador (ver fixtures/README.md): no se publica.
+// Unpublished processor test module (see fixtures/README.md).
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
@@ -20,7 +20,7 @@ kotlin {
 }
 
 dependencies {
-    // El procesador corre una sola vez, sobre commonMain. En un proyecto que usa Kore publicado:
+    // Run the processor once on commonMain. For a published Kore release, use the following dependency.
     // add("kspCommonMainMetadata", libs.kore.compiler)
     add("kspCommonMainMetadata", project(":kore-compiler"))
 }

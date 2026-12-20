@@ -43,7 +43,7 @@ waiting for it. If native loading has started, task cancellation waits for that 
 
 ## Dictate and collect phrases
 
-Use a BCP 47 tag such as `es-PE` when starting a session. Web receives the full tag and
+Use a BCP 47 tag such as `en-US` when starting a session. Web receives the full tag and
 Whisper takes the base language. Controllers run in the UI scope. Call them from the same
 serialized context that processes their updates.
 
@@ -55,7 +55,7 @@ val dictation = DictationController(
     onUpdate = { update -> update.text?.let { text = it } },
 )
 // From the dictation button
-dictation.start(languageTag = "es-PE")
+dictation.start(languageTag = "en-US")
 ```
 
 When the user types during dictation, update the text and call `onUserTyped()`.
@@ -68,7 +68,7 @@ val voiceMode = VoiceModeController(
     onUpdate = { update -> update.utterance?.let { onPhrase(it) } },
 )
 // From the voice mode button
-voiceMode.start(languageTag = "es-PE")
+voiceMode.start(languageTag = "en-US")
 ```
 
 `VoiceModeController` delivers phrases when it detects silence. Adjust the criteria with
@@ -110,9 +110,9 @@ detection is unavailable.
 
 ```kotlin
 val wakeWord = WakeWord(
-    greeting = "Oye",
+    greeting = "Hey",
     name = "Luma",
-    greetings = setOf(element = "Hola"),
+    greetings = setOf(element = "Hello"),
     nameVariants = setOf(element = "Louna"),
     wholePhrases = setOf(element = "Luma"),
 )
@@ -122,12 +122,12 @@ val detector = WakeWordDetector(
     wakeWord = wakeWord,
     scope = scope,
 ) { match ->
-    // “Oye Luma, abre la lista” yields “abre la lista”.
+    // “Hey Luma, open the list” yields “open the list”.
     match.command?.let { onCommand(it) }
 }
 
 // After checking availability and getting microphone permission
-detector.start(languageTag = "es-PE")
+detector.start(languageTag = "en-US")
 ```
 
 Observe `detector.state` to show the listening status or error. If the phrase arrives alone,
@@ -169,8 +169,8 @@ If you cancel listening during inference, the microphone becomes available witho
 for the native call to finish.
 
 The final text may include the configured greeting and name to identify the command.
-For example, if the recognizer hears “Luma” and then “Abre la lista”, the final text may read
-“Oye Luma Abre la lista”. The audio in `AwaitingCommand` keeps the original wake word chunk.
+For example, if the recognizer hears “Luma” and then “Open the list”, the final text may read
+“Hey Luma Open the list”. The audio in `AwaitingCommand` keeps the original wake word chunk.
 The audio in `WakeWordMatch` adds the chunks that contribute the command, without synthesizing
 the greeting or filling the gaps between chunks.
 
