@@ -1,6 +1,6 @@
 package com.keltam.kore.speech.whisper
 
-/** Recorta tramos de voz con margen previo, una pausa de cierre y un límite de duración. */
+/** Cuts speech clips with pre-roll, a closing pause and a duration limit. */
 internal class WakeWordClipper(
     private val preRollBlocks: Int = 5,
     private val pauseBlocks: Int = 5,
@@ -12,14 +12,14 @@ internal class WakeWordClipper(
     var isDiscarding = false
         private set
 
-    /** Abandona el audio pendiente y exige una pausa real aunque se alcance el límite de duración. */
+    /** Drops pending audio and requires a real pause even at the duration limit. */
     fun discard() {
         blocks.clear()
         recording = false
         isDiscarding = silentBlocks < pauseBlocks
     }
 
-    /** Añade un bloque de unos 100 ms y devuelve el tramo si se completa. */
+    /** Adds a roughly 100 ms block and returns the clip if complete. */
     fun append(
         samples: FloatArray,
         hasVoice: Boolean,
@@ -50,7 +50,7 @@ internal class WakeWordClipper(
         return if (silentBlocks >= pauseBlocks || blocks.size >= maxBlocks) finish() else null
     }
 
-    /** Cierra el último tramo cuando se agota el audio. */
+    /** Closes the last clip at end of input. */
     fun finish(): FloatArray? {
         if (!recording) {
             return null

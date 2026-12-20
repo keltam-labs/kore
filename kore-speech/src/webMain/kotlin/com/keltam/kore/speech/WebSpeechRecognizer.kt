@@ -62,8 +62,8 @@ internal data class WebSpeechPart(
 )
 
 /**
- * Si el navegador termina tras emitir solo parciales, no hay un [SpeechEvent.Final]:
- * el modo voz descarta la frase y el dictado conserva el parcial en el borrador.
+ * If the browser ends with only partial results, there is no [SpeechEvent.Final]. Voice mode discards the utterance
+ * and dictation keeps the partial draft.
  */
 internal class WebSpeechRecognizer(
     private val bridge: WebSpeechBridge,
@@ -92,7 +92,7 @@ internal class WebSpeechRecognizer(
     override suspend fun checkAvailability(): SpeechAvailability {
         if (browserUnavailable == null) {
             val probe = ++deviceProbe
-            // Un sondeo sin respuesta conserva lo que se sabía; uno inconcluso (el navegador aún no lo sabe) lo borra.
+            // An unanswered probe keeps the previous value. An inconclusive response clears it.
             val probed = withTimeoutOrNull(timeMillis = 1_000) { Probed(present = bridge.hasMicrophone()) }
             if (probe == deviceProbe && probed != null) {
                 microphonePresent = probed.present
@@ -225,13 +225,11 @@ private fun webSpeechError(code: String): SpeechError = when (code) {
     "audio-capture", "NotFoundError" -> SpeechError.Unavailable(reason = SpeechUnavailableReason.NoMicrophone)
     "no-speech" -> SpeechError.NoSpeech
     "language-not-supported" -> SpeechError.Unavailable(reason = SpeechUnavailableReason.LanguageNotSupported)
-    "network" -> SpeechError.Failed(
-        cause = IllegalStateException(message = "Falló el servicio de reconocimiento del navegador (network)"),
-    )
-    else -> SpeechError.Failed(cause = IllegalStateException(message = "Falló el reconocimiento del navegador ($code)"))
+    "network" -> SpeechError.Failed(cause = IllegalStateException(message = "Browser speech service failed (network)"))
+    else -> SpeechError.Failed(cause = IllegalStateException(message = "Browser speech recognition failed ($code)"))
 }
 
-/** Resultado de un sondeo que sí respondió: [present] es nulo si el navegador no puede saberlo aún. */
+/** Probe response. [present] is null if the browser cannot tell yet. */
 private class Probed(
     val present: Boolean?,
 )

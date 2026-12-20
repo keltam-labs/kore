@@ -5,54 +5,52 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** Abre sesiones de reconocimiento de voz a petición de la app. */
+/** Opens speech recognition sessions on request. */
 public interface SpeechRecognizer {
-    /** Última disponibilidad conocida del reconocedor. */
+    /** Last known recognizer availability. */
     public val availability: SpeechAvailability
 
-    /** Consulta de nuevo la disponibilidad de la plataforma. */
+    /** Checks platform availability again. */
     public suspend fun checkAvailability(): SpeechAvailability = availability
 
-    /** Cambios de disponibilidad que la plataforma comunica espontáneamente. */
+    /** Availability changes reported spontaneously by the platform. */
     public val availabilityChanges: Flow<SpeechAvailability> get() = emptyFlow()
 
-    /** Si es verdadero, el [SpeechEvent.Final] de cada sesión cierra la frase del usuario. */
+    /** Whether each session's [SpeechEvent.Final] completes the user's utterance. */
     public val endsWithUtterance: Boolean get() = false
 
-    /** Frecuencia aproximada de los parciales. */
+    /** Approximate frequency of partial results. */
     public val partialCadence: SpeechPartialCadence get() = SpeechPartialCadence.Live
 
     /**
-     * Indica si el motor vuelve a procesar al comienzo de cada sesión el audio final de la anterior.
-     * Por defecto, cada sesión empieza con audio nuevo.
+     * Whether each session reprocesses the end of the previous session's audio. Sessions start with fresh audio by
+     * default.
      */
     public val replaysOverlap: Boolean get() = false
 
     /**
-     * Abre una sesión por colección con la etiqueta BCP 47 [languageTag].
-     * Al reemplazar una sesión, la colección anterior termina con [SpeechEvent.Failure] de motivo [SpeechError.Replaced].
-     * Cancelar la colección libera la captura.
-     * Los parciales contienen todo el texto de la sesión. El final o fallo cierra el flujo.
-     * El audio depende del motor. En Whisper el final lleva el PCM de la última ventana transcrita
-     * (hasta 30 segundos) y los parciales llegan sin audio.
-     * Si falta autorización para capturar audio, emite [SpeechError.PermissionDenied].
+     * Opens one session per collection with the BCP 47 tag [languageTag]. Replacing a session ends its collection
+     * with [SpeechEvent.Failure] and [SpeechError.Replaced]. Cancelling collection releases capture. Partial results
+     * contain the entire session transcript. A final result or failure closes the flow. Audio depends on the engine.
+     * Whisper includes PCM from the last transcribed window (up to 30 seconds) in the final result only. Emits
+     * [SpeechError.PermissionDenied] if capture lacks permission.
      */
     public fun listen(languageTag: String): Flow<SpeechEvent>
 
-    /** Pide el resultado final de la sesión activa. Sin una sesión activa, no hace nada. */
+    /** Requests the active session's final result. Does nothing without an active session. */
     public fun stop(): Unit
 }
 
-/** Ritmo con que un reconocedor actualiza la transcripción parcial. */
+/** How often a recognizer updates the partial transcript. */
 public enum class SpeechPartialCadence {
-    /** Actualizaciones frecuentes mientras se habla. */
+    /** Frequent updates during speech. */
     Live,
 
-    /** Actualizaciones por tramos que pueden tardar varios segundos. */
+    /** Updates in chunks that may take several seconds. */
     Chunked,
 }
 
-/** Plazo por defecto para recibir la confirmación de parada o el resultado final. */
+/** Default timeout for a stop acknowledgement or final result. */
 internal val SpeechPartialCadence.defaultFinalTimeout: Duration
     get() = when (this) {
         SpeechPartialCadence.Live -> 5.seconds

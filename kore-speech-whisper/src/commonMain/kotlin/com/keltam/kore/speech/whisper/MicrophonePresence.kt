@@ -3,7 +3,7 @@ package com.keltam.kore.speech.whisper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 
-/** Guarda la última comprobación del dispositivo para las consultas de disponibilidad. */
+/** Caches the latest device check for availability queries. */
 internal class MicrophonePresence(
     private val probe: () -> Boolean,
 ) {
@@ -12,7 +12,7 @@ internal class MicrophonePresence(
     val lastKnown: Boolean? get() = present.value
     val changes = present.filterNotNull()
 
-    /** La denegación confirma que hay entrada, pero impide escuchar. */
+    /** Denial confirms an input exists but prevents listening. */
     fun check(): MicrophoneDeniedException? {
         try {
             present.value = probe()

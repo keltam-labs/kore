@@ -12,9 +12,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
 /**
- * El microfono con `AudioRecord`: `VOICE_RECOGNITION`, 16 kHz, mono y PCM de 16 bits. El permiso `RECORD_AUDIO` lo
- * pide la pantalla antes; si falta, [open] falla con [MicrophoneDeniedException]. `AudioRecord` bloquea: todo
- * corre en `Dispatchers.IO`.
+ * Captures 16 kHz mono 16-bit PCM with `AudioRecord` and `VOICE_RECOGNITION`. The screen requests `RECORD_AUDIO`
+ * first. Without it, [open] throws [MicrophoneDeniedException]. Blocking calls run on `Dispatchers.IO`.
  */
 internal class AndroidPcmMicrophone(
     private val context: Context,
@@ -23,7 +22,7 @@ internal class AndroidPcmMicrophone(
 
     override fun isAvailable(): Boolean = context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)
 
-    @SuppressLint("MissingPermission") // se revisa aqui mismo
+    @SuppressLint("MissingPermission") // Permission checked here.
     override suspend fun open(): PcmAudioStream = withContext(context = Dispatchers.IO) {
         if (!hasMicrophonePermission(context = context)) {
             throw MicrophoneDeniedException()
@@ -102,7 +101,7 @@ internal class AndroidPcmStream(
                     return@withContext if (filled == 0) -1 else filled
                 }
                 read < 0 -> throw MicrophoneBusyException(
-                    cause = IllegalStateException("AudioRecord.read devolvió $read"),
+                    cause = IllegalStateException("AudioRecord.read returned $read"),
                 )
                 read == 0 -> delay(timeMillis = 10)
                 else -> filled += read

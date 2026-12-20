@@ -21,7 +21,7 @@ class AndroidPcmMicrophoneTest {
                     AudioRecord.ERROR_DEAD_OBJECT
                 }
             },
-            stop = { error(message = "El AudioRecord desconectado ya no se puede detener") },
+            stop = { error(message = "Cannot stop a disconnected AudioRecord") },
             release = { releases++ },
         )
         val buffer = ByteArray(size = 4)

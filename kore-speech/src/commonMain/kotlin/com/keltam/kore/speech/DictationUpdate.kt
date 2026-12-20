@@ -1,8 +1,8 @@
 package com.keltam.kore.speech
 
 /**
- * Cambio del dictado. Si [text] es nulo, la app conserva el texto del campo.
- * [audio] es el PCM del evento de reconocimiento que originó el cambio.
+ * Dictation update. When [text] is null, the app keeps the current field contents. [audio] carries PCM from the
+ * recognition event that triggered this update.
  */
 public data class DictationUpdate(
     val state: DictationState,
@@ -13,7 +13,7 @@ public data class DictationUpdate(
     val audio: SpeechAudio? = null,
 ) {
     @Deprecated(
-        message = "Firma de compatibilidad binaria",
+        message = "Binary compatibility signature",
         level = DeprecationLevel.HIDDEN,
     )
     public constructor(
@@ -32,7 +32,7 @@ public data class DictationUpdate(
     )
 
     @Deprecated(
-        message = "Firma de compatibilidad binaria",
+        message = "Binary compatibility signature",
         level = DeprecationLevel.HIDDEN,
     )
     public fun copy(

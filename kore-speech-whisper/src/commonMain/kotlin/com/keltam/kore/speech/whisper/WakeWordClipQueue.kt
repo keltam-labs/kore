@@ -7,13 +7,13 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.ComparableTimeMark
 
-/** Conserva los posibles tramos de la orden desde que Whisper empieza a evaluar la activación. */
+/** Keeps potential command clips from the moment Whisper starts evaluating a wake phrase. */
 internal class WakeWordClipQueue {
     private val clipper = WakeWordClipper()
     private var current: PendingClip? = null
     private val pending = ArrayDeque<PendingClip>()
 
-    // La primera candidata queda reservada aunque el consumidor aún no se haya reanudado.
+    // Reserve the first candidate even if the consumer has yet to resume.
     private val candidate = Channel<PendingClip>(capacity = 1)
     private var waitingForCandidate = true
     private val commandAvailable = Channel<Unit>(capacity = Channel.CONFLATED)
@@ -25,7 +25,7 @@ internal class WakeWordClipQueue {
 
     suspend fun receiveCandidate(): PendingClip? = candidate.receiveCatching().getOrNull()
 
-    /** Si la candidata anterior no activa la escucha, solo interesan las dos frases más recientes. */
+    /** If the previous candidate fails to trigger listening, keep only the two latest phrases. */
     suspend fun discardAndReceiveNextCandidate(): PendingClip? {
         lock.withLock {
             keepRecentPhrases()
@@ -38,7 +38,7 @@ internal class WakeWordClipQueue {
         return receiveCandidate()
     }
 
-    /** Descarta el audio incompleto al confirmar la frase sin perder la orden que ya contiene. */
+    /** Drops incomplete audio on confirmation while preserving any command already in the phrase. */
     suspend fun confirmActivation(hasCommand: Boolean) = lock.withLock {
         if (overflow) {
             clipper.discard()
@@ -52,14 +52,14 @@ internal class WakeWordClipQueue {
 
     suspend fun limitCommand(limit: ComparableTimeMark) = lock.withLock { commandLimit = limit }
 
-    /** El recorte y la confirmación comparten el bloqueo para que el descarte incluya el tramo en curso. */
+    /** Clipping and confirmation share a lock so discarding includes the current clip. */
     suspend fun append(
         samples: FloatArray,
         hasVoice: Boolean,
         now: ComparableTimeMark,
     ): Boolean = lock.withLock {
         if (hasVoice && !clipper.isDiscarding) {
-            // Anuncia el inicio aunque el tramo termine después de la ventana.
+            // Report onset even if the clip ends after the window.
             val clip = current ?: PendingClip(startedAt = now).also {
                 if (!add(clip = it)) {
                     return@withLock false
@@ -120,7 +120,7 @@ internal class WakeWordClipQueue {
         if (capturingCommand) {
             throw CommandAudioOverflowException()
         }
-        // Hasta conocer la candidata, la pérdida solo invalida su posible orden.
+        // Until the candidate is known, lost audio invalidates only its potential command.
         overflow = true
         while (exceedsBudget()) removeFirst()
     }
@@ -158,7 +158,7 @@ internal class WakeWordClipQueue {
     private companion object {
         const val MAX_PENDING_CLIPS = 32
 
-        /** Diez segundos de orden más margen para un tramo entero de hasta nueve segundos y el audio previo. */
+        /** Allow ten seconds for the command plus a full clip of up to nine seconds and pre-roll. */
         const val MAX_PENDING_SAMPLES = 20 * WhisperAudio.SAMPLE_RATE
     }
 }

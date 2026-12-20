@@ -299,7 +299,7 @@ Ambas funciones están en `com.keltam.kore.agent.ui`.
 
 El chat ofrece dictado y modo voz si el motor está disponible. Desactiva ambos con
 `AgentChatConfig(voiceEnabled = false)` y configura el idioma con `voiceLanguageTag`
-(BCP 47, `es` por defecto). Registra `single<SpeechRecognizer> { recognizer }` en Koin
+(BCP 47, `en` por defecto). Registra `single<SpeechRecognizer> { recognizer }` en Koin
 para usar un backend propio como Whisper. Si falta ese registro, el chat usa
 `KoreSpeech.recognizer()`, que incorpora el motor web cuando el navegador lo admite.
 

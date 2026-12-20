@@ -2,7 +2,7 @@ package com.keltam.kore.speech.whisper
 
 import com.keltam.kore.speech.requireLanguageTag
 
-/** Idiomas base admitidos por Whisper. La región y la escritura se ignoran. */
+/** Base languages supported by Whisper. Region and script are ignored. */
 internal object SpeechLocales {
     private val languages = (
         "en zh de es ru ko fr ja pt tr pl ca nl ar sv it id hi fi vi he uk el ms cs ro da " +

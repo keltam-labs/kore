@@ -10,13 +10,12 @@ import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
 
-/** Crea el backend Whisper local para iOS. */
+/** Creates the local Whisper backend for iOS. */
 public object KoreSpeechWhisper {
     /**
-     * Crea un reconocedor. La app declara `NSMicrophoneUsageDescription` en su Info.plist.
-     * El modo de grabación puede interrumpir la reproducción durante el dictado. Al terminar,
-     * se restaura la configuración de audio que cambió Whisper y la sesión sigue activa.
-     * La app decide cuándo reanudar su reproducción o desactivar la sesión compartida.
+     * Creates a recognizer. Declare `NSMicrophoneUsageDescription` in Info.plist. Recording may interrupt playback
+     * during dictation. Whisper restores any settings it changed and leaves the session active. The app decides when
+     * to resume playback or deactivate the shared session.
      */
     @OptIn(ExperimentalForeignApi::class)
     public fun recognizer(config: WhisperConfig = WhisperConfig()): WhisperSpeechRecognizer {
@@ -37,7 +36,7 @@ public object KoreSpeechWhisper {
         )
     }
 
-    /** Crea un reconocedor de activación con el modelo y la captura locales de Whisper. */
+    /** Creates a wake word recognizer using local Whisper capture and inference. */
     public fun wakeWordRecognizer(config: WhisperConfig = WhisperConfig()): WakeWordRecognizer =
         recognizer(config = config).wakeWordRecognizer()
 }

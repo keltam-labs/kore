@@ -42,6 +42,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
+- El dictado y el modo voz del chat usan inglés (`en`) por defecto. Para usar español, configura
+  `AgentChatConfig(voiceLanguageTag = "es")`.
 - **Formato Kotlin obligatorio por defecto.** Si ni el módulo ni la raíz declaran un formato Kotlin en
   Spotless, Kore agrega el suyo y lo exige en `check` y `build`, aunque ya uses Spotless para otros formatos.
   Para aplazarlo por módulo, usa `kore { formatting = false }`. Para migrar, quita esa opción, ejecuta

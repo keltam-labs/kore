@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 
 class WhisperPlatformDesktopTest {
     @Test
-    fun givenCadaSistemaYProcesador_whenSePreguntaSiHayWhisper_thenSoloDondeLlamatikTraeSuBinario() {
+    fun givenPlatformAndProcessor_whenCheckingSupport_thenRequiresBundledLlamatikBinary() {
         // Act / Assert
         assertTrue(
             actual = isWhisperSupported(
@@ -57,7 +57,7 @@ class WhisperPlatformDesktopTest {
     }
 
     @Test
-    fun givenQueLaLibreriaNativaNoCarga_whenSePregunta_thenEsUnFalloDeCarga() {
+    fun givenMissingNativeLibrary_whenChecking_thenReportsLoadFailure() {
         // Act / Assert
         assertTrue(actual = isNativeLoadFailure(error = UnsatisfiedLinkError("libllama_jni")))
         assertTrue(actual = isNativeLoadFailure(error = ExceptionInInitializerError()))
@@ -65,7 +65,7 @@ class WhisperPlatformDesktopTest {
     }
 
     @Test
-    fun givenLosMezcladoresQueGraban_whenSoloEstaElDePorDefecto_thenNoHayMicrofono() {
+    fun givenCaptureMixers_whenOnlyDefaultExists_thenReportsNoMicrophone() {
         // Act / Assert
         assertFalse(actual = DesktopMicrophone.hasCaptureDevice(captureMixers = emptyList()))
         assertFalse(
@@ -89,7 +89,7 @@ class WhisperPlatformDesktopTest {
     }
 
     @Test
-    fun givenLoQueFallaAlAbrirLaEntrada_whenSeTraduce_thenDiceQuePasoConElMicrofono() {
+    fun givenInputFailure_whenMapping_thenReportsMicrophoneCause() {
         // Act / Assert
         assertIs<MicrophoneBusyException>(value = DesktopMicrophone.failure(error = LineUnavailableException()))
         assertIs<MicrophoneDeniedException>(value = DesktopMicrophone.failure(error = SecurityException()))
@@ -99,7 +99,7 @@ class WhisperPlatformDesktopTest {
     }
 
     @Test
-    fun givenAccesoDenegado_whenSeCompruebaLaEntrada_thenLoConservaParaLaSesion() {
+    fun givenDeniedAccess_whenProbingInput_thenPreservesDenialForSession() {
         val denied = SecurityException()
         val error = assertFailsWith<MicrophoneDeniedException> {
             DesktopMicrophone.checkCapture { throw denied }
@@ -112,9 +112,9 @@ class WhisperPlatformDesktopTest {
     }
 
     @Test
-    fun givenOtroFalloAlAbrirLaEntrada_whenSeTraduce_thenQuedaComoEsta() {
+    fun givenOtherInputFailure_whenMapping_thenPreservesFailure() {
         // Arrange
-        val error = IllegalStateException("inesperado")
+        val error = IllegalStateException("unexpected")
 
         // Act / Assert
         assertSame(

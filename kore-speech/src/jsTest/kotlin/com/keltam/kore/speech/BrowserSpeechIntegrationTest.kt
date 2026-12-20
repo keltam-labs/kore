@@ -4,11 +4,11 @@ import kotlin.test.Test
 
 class BrowserSpeechIntegrationTest {
     @Test
-    fun givenElReconocedorDelNavegador_whenSeEscuchaLuegoSeCancela_thenUsaLaApiYLimpiaLosListeners() =
+    fun givenBrowserRecognizer_whenCancellingListening_thenUsesApiAndRemovesListeners() =
         testBrowserRecognition(install = ::fixture)
 
     @Test
-    fun givenDistintosPermisosYDispositivos_whenConsultaDisponibilidad_thenSoloBloqueaSinMicrofonoConfirmado() =
+    fun givenPermissionsAndDevices_whenCheckingAvailability_thenBlocksOnlyConfirmedAbsence() =
         testBrowserMicrophone(install = ::fixture)
 }
 

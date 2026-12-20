@@ -4,7 +4,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 
-/** Lee y analiza bloques hasta el fin del audio o hasta que el consumidor deja de necesitarlos. */
+/** Reads and analyzes blocks until audio ends or the consumer stops requesting them. */
 internal suspend fun PcmAudioStream.readBlocks(
     consume: suspend (samples: FloatArray, level: Float, hasVoice: Boolean) -> Boolean,
 ) {

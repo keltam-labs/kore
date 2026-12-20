@@ -1,10 +1,8 @@
 package com.keltam.kore.speech
 
 /**
- * Audio del tramo reconocido dentro de una sesión, en PCM mono de 16 bits con signo.
- * Las muestras están en orden de captura, a [sampleRate] Hz. Puede haber huecos:
- * se omiten las ventanas sin voz.
- * El constructor público copia las muestras que recibe.
+ * Signed 16-bit mono PCM for the recognized portion of a session. Samples follow capture order at [sampleRate] Hz.
+ * Skipping windows without speech can leave gaps. The public constructor copies the input samples.
  */
 public class SpeechAudio internal constructor(
     samples: ShortArray,
@@ -19,14 +17,14 @@ public class SpeechAudio internal constructor(
         takeOwnership = false,
     )
 
-    /** Número de muestras PCM. */
+    /** Number of PCM samples. */
     public val size: Int get() = pcm.size
 
-    /** Devuelve una copia de las muestras PCM. */
+    /** Returns a copy of the PCM samples. */
     public fun toShortArray(): ShortArray = pcm.copyOf()
 
     public companion object {
-        /** Transfiere [samples] al resultado. El motor debe dejar de usar el arreglo. */
+        /** Transfers [samples] to the result. The engine must stop using the array. */
         @SpeechAudioOwnership
         public fun takeOwnership(
             samples: ShortArray,
@@ -44,6 +42,6 @@ public class SpeechAudio internal constructor(
     override fun hashCode(): Int = 31 * sampleRate + pcm.contentHashCode()
 }
 
-/** API para motores que transfieren un arreglo PCM recién creado. */
-@RequiresOptIn(message = "El motor debe ceder el arreglo PCM y dejar de usarlo.")
+/** API for engines that transfer ownership of a new PCM array. */
+@RequiresOptIn(message = "The engine must transfer the PCM array and stop using it.")
 public annotation class SpeechAudioOwnership

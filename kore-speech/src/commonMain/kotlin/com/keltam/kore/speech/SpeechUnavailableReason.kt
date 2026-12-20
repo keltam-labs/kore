@@ -1,25 +1,25 @@
 package com.keltam.kore.speech
 
-/** Motivo de indisponibilidad que la app puede presentar al usuario. */
+/** Reason for unavailability that the app can show the user. */
 public enum class SpeechUnavailableReason {
-    /** El módulo base se usa sin un motor de reconocimiento. */
+    /** The base module has no recognition engine configured. */
     BackendNotConfigured,
 
-    /** La plataforma no puede ejecutar el reconocedor. */
+    /** The platform cannot run the recognizer. */
     PlatformNotSupported,
 
-    /** El navegador carece de una API de reconocimiento compatible. */
+    /** The browser lacks a compatible recognition API. */
     BrowserNotSupported,
 
-    /** Falta un servicio de reconocimiento o está desactivado. */
+    /** A recognition service is missing or disabled. */
     NoRecognizer,
 
-    /** El motor no admite el idioma solicitado. */
+    /** The engine does not support the requested language. */
     LanguageNotSupported,
 
-    /** No hay una entrada de audio disponible. */
+    /** No audio input is available. */
     NoMicrophone,
 
-    /** El navegador requiere un contexto seguro para acceder a la voz. */
+    /** The browser requires a secure context for speech access. */
     InsecureContext,
 }

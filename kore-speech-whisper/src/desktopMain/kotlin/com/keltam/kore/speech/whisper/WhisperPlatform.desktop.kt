@@ -6,9 +6,9 @@ import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
 import okio.FileSystem
 
-/** Crea el backend Whisper local para Desktop. */
+/** Creates the local Whisper backend for Desktop. */
 public object KoreSpeechWhisper {
-    /** Crea un reconocedor con la entrada de audio de Java Sound. */
+    /** Creates a recognizer with Java Sound input. */
     public fun recognizer(config: WhisperConfig = WhisperConfig()): WhisperSpeechRecognizer = WhisperSpeechRecognizer(
         engine = WhisperRuntime.engine(
             config = config,
@@ -19,7 +19,7 @@ public object KoreSpeechWhisper {
         prompt = config.prompt,
     )
 
-    /** Crea un reconocedor de activación con el modelo y la captura locales de Whisper. */
+    /** Creates a wake word recognizer using local Whisper capture and inference. */
     public fun wakeWordRecognizer(config: WhisperConfig = WhisperConfig()): WakeWordRecognizer =
         recognizer(config = config).wakeWordRecognizer()
 }
@@ -29,7 +29,7 @@ internal actual fun isWhisperSupported(): Boolean = isWhisperSupported(
     osArch = System.getProperty("os.arch").orEmpty(),
 )
 
-/** Plataformas Desktop para las que Llamatik incluye un binario nativo. */
+/** Desktop platforms with native binaries bundled by Llamatik. */
 internal fun isWhisperSupported(
     osName: String,
     osArch: String,

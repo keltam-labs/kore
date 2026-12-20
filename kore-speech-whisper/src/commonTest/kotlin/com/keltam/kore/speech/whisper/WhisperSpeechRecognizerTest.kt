@@ -83,7 +83,7 @@ class WhisperSpeechRecognizerTest {
 
         download.complete(value = Unit)
         assertEquals(
-            expected = "texto",
+            expected = "text",
             actual = fixture.recognizer.transcriber
                 .transcribe(
                     samples = floatArrayOf(0.1f),
@@ -121,7 +121,7 @@ class WhisperSpeechRecognizerTest {
     @Test
     fun givenFailingPresenceProbe_whenChecking_thenReportsUnknownDeviceAsUnavailable() = runTest {
         val fixture = fixture()
-        fixture.microphone.probeError = IllegalStateException("No se pudo consultar el dispositivo")
+        fixture.microphone.probeError = IllegalStateException("Could not query the device")
         assertEquals(
             expected = SpeechAvailability.Unavailable(reason = SpeechUnavailableReason.NoMicrophone),
             actual = fixture.recognizer.checkAvailability(),
@@ -152,7 +152,7 @@ class WhisperSpeechRecognizerTest {
         expected[0] = 1
         assertEquals(
             expected = SpeechEvent.Final(
-                text = "texto",
+                text = "text",
                 audio = SpeechAudio(
                     samples = expected,
                     sampleRate = 16_000,
@@ -175,7 +175,7 @@ class WhisperSpeechRecognizerTest {
         runCurrent()
 
         assertEquals(
-            expected = listOf(element = SpeechEvent.Partial(text = "texto")),
+            expected = listOf(element = SpeechEvent.Partial(text = "text")),
             actual = events.filterIsInstance<SpeechEvent.Partial>(),
         )
 
@@ -187,7 +187,7 @@ class WhisperSpeechRecognizerTest {
         expected[0] = 1
         assertEquals(
             expected = SpeechEvent.Final(
-                text = "texto",
+                text = "text",
                 audio = SpeechAudio(
                     samples = expected,
                     sampleRate = 16_000,
@@ -249,7 +249,7 @@ class WhisperSpeechRecognizerTest {
         assertTrue(actual = SpeechEvent.Listening in events)
         assertTrue(actual = SpeechEvent.Transcribing in events)
         assertEquals(
-            expected = "texto",
+            expected = "text",
             actual = assertIs<SpeechEvent.Final>(value = events.last()).text,
         )
         assertEquals(
@@ -321,7 +321,7 @@ class WhisperSpeechRecognizerTest {
     @Test
     fun givenEngineThatAlwaysFails_whenListening_thenStopsAfterTwoRetriesAndReleasesMicrophone() = runTest {
         val fixture = fixture()
-        val engineError = WhisperException(message = "Falló la inferencia")
+        val engineError = WhisperException(message = "Inference failed")
         fixture.engine.inferenceError = engineError
 
         val events = fixture.recognizer.listen(languageTag = "es").toList()
@@ -329,7 +329,7 @@ class WhisperSpeechRecognizerTest {
         val failure = assertIs<SpeechEvent.Failure>(value = events.last())
         val error = assertIs<SpeechError.Failed>(value = failure.error)
         val exhausted = assertIs<LiveTranscriptionFailure>(value = error.cause)
-        // Al recuperar la traza, las corrutinas pueden copiar la excepción y encadenar la original: se busca en la cadena.
+        // Stack trace recovery can copy exceptions and chain the original. Search the cause chain.
         val cause = generateSequence(seed = exhausted.cause) { it.cause }.filterIsInstance<WhisperException>().first()
         assertEquals(
             expected = engineError.message,
@@ -379,7 +379,7 @@ class WhisperSpeechRecognizerTest {
         )
 
         assertEquals(
-            expected = "texto texto",
+            expected = "text text",
             actual = result.getOrThrow(),
         )
         assertEquals(
@@ -446,7 +446,7 @@ class WhisperSpeechRecognizerTest {
         )
         downloaded.complete(value = Unit)
         runCurrent()
-        fixture.recognizer.prepare { error(message = "El modelo ya debía estar listo") }
+        fixture.recognizer.prepare { error(message = "The model should already be ready") }
         assertEquals(
             expected = 1,
             actual = downloads,
@@ -580,7 +580,7 @@ class WhisperSpeechRecognizerTest {
         ): String {
             languages += language
             inferenceError?.let { throw it }
-            return "texto"
+            return "text"
         }
     }
 

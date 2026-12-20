@@ -18,11 +18,9 @@ import platform.AVFAudio.setActive
 import platform.Foundation.NSError
 
 /**
- * Captura con `AVAudioEngine` y configura la sesión compartida en modo de grabación.
- * Durante el dictado, la categoría de grabación puede interrumpir la reproducción de la app
- * anfitriona. Al cerrar, se restaura la configuración previa si Whisper la cambió. iOS no
- * expone el estado de activación previo, por lo que la app anfitriona gestiona la desactivación
- * de su sesión y la reanudación de la reproducción.
+ * Captures with `AVAudioEngine` and sets the shared session to recording mode. Recording can interrupt host app
+ * playback during dictation. Closing restores settings changed by Whisper. Since iOS hides the previous activation
+ * state, the host app manages session deactivation and playback resumption.
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal class MicrophoneAudio {
@@ -31,12 +29,12 @@ internal class MicrophoneAudio {
     private var isTapInstalled = false
 
     /**
-     * La categoria, el modo y las opciones que tenia la sesion de audio antes de dictar: al terminar se
-     * devuelven, para no dejar la app en solo grabacion (sin sonido ni reproduccion). Null si no se cambio.
+     * Previous category, mode and options to restore after dictation so the app can play audio again. Null if
+     * unchanged.
      */
     private var previousSession: PreviousAudioSession? = null
 
-    /** Empieza a leer el microfono y pasa cada buffer a [onBuffer], en el hilo de audio. Devuelve el fallo, o null. */
+    /** Starts microphone capture, passing buffers to [onBuffer] on the audio thread. Returns the error or null. */
     fun start(onBuffer: (AVAudioPCMBuffer) -> Unit): Throwable? {
         val previous = PreviousAudioSession(
             category = audioSession.category,
@@ -78,7 +76,7 @@ internal class MicrophoneAudio {
         return attempt { error -> engine.startAndReturnError(outError = error) }
     }
 
-    /** Deja de leer el microfono. */
+    /** Stops reading the microphone. */
     fun stop() {
         engine.stop()
         if (isTapInstalled) {
@@ -87,7 +85,7 @@ internal class MicrophoneAudio {
         }
     }
 
-    /** Detiene la captura y restaura la configuración que cambió [start]. */
+    /** Stops capture and restores settings changed by [start]. */
     fun release() {
         stop()
         previousSession?.let { previous ->
@@ -101,17 +99,17 @@ internal class MicrophoneAudio {
         previousSession = null
     }
 
-    /** Corre una llamada de AVFoundation que avisa el fallo con un `NSError`; devuelve el fallo o null. */
+    /** Runs an AVFoundation call that reports failure via `NSError` and returns the error or null. */
     private fun attempt(call: (CPointer<ObjCObjectVar<NSError?>>) -> Boolean): Throwable? = memScoped {
         val error = alloc<ObjCObjectVar<NSError?>>()
         if (call(error.ptr)) {
             null
         } else {
-            IllegalStateException(message = error.value?.localizedDescription ?: "No se pudo usar el microfono")
+            IllegalStateException(message = error.value?.localizedDescription ?: "Could not use the microphone")
         }
     }
 
-    /** Lo que [start] cambia de la sesion de audio, para devolverlo en [release]. */
+    /** Audio session settings changed by [start] for restoration in [release]. */
     private class PreviousAudioSession(
         val category: String?,
         val mode: String?,

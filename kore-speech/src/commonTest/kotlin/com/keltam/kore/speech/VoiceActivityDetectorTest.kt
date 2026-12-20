@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 
 class VoiceActivityDetectorTest {
     @Test
-    fun givenRuidoDeFondoParejo_whenLleganSusBloques_thenNingunoEsVoz() {
+    fun givenSteadyBackgroundNoise_whenProcessingBlocks_thenDetectsNoSpeech() {
         // Arrange
         val detector = VoiceActivityDetector()
 
@@ -23,7 +23,7 @@ class VoiceActivityDetectorTest {
     }
 
     @Test
-    fun givenRuidoDeFondo_whenAlguienHabla_thenSuVozCuentaDesdeElSegundoBloqueYAlCallarDejaDeContar() {
+    fun givenBackgroundNoise_whenSpeaking_thenDetectsFromSecondBlockUntilSilence() {
         // Arrange
         val detector = VoiceActivityDetector()
         repeat(times = 10) { detector.isVoice(level = 0.03f) }
@@ -36,17 +36,17 @@ class VoiceActivityDetectorTest {
         // Assert
         assertFalse(
             actual = speaking.first(),
-            message = "un bloque suelto no es voz",
+            message = "One isolated block does not indicate speech",
         )
         assertTrue(actual = speaking.drop(n = 1).all { it })
         assertFalse(actual = quiet)
-        // la pausa baja el ruido de fondo rápido
+        // The pause quickly lowers the noise floor.
         assertTrue(actual = checkNotNull(value = detector.noiseFloor) < floorWhileSpeaking)
     }
 
     @Test
-    fun givenRuidoDeOficinaConPicosSueltos_whenLleganSusBloques_thenNingunPicoEsVoz() {
-        // Arrange: el ruido de un MacBook en una oficina, medido (nivel = RMS x 4), con picos de un bloque
+    fun givenOfficeNoise_whenProcessingIsolatedSpikes_thenDetectsNoSpeech() {
+        // Arrange with measured MacBook office noise (level = RMS x 4) and single-block spikes.
         val detector = VoiceActivityDetector(
             minLevel = 0.04f,
             ratio = 2f,
@@ -62,7 +62,7 @@ class VoiceActivityDetectorTest {
     }
 
     @Test
-    fun givenUnEquipoMuySilencioso_whenLlegaAlgoApenasMasFuerte_thenNoEsVozPorDebajoDelMinimo() {
+    fun givenQuietDevice_whenLevelBelowMinimum_thenDetectsNoSpeech() {
         // Arrange
         val detector = VoiceActivityDetector()
         repeat(times = 5) { detector.isVoice(level = 0.001f) }
@@ -75,18 +75,18 @@ class VoiceActivityDetectorTest {
         // Assert
         assertTrue(
             actual = belowMinimum.none { it },
-            message = "50 veces el ruido, pero bajo el mínimo de voz",
+            message = "50 times the noise floor but below the speech threshold",
         )
         assertTrue(actual = atMinimum)
     }
 
     @Test
-    fun givenUnaFraseLarga_whenSeHablaSinPausas_thenElRuidoDeFondoSubeDespacioYLaVozSigueContando() {
+    fun givenLongUtterance_whenSpeakingContinuously_thenRaisesFloorSlowlyAndKeepsDetectingSpeech() {
         // Arrange
         val detector = VoiceActivityDetector()
         detector.isVoice(level = 0.02f)
 
-        // Act: 3 s de voz pareja, en bloques de 100 ms
+        // Act with 3 seconds of steady speech in 100 ms blocks.
         val results = List(size = 30) { detector.isVoice(level = 0.3f) }
 
         // Assert
@@ -95,7 +95,7 @@ class VoiceActivityDetectorTest {
     }
 
     @Test
-    fun givenUnaFraseLargaConVozBaja_whenNuncaHaySilencio_thenLaVozNoSubeElUmbralHastaDejarDeContar() {
+    fun givenQuietUtterance_whenSpeakingContinuously_thenKeepsThresholdBelowSpeech() {
         // Arrange
         val detector = VoiceActivityDetector(
             minLevel = 0.05f,
@@ -103,18 +103,18 @@ class VoiceActivityDetectorTest {
         )
         repeat(times = 10) { detector.isVoice(level = 0.03f) }
 
-        // Act: 10 s de voz pareja, sin un respiro, apenas sobre el umbral
+        // Act with 10 seconds of continuous speech just above the threshold.
         val results = List(size = 100) { detector.isVoice(level = 0.09f) }
 
         // Assert
         assertTrue(
             actual = results.drop(n = 1).all { it },
-            message = "con la subida de antes (1 % por bloque) dejaba de contar a los ~3 s",
+            message = "The previous 1% rise per block lost speech after about 3 seconds",
         )
     }
 
     @Test
-    fun givenUnPrimerBloqueMuyBajo_whenSigueElRuidoReal_thenElRuidoDeFondoLoAlcanzaEnMedioSegundo() {
+    fun givenQuietFirstBlock_whenActualNoiseArrives_thenCalibratesWithinHalfASecond() {
         // Arrange
         val detector = VoiceActivityDetector()
         detector.isVoice(level = 0.002f)
@@ -127,7 +127,7 @@ class VoiceActivityDetectorTest {
     }
 
     @Test
-    fun givenElRuidoYaMedido_whenElMicrofonoSeReabreConAlguienHablando_thenLoSigueContandoComoVoz() {
+    fun givenMeasuredNoise_whenReopeningDuringSpeech_thenStillDetectsSpeech() {
         // Arrange
         val detector = VoiceActivityDetector()
         repeat(times = 10) { detector.isVoice(level = 0.03f) }
@@ -142,7 +142,7 @@ class VoiceActivityDetectorTest {
     }
 
     @Test
-    fun givenElPrimerBloque_whenLlega_thenSoloMideElRuidoDeFondo() {
+    fun givenFirstBlock_whenProcessing_thenOnlyMeasuresNoise() {
         // Arrange
         val detector = VoiceActivityDetector()
 

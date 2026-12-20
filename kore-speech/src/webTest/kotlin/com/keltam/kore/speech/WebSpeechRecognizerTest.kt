@@ -21,7 +21,7 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class WebSpeechRecognizerTest {
     @Test
-    fun givenUnaSesionWeb_whenLleganParcialesFinalYFin_thenEntregaTextoAcumuladoYUnTerminal() = runTest {
+    fun givenWebSession_whenReceivingPartialsFinalAndEnd_thenDeliversCombinedTextAndOneTerminal() = runTest {
         val bridge = FakeBridge()
         val recognizer = WebSpeechRecognizer(bridge = bridge)
         val events = mutableListOf<SpeechEvent>()
@@ -34,11 +34,11 @@ class WebSpeechRecognizerTest {
         handle.events.result(
             parts = listOf(
                 WebSpeechPart(
-                    text = "Hola ",
+                    text = "Hello ",
                     isFinal = true,
                 ),
                 WebSpeechPart(
-                    text = "mun",
+                    text = "wor",
                     isFinal = false,
                 ),
             ),
@@ -46,11 +46,11 @@ class WebSpeechRecognizerTest {
         handle.events.result(
             parts = listOf(
                 WebSpeechPart(
-                    text = "Hola ",
+                    text = "Hello ",
                     isFinal = true,
                 ),
                 WebSpeechPart(
-                    text = "mundo",
+                    text = "world",
                     isFinal = false,
                 ),
             ),
@@ -58,11 +58,11 @@ class WebSpeechRecognizerTest {
         handle.events.result(
             parts = listOf(
                 WebSpeechPart(
-                    text = "Hola ",
+                    text = "Hello ",
                     isFinal = true,
                 ),
                 WebSpeechPart(
-                    text = "mundo.",
+                    text = "world.",
                     isFinal = true,
                 ),
             ),
@@ -83,9 +83,9 @@ class WebSpeechRecognizerTest {
         assertEquals(
             expected = listOf(
                 SpeechEvent.Listening,
-                SpeechEvent.Partial(text = "Hola mun"),
-                SpeechEvent.Partial(text = "Hola mundo"),
-                SpeechEvent.Final(text = "Hola mundo."),
+                SpeechEvent.Partial(text = "Hello wor"),
+                SpeechEvent.Partial(text = "Hello world"),
+                SpeechEvent.Final(text = "Hello world."),
             ),
             actual = events,
         )
@@ -97,7 +97,7 @@ class WebSpeechRecognizerTest {
     }
 
     @Test
-    fun givenUnaSesionActiva_whenSePideElFinal_thenParaUnaVezYEsperaElResultado() = runTest {
+    fun givenActiveSession_whenRequestingFinal_thenStopsOnceAndWaits() = runTest {
         val bridge = FakeBridge()
         val recognizer = WebSpeechRecognizer(bridge = bridge)
         val events = mutableListOf<SpeechEvent>()
@@ -124,20 +124,20 @@ class WebSpeechRecognizerTest {
         handle.events.result(
             parts = listOf(
                 element = WebSpeechPart(
-                    text = "Hola",
+                    text = "Hello",
                     isFinal = true,
                 ),
             ),
         )
         job.join()
         assertEquals(
-            expected = listOf<SpeechEvent>(element = SpeechEvent.Final(text = "Hola")),
+            expected = listOf<SpeechEvent>(element = SpeechEvent.Final(text = "Hello")),
             actual = events,
         )
     }
 
     @Test
-    fun givenDosColecciones_whenSeReemplazaYCancela_thenAbortaAmbasYSilenciaEventosTardios() = runTest {
+    fun givenTwoCollections_whenReplacingAndCancelling_thenAbortsBothAndIgnoresLateEvents() = runTest {
         val bridge = FakeBridge()
         val recognizer = WebSpeechRecognizer(bridge = bridge)
         val events = mutableListOf<SpeechEvent>()
@@ -179,7 +179,7 @@ class WebSpeechRecognizerTest {
     }
 
     @Test
-    fun givenUnArranqueSinCallbacks_whenVenceElPlazo_thenFallaYAborta() = runTest {
+    fun givenNoStartupCallbacks_whenTimingOut_thenFailsAndAborts() = runTest {
         val bridge = FakeBridge()
         val recognizer = WebSpeechRecognizer(
             bridge = bridge,
@@ -225,7 +225,7 @@ class WebSpeechRecognizerTest {
     }
 
     @Test
-    fun givenUnResultadoAntesDelInicio_whenPasaElPlazo_thenConservaLaSesion() = runTest {
+    fun givenResultBeforeStart_whenDeadlinePasses_thenKeepsSession() = runTest {
         val bridge = FakeBridge()
         val recognizer = WebSpeechRecognizer(
             bridge = bridge,
@@ -239,7 +239,7 @@ class WebSpeechRecognizerTest {
         handle.events.result(
             parts = listOf(
                 element = WebSpeechPart(
-                    text = "Hola",
+                    text = "Hello",
                     isFinal = false,
                 ),
             ),
@@ -253,13 +253,13 @@ class WebSpeechRecognizerTest {
         handle.events.ended()
         job.join()
         assertEquals(
-            expected = listOf(SpeechEvent.Partial(text = "Hola"), SpeechEvent.Failure(error = SpeechError.NoSpeech)),
+            expected = listOf(SpeechEvent.Partial(text = "Hello"), SpeechEvent.Failure(error = SpeechError.NoSpeech)),
             actual = events,
         )
     }
 
     @Test
-    fun givenErroresDelNavegador_whenFalla_thenMapeaElMotivo() = runTest {
+    fun givenBrowserErrors_whenRecognitionFails_thenMapsReason() = runTest {
         val bridge = FakeBridge()
         val recognizer = WebSpeechRecognizer(bridge = bridge)
         val expected = mapOf(
@@ -309,7 +309,7 @@ class WebSpeechRecognizerTest {
     }
 
     @Test
-    fun givenApiAusenteOContextoInseguro_whenSeIntentaEscuchar_thenInformaElMotivoSinAbrirMicrofono() = runTest {
+    fun givenMissingApiOrInsecureContext_whenListening_thenReportsReasonWithoutCapture() = runTest {
         val bridge = FakeBridge(isSupported = false)
         val recognizer = WebSpeechRecognizer(bridge = bridge)
         for (reason in listOf(SpeechUnavailableReason.BrowserNotSupported, SpeechUnavailableReason.InsecureContext)) {
@@ -330,7 +330,7 @@ class WebSpeechRecognizerTest {
     }
 
     @Test
-    fun givenCambiosDeMicrófono_whenElNavegadorAvisa_thenActualizaDisponibilidad() = runTest {
+    fun givenMicrophoneChanges_whenBrowserNotifies_thenUpdatesAvailability() = runTest {
         val bridge = FakeBridge()
         val recognizer = WebSpeechRecognizer(bridge = bridge)
         val changes = mutableListOf<SpeechAvailability>()
@@ -361,7 +361,7 @@ class WebSpeechRecognizerTest {
     }
 
     @Test
-    fun givenAusenciaEnCache_whenSeConectaUnMicrofonoYSeEscucha_thenAbreLaSesion() = runTest {
+    fun givenCachedAbsence_whenConnectingMicrophoneAndListening_thenOpensSession() = runTest {
         val bridge = FakeBridge().apply { microphone = false }
         val recognizer = WebSpeechRecognizer(bridge = bridge)
         assertEquals(
@@ -379,7 +379,7 @@ class WebSpeechRecognizerTest {
             .result(
                 parts = listOf(
                     element = WebSpeechPart(
-                        text = "Hola",
+                        text = "Hello",
                         isFinal = true,
                     ),
                 ),
@@ -391,13 +391,13 @@ class WebSpeechRecognizerTest {
             actual = recognizer.availability,
         )
         assertEquals(
-            expected = listOf<SpeechEvent>(element = SpeechEvent.Final(text = "Hola")),
+            expected = listOf<SpeechEvent>(element = SpeechEvent.Final(text = "Hello")),
             actual = events,
         )
     }
 
     @Test
-    fun givenUnaSesionActiva_whenSeRechazaOtra_thenLaPrimeraPuedeTerminar() = runTest {
+    fun givenActiveSession_whenAnotherIsRejected_thenFirstCanFinish() = runTest {
         val bridge = FakeBridge()
         val recognizer = WebSpeechRecognizer(bridge = bridge)
         val events = mutableListOf<SpeechEvent>()
@@ -432,7 +432,7 @@ class WebSpeechRecognizerTest {
         handle.events.result(
             parts = listOf(
                 element = WebSpeechPart(
-                    text = "Hola",
+                    text = "Hello",
                     isFinal = true,
                 ),
             ),
@@ -440,13 +440,13 @@ class WebSpeechRecognizerTest {
         job.join()
 
         assertEquals(
-            expected = listOf(SpeechEvent.Listening, SpeechEvent.Final(text = "Hola")),
+            expected = listOf(SpeechEvent.Listening, SpeechEvent.Final(text = "Hello")),
             actual = events,
         )
     }
 
     @Test
-    fun givenAusenciaConfirmada_whenVenceElSondeo_thenConservaElValorSinEmitirUnCambio() = runTest {
+    fun givenConfirmedAbsence_whenProbeTimesOut_thenKeepsValueWithoutNotification() = runTest {
         val bridge = FakeBridge().apply { microphone = false }
         val recognizer = WebSpeechRecognizer(bridge = bridge)
         val changes = mutableListOf<SpeechAvailability>()
@@ -475,7 +475,7 @@ class WebSpeechRecognizerTest {
     }
 
     @Test
-    fun givenModoVozSinNiveles_whenTerminaElHablaOElParcialSeEstanca_thenCierraYPermiteReanudar() = runTest {
+    fun givenVoiceModeWithoutLevels_whenSpeechEndsOrPartialStalls_thenClosesAndAllowsResume() = runTest {
         val bridge = FakeBridge()
         val recognizer = WebSpeechRecognizer(bridge = bridge)
         val updates = mutableListOf<VoiceModeUpdate>()
@@ -555,7 +555,7 @@ class WebSpeechRecognizerTest {
     }
 
     @Test
-    fun givenUnFinalWebSinFinDeHabla_whenLlegaElTexto_thenEntregaUnaFraseSinReabrir() = runTest {
+    fun givenWebFinalWithoutSpeechEnd_whenTextArrives_thenDeliversOnceWithoutReopening() = runTest {
         val bridge = FakeBridge()
         val recognizer = WebSpeechRecognizer(bridge = bridge)
         val updates = mutableListOf<VoiceModeUpdate>()
@@ -602,7 +602,7 @@ class WebSpeechRecognizerTest {
     }
 
     @Test
-    fun givenUnParcialWebSinFinal_whenElNavegadorCierra_thenElModoVozDescartaLaFrase() = runTest {
+    fun givenWebPartialWithoutFinal_whenBrowserCloses_thenVoiceModeDiscardsUtterance() = runTest {
         val bridge = FakeBridge()
         val recognizer = WebSpeechRecognizer(bridge = bridge)
         val updates = mutableListOf<VoiceModeUpdate>()
@@ -646,11 +646,11 @@ class WebSpeechRecognizerTest {
     }
 
     @Test
-    fun givenUnParcialWebSinFinal_whenElNavegadorCierra_thenElDictadoLoConservaSinError() = runTest {
+    fun givenWebPartialWithoutFinal_whenBrowserCloses_thenDictationKeepsTextWithoutError() = runTest {
         val bridge = FakeBridge()
         val recognizer = WebSpeechRecognizer(bridge = bridge)
         val updates = mutableListOf<DictationUpdate>()
-        var draft = "Borrador"
+        var draft = "Draft"
         val dictation = DictationController(
             speechRecognizer = recognizer,
             scope = backgroundScope,
@@ -660,21 +660,21 @@ class WebSpeechRecognizerTest {
                 it.text?.let { text -> draft = text }
             },
         )
-        dictation.start(languageTag = "es")
+        dictation.start(languageTag = "en")
         runCurrent()
         val handle = bridge.handles.single()
         handle.events.started()
         handle.events.result(
             parts = listOf(
                 element = WebSpeechPart(
-                    text = "Hola",
+                    text = "Hello",
                     isFinal = false,
                 ),
             ),
         )
         runCurrent()
         assertEquals(
-            expected = "Borrador Hola",
+            expected = "Draft Hello",
             actual = draft,
         )
 
@@ -682,7 +682,7 @@ class WebSpeechRecognizerTest {
         runCurrent()
 
         assertEquals(
-            expected = "Borrador Hola",
+            expected = "Draft Hello",
             actual = draft,
         )
         assertFalse(actual = dictation.state.isListening)

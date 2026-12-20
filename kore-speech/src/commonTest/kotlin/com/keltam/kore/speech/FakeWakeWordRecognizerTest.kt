@@ -18,7 +18,7 @@ class FakeWakeWordRecognizerTest {
             recognizer
                 .listen(
                     wakeWord = WakeWord(
-                        greeting = "Oye",
+                        greeting = "Hey",
                         name = "Luma",
                     ),
                     languageTag = "es",
@@ -29,9 +29,9 @@ class FakeWakeWordRecognizerTest {
         runCurrent()
 
         recognizer.emit(event = SpeechEvent.Listening)
-        recognizer.emit(event = SpeechEvent.Partial(text = "Hablamos de Luma"))
-        recognizer.emit(event = SpeechEvent.Partial(text = "Oye Luma, abre la lista"))
-        recognizer.emit(event = SpeechEvent.Final(text = "Hablamos de Luma"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "We talked about Luma"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "Hey Luma, open the list"))
+        recognizer.emit(event = SpeechEvent.Final(text = "We talked about Luma"))
         runCurrent()
         assertEquals(
             expected = listOf<SpeechEvent>(element = SpeechEvent.Listening),
@@ -43,7 +43,7 @@ class FakeWakeWordRecognizerTest {
             sampleRate = 16_000,
         )
         val notice = SpeechEvent.Partial(
-            text = "Oye Luma",
+            text = "Hey Luma",
             audio = audio,
         )
         recognizer.emit(event = notice)
@@ -55,7 +55,7 @@ class FakeWakeWordRecognizerTest {
         )
 
         val activation = SpeechEvent.Final(
-            text = "Oye Luma, abre la lista",
+            text = "Hey Luma, open the list",
             audio = audio,
         )
         recognizer.emit(event = activation)

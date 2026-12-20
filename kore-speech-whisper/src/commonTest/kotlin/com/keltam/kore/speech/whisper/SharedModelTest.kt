@@ -19,7 +19,7 @@ import kotlin.test.fail
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class SharedModelTest {
     @Test
-    fun givenUnaDescargaEnCurso_whenSeCancelaLaEspera_thenLaDescargaSigueYElModeloQuedaGuardado() = runTest {
+    fun givenActiveDownload_whenCancellingWait_thenContinuesAndStoresModel() = runTest {
         // Arrange
         val appScope = appScope()
         val downloaded = CompletableDeferred<Unit>()
@@ -42,7 +42,7 @@ class SharedModelTest {
         runCurrent()
         downloaded.complete(value = Unit)
         runCurrent()
-        val model = shared.get(onPreparing = { fail(message = "El modelo ya estaba listo: no se prepara de nuevo") })
+        val model = shared.get(onPreparing = { fail(message = "Skip preparation for an already loaded model") })
 
         // Assert
         assertEquals(
@@ -61,7 +61,7 @@ class SharedModelTest {
     }
 
     @Test
-    fun givenUnaDescargaEnCurso_whenOtraSesionPideElModelo_thenSeEnganchaALaMismaDescargaYVeSuAvance() = runTest {
+    fun givenActiveDownload_whenAnotherSessionRequestsModel_thenSharesDownloadAndProgress() = runTest {
         // Arrange
         val appScope = appScope()
         val downloaded = CompletableDeferred<Unit>()
@@ -105,7 +105,7 @@ class SharedModelTest {
     }
 
     @Test
-    fun givenQueLaDescargaFalla_whenSePideDeNuevo_thenLaVuelveAIntentar() = runTest {
+    fun givenFailedDownload_whenRequestingAgain_thenRetries() = runTest {
         // Arrange
         val appScope = appScope()
         var attempts = 0
@@ -114,7 +114,7 @@ class SharedModelTest {
             prepare = { _ ->
                 attempts++
                 if (attempts == 1) {
-                    throw IllegalStateException("La descarga se corto")
+                    throw IllegalStateException("Download interrupted")
                 }
                 MODEL
             },
@@ -125,7 +125,7 @@ class SharedModelTest {
         val model = shared.get(onPreparing = {})
 
         // Assert
-        assertTrue(actual = failure.message.orEmpty().contains(other = "se corto"))
+        assertTrue(actual = failure.message.orEmpty().contains(other = "interrupted"))
         assertEquals(
             expected = MODEL,
             actual = model,
@@ -138,7 +138,7 @@ class SharedModelTest {
     }
 
     @Test
-    fun givenDescargaYCargaSinPausa_whenSeObserva_thenEntregaElFinDeDescargaAntesDeCarga() = runTest {
+    fun givenImmediateLoad_whenObserving_thenReportsDownloadCompletionBeforeLoading() = runTest {
         val appScope = appScope()
         val load = CompletableDeferred<Unit>()
         val shared = SharedModel(scope = appScope) { report ->
@@ -175,11 +175,11 @@ class SharedModelTest {
         appScope.cancel()
     }
 
-    /** El scope de la app, en el reloj de la prueba. */
+    /** App scope using the test clock. */
     private fun TestScope.appScope(): CoroutineScope =
         CoroutineScope(context = SupervisorJob() + StandardTestDispatcher(scheduler = testScheduler))
 
     private companion object {
-        const val MODEL = "modelo"
+        const val MODEL = "model"
     }
 }

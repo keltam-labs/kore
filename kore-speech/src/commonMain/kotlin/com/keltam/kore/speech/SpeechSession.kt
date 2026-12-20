@@ -1,8 +1,8 @@
 package com.keltam.kore.speech
 
 /**
- * Normaliza eventos de un motor dentro de su contexto serializado.
- * Conserva el último parcial, emite un solo evento terminal y ejecuta [onFinished] una vez.
+ * Normalizes engine events in a serialized context. Keeps the last partial result, emits a single terminal event and
+ * runs [onFinished] once.
  */
 internal class SpeechSession(
     private val emit: (SpeechEvent) -> Unit,

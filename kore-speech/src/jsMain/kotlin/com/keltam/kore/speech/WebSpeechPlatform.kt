@@ -85,8 +85,8 @@ private fun browserIsSupported(): Boolean = js(
         (typeof window.SpeechRecognition === 'function' || typeof window.webkitSpeechRecognition === 'function')""",
 )
 
-// js() no ve los parámetros de Kotlin por nombre (el compilador los renombra): cada puente devuelve la función JS
-// y Kotlin la llama con sus argumentos.
+// The compiler renames Kotlin parameters, so js() cannot reference them by name. Each bridge returns a JS function
+// that Kotlin calls with arguments.
 private fun probeMicrophone(done: (Int) -> Unit) {
     probeMicrophoneJs(done)
 }

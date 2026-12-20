@@ -17,7 +17,7 @@ internal class DictationFinalizationTest : DictationFixture() {
     @Test
     fun givenTranscribing_whenDictationStopsLater_thenKeepsOriginalDeadline() = runTest {
         val controller = controller(finalTimeout = 2.seconds)
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
         recognizer.emit(event = SpeechEvent.Transcribing)
         runCurrent()
@@ -42,7 +42,7 @@ internal class DictationFinalizationTest : DictationFixture() {
     }
 
     @Test
-    fun givenUnDictadoQueEsperaElFinal_whenOtraSesionLoReemplaza_thenSeApagaConElMotivo() = runTest {
+    fun givenPendingFinal_whenReplaced_thenTurnsOffWithReason() = runTest {
         val first = controller(maxDuration = 1.seconds)
         val second = DictationController(
             speechRecognizer = recognizer,
@@ -52,7 +52,7 @@ internal class DictationFinalizationTest : DictationFixture() {
         )
         first.start(languageTag = "es")
         runCurrent()
-        recognizer.emit(event = SpeechEvent.Partial(text = "Hola"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "Hello"))
         runCurrent()
         advanceTimeBy(delayTimeMillis = 1_001)
         assertEquals(
@@ -73,7 +73,7 @@ internal class DictationFinalizationTest : DictationFixture() {
         )
         assertFalse(actual = updates.last().isFinal)
         assertEquals(
-            expected = "Hola",
+            expected = "Hello",
             actual = field,
         )
         assertTrue(actual = second.state.isListening)
@@ -84,13 +84,13 @@ internal class DictationFinalizationTest : DictationFixture() {
     }
 
     @Test
-    fun givenLoOido_whenSeTranscribeLoQueFalta_thenSigueALaVistaYSeLimpiaConElFinal() = runTest {
+    fun givenTranscript_whenTranscribingRemainder_thenStaysVisibleUntilFinal() = runTest {
         // Arrange
         val controller = controller()
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
         recognizer.emit(event = SpeechEvent.Listening)
-        recognizer.emit(event = SpeechEvent.Partial(text = "amaso"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "knead"))
         runCurrent()
 
         // Act
@@ -98,12 +98,12 @@ internal class DictationFinalizationTest : DictationFixture() {
         recognizer.emit(event = SpeechEvent.Transcribing)
         runCurrent()
         val transcribing = controller.state
-        recognizer.emit(event = SpeechEvent.Final(text = "amaso y horneo"))
+        recognizer.emit(event = SpeechEvent.Final(text = "knead and bake"))
         runCurrent()
 
         // Assert
         assertEquals(
-            expected = "amaso",
+            expected = "knead",
             actual = transcribing.heard,
         )
         assertTrue(actual = transcribing.isTranscribing)
@@ -112,18 +112,18 @@ internal class DictationFinalizationTest : DictationFixture() {
             actual = controller.state,
         )
         assertEquals(
-            expected = "amaso y horneo",
+            expected = "knead and bake",
             actual = field,
         )
     }
 
     @Test
-    fun givenLoOido_whenLaSesionCierraSinFinal_thenSeLimpia() = runTest {
+    fun givenTranscript_whenSessionEndsWithoutFinal_thenClearsTranscript() = runTest {
         // Arrange
         val controller = controller()
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
-        recognizer.emit(event = SpeechEvent.Partial(text = "amaso"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "knead"))
         runCurrent()
 
         // Act
@@ -138,9 +138,9 @@ internal class DictationFinalizationTest : DictationFixture() {
     }
 
     @Test
-    fun givenCapturaActiva_whenElMotorTranscribeSinPedirParar_thenIniciaLaEsperaDelFinal() = runTest {
+    fun givenActiveCapture_whenEngineStartsTranscribing_thenStartsFinalTimeout() = runTest {
         val controller = controller(finalTimeout = 2.seconds)
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
         recognizer.emit(event = SpeechEvent.Transcribing)
         runCurrent()
@@ -166,29 +166,29 @@ internal class DictationFinalizationTest : DictationFixture() {
     }
 
     @Test
-    fun givenUnFinalDentroDelPlazo_whenLaLimpiezaTarda_thenAceptaElTextoYEsperaParaReabrir() = runTest {
+    fun givenTimelyFinal_whenCleanupDelaysReopening_thenAcceptsTextAndWaits() = runTest {
         val engine = ControlledCleanupRecognizer(recognizer = recognizer) {
             emit(value = SpeechEvent.Listening)
             emit(value = SpeechEvent.Transcribing)
             delay(timeMillis = 1999)
-            emit(value = SpeechEvent.Final(text = "Hola"))
+            emit(value = SpeechEvent.Final(text = "Hello"))
         }
         val controller = controller(
             finalTimeout = 2.seconds,
             engine = engine,
         )
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
 
         try {
             runCurrent()
             advanceTimeBy(delayTimeMillis = 2000)
             runCurrent()
             assertEquals(
-                expected = "Hola",
+                expected = "Hello",
                 actual = field,
             )
             assertEquals(
-                expected = "Hola",
+                expected = "Hello",
                 actual = updates.single { it.isFinal }.text,
             )
             assertEquals(
@@ -196,7 +196,7 @@ internal class DictationFinalizationTest : DictationFixture() {
                 actual = controller.state,
             )
 
-            controller.start(languageTag = "es")
+            controller.start(languageTag = "en")
             runCurrent()
             advanceTimeBy(delayTimeMillis = 2001)
             runCurrent()
@@ -217,9 +217,9 @@ internal class DictationFinalizationTest : DictationFixture() {
     }
 
     @Test
-    fun givenUnMotorTranscribiendo_whenVenceYLaLimpiezaTarda_thenAvisaYEsperaParaReabrir() = runTest {
+    fun givenTranscribingEngine_whenTimeoutAndSlowCleanup_thenReportsTimeoutAndWaits() = runTest {
         val engine = ControlledCleanupRecognizer(recognizer = recognizer) {
-            emit(value = SpeechEvent.Partial(text = "Hola"))
+            emit(value = SpeechEvent.Partial(text = "Hello"))
             emit(value = SpeechEvent.Transcribing)
             awaitCancellation()
         }
@@ -227,7 +227,7 @@ internal class DictationFinalizationTest : DictationFixture() {
             finalTimeout = 2.seconds,
             engine = engine,
         )
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
 
         try {
@@ -247,11 +247,11 @@ internal class DictationFinalizationTest : DictationFixture() {
                 actual = controller.state,
             )
             assertEquals(
-                expected = "Hola",
+                expected = "Hello",
                 actual = field,
             )
 
-            controller.start(languageTag = "es")
+            controller.start(languageTag = "en")
             runCurrent()
             advanceTimeBy(delayTimeMillis = 3_000)
             runCurrent()
@@ -270,7 +270,7 @@ internal class DictationFinalizationTest : DictationFixture() {
         )
         assertTrue(actual = controller.state.isListening)
         assertEquals(
-            expected = "Hola",
+            expected = "Hello",
             actual = field,
         )
         assertEquals(
@@ -280,14 +280,14 @@ internal class DictationFinalizationTest : DictationFixture() {
     }
 
     @Test
-    fun givenUnDictadoEnElTope_whenElFinalLlegaDuranteLaEspera_thenPublicaEseFinalUnaSolaVez() = runTest {
+    fun givenDictationLimit_whenFinalArrivesInTime_thenPublishesFinalOnce() = runTest {
         val controller = controller(
             maxDuration = 1.seconds,
             finalTimeout = 1.seconds,
         )
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
-        recognizer.emit(event = SpeechEvent.Partial(text = "Hola"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "Hello"))
         runCurrent()
 
         advanceTimeBy(delayTimeMillis = 1_001)
@@ -296,12 +296,12 @@ internal class DictationFinalizationTest : DictationFixture() {
             actual = recognizer.stopCount,
         )
         assertTrue(actual = controller.state.isListening)
-        recognizer.emit(event = SpeechEvent.Final(text = "Hola Mundo"))
+        recognizer.emit(event = SpeechEvent.Final(text = "Hello World"))
         runCurrent()
         advanceTimeBy(delayTimeMillis = 1_000)
 
         assertEquals(
-            expected = "Hola mundo",
+            expected = "Hello world",
             actual = updates.filter { it.isFinal }.single().text,
         )
         assertEquals(
@@ -311,14 +311,14 @@ internal class DictationFinalizationTest : DictationFixture() {
     }
 
     @Test
-    fun givenUnDictadoConUnParcial_whenElMotorNoEnviaElFinalAlVencerElTope_thenFinalizaConElUltimoParcial() = runTest {
+    fun givenPartialResult_whenLimitReachedWithoutFinal_thenUsesLastPartial() = runTest {
         val controller = controller(
             maxDuration = 1.seconds,
             finalTimeout = 1.seconds,
         )
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
-        recognizer.emit(event = SpeechEvent.Partial(text = "Hola Mundo"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "Hello World"))
         runCurrent()
 
         advanceTimeBy(delayTimeMillis = 1_001)
@@ -328,12 +328,12 @@ internal class DictationFinalizationTest : DictationFixture() {
         )
         assertTrue(actual = updates.none { it.isFinal })
         advanceTimeBy(delayTimeMillis = 1_000)
-        recognizer.emit(event = SpeechEvent.Final(text = "Resultado tardío"))
+        recognizer.emit(event = SpeechEvent.Final(text = "Late result"))
         runCurrent()
 
         val final = updates.filter { it.isFinal }.single()
         assertEquals(
-            expected = "Hola mundo",
+            expected = "Hello world",
             actual = final.text,
         )
         assertEquals(
@@ -348,11 +348,11 @@ internal class DictationFinalizationTest : DictationFixture() {
     }
 
     @Test
-    fun givenUnDictadoEnElTope_whenElMotorCierraSinTerminal_thenConsolidaElParcial() = runTest {
+    fun givenDictationLimit_whenSessionEndsWithoutTerminal_thenCommitsPartial() = runTest {
         val controller = controller(maxDuration = 1.seconds)
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
-        recognizer.emit(event = SpeechEvent.Partial(text = "Hola Mundo"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "Hello World"))
         runCurrent()
 
         advanceTimeBy(delayTimeMillis = 1_001)
@@ -365,7 +365,7 @@ internal class DictationFinalizationTest : DictationFixture() {
 
         val final = updates.filter { it.isFinal }.single()
         assertEquals(
-            expected = "Hola mundo",
+            expected = "Hello world",
             actual = final.text,
         )
         assertEquals(
@@ -380,13 +380,13 @@ internal class DictationFinalizationTest : DictationFixture() {
     }
 
     @Test
-    fun givenUnDictadoSinParciales_whenVenceElTopeYNoLlegaElFinal_thenPublicaUnFinalSinRevision() = runTest {
-        field = "Texto existente"
+    fun givenNoPartials_whenLimitReachedWithoutFinal_thenFinishesWithoutReview() = runTest {
+        field = "Existing text"
         val controller = controller(
             maxDuration = 1.seconds,
             finalTimeout = 1.seconds,
         )
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
 
         advanceTimeBy(delayTimeMillis = 2_001)
@@ -397,7 +397,7 @@ internal class DictationFinalizationTest : DictationFixture() {
         )
         val final = updates.filter { it.isFinal }.single()
         assertEquals(
-            expected = "Texto existente",
+            expected = "Existing text",
             actual = final.text,
         )
         assertEquals(

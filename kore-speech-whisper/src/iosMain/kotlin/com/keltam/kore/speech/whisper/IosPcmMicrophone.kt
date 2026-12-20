@@ -19,10 +19,9 @@ import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.inputAvailable
 
 /**
- * El microfono con `AVAudioEngine`: el formato de entrada depende del dispositivo (normalmente 48 kHz en `float`),
- * asi que cada buffer se convierte a 16 kHz, mono y PCM de 16 bits con un `AVAudioConverter`. Los bloques llegan
- * en el hilo de audio; [PcmAudioStream.read] los junta en bloques de 100 ms. El permiso lo pide la pantalla antes; si
- * falta, [open] falla con [MicrophoneDeniedException].
+ * Captures with `AVAudioEngine`. An `AVAudioConverter` converts device input (typically 48 kHz float) to 16 kHz mono
+ * 16-bit PCM. [PcmAudioStream.read] combines buffers from the audio thread into 100 ms blocks. The screen requests
+ * permission first. Without it, [open] throws [MicrophoneDeniedException].
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal class IosPcmMicrophone : PcmMicrophone {
@@ -47,16 +46,16 @@ internal class IosPcmMicrophone : PcmMicrophone {
     private class Stream(
         private val audio: MicrophoneAudio,
     ) : PcmAudioStream {
-        /** Audio convertido del hilo de captura, con un límite de espera en memoria. */
+        /** Converted audio from the capture thread with bounded buffering. */
         private val chunks = Channel<ByteArray>(capacity = 64)
 
-        /** Lo que quedo del ultimo trozo sin leer. Solo desde quien lee. */
+        /** Unread remainder of the last chunk. Reader access only. */
         private var pending: ByteArray? = null
         private var pendingOffset = 0
 
         private var isClosed = false
 
-        /** Solo desde el hilo de audio. */
+        /** Audio thread only. */
         private var converter: Pcm16Converter? = null
 
         fun start(): Throwable? = audio.start { buffer ->
@@ -103,7 +102,7 @@ internal class IosPcmMicrophone : PcmMicrophone {
         }
     }
 
-    /** Convierte buffers de [inputFormat] a 16 kHz, mono y PCM de 16 bits. Es de un solo hilo: el de audio. */
+    /** Converts [inputFormat] buffers to 16 kHz mono 16-bit PCM on the audio thread only. */
     private class Pcm16Converter(
         inputFormat: AVAudioFormat,
     ) {
@@ -119,7 +118,7 @@ internal class IosPcmMicrophone : PcmMicrophone {
         )
         private val sampleRatio = outputFormat.sampleRate / inputFormat.sampleRate
 
-        /** [input] como PCM little endian, o null si no salio audio. */
+        /** Returns [input] as little-endian PCM or null for empty output. */
         fun convert(input: AVAudioPCMBuffer): ByteArray? {
             val capacity = (input.frameLength.toDouble() * sampleRatio).toUInt() + EXTRA_FRAMES
             val output = AVAudioPCMBuffer(
@@ -155,7 +154,7 @@ internal class IosPcmMicrophone : PcmMicrophone {
         }
 
         private companion object {
-            /** Margen del buffer de salida: el conversor puede soltar lo que guardo de la pasada anterior. */
+            /** Allow space for output buffered during the previous pass. */
             const val EXTRA_FRAMES: UInt = 64u
         }
     }

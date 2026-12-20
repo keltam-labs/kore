@@ -31,7 +31,7 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import kotlin.time.TimeSource
 
-/** Dictado local por tramos y preparación del modelo reutilizable entre sesiones. */
+/** Local chunked dictation with model preparation shared across sessions. */
 public class WhisperSpeechRecognizer internal constructor(
     private val engine: WhisperEngine,
     private val microphone: PcmMicrophone,
@@ -52,13 +52,13 @@ public class WhisperSpeechRecognizer internal constructor(
             permissionGranted = permissionGranted,
         )
 
-    /** Transcriptor de audio grabado que comparte la preparación de este reconocedor. */
+    /** Recorded audio transcriber that shares this recognizer's model preparation. */
     public val transcriber: WhisperSpeechTranscriber = WhisperSpeechTranscriber(
         engine = engine,
         prompt = prompt,
     )
 
-    /** Crea una escucha de activación que comparte el motor, el modelo y el micrófono de este reconocedor. */
+    /** Creates a wake word listener sharing this recognizer's engine, model and microphone. */
     public fun wakeWordRecognizer(): WakeWordRecognizer = WhisperWakeWordRecognizer(
         engine = engine,
         microphone = microphone,
@@ -78,12 +78,12 @@ public class WhisperSpeechRecognizer internal constructor(
     }
 
     /**
-     * Descarga y carga el modelo al activar la voz. Las sesiones también pueden iniciar la preparación.
-     * El avance es nulo durante la carga nativa o cuando la preparación aún no tiene una estimación.
+     * Downloads and loads the model when enabling speech. Sessions can also start preparation. Progress is null
+     * during native loading or before an estimate is available.
      */
     public suspend fun prepare(onPreparing: (Float?) -> Unit = {}): Unit = engine.prepare(onPreparing = onPreparing)
 
-    /** Cancela la preparación de este backend. La siguiente solicitud puede reintentar. */
+    /** Cancels preparation for this backend. The next request can retry. */
     public suspend fun cancelPreparation(): Unit = engine.cancelPreparation()
 
     override fun listen(languageTag: String): Flow<SpeechEvent> = channelFlow<SpeechEvent> {
@@ -101,7 +101,7 @@ public class WhisperSpeechRecognizer internal constructor(
                     emit = { send(element = it) },
                 )
             }
-            // La primera cláusula evita arrancar una sesión que ya fue desplazada.
+            // The first clause prevents a replaced session from starting.
             val result = select {
                 session.replaced.onAwait { null }
                 recognition.onAwait { it }
@@ -210,7 +210,7 @@ public class WhisperSpeechRecognizer internal constructor(
         val lock = microphone.lock
         val acquired = select {
             session.stop.onAwait { false }
-            @Suppress("DEPRECATION") // Permite cancelar la espera sin abrir el micrófono.
+            @Suppress("DEPRECATION") // Allow cancellation before opening the microphone.
             lock.onLock(param = null) { true }
         }
         if (!acquired) {
@@ -246,7 +246,7 @@ public class WhisperSpeechRecognizer internal constructor(
                         } catch (failed: LiveTranscriptionFailure) {
                             throw failed
                         } catch (_: Exception) {
-                            // La ventana queda pendiente para la siguiente pasada o para el final.
+                            // Keep the window pending for the next pass or final result.
                             null
                         }
                         if (isActive && !session.stop.isCompleted && !text.isNullOrBlank()) {

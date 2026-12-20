@@ -1,10 +1,10 @@
 package com.keltam.kore.speech
 
-/** Autorización de micrófono que la app consulta o solicita en plataformas que lo requieren. */
+/** Microphone permission that the app checks or requests on platforms that require it. */
 public interface SpeechMicrophonePermission {
-    /** Consulta la autorización actual. */
+    /** Checks the current permission. */
     public suspend fun isGranted(): Boolean
 
-    /** Solicita autorización desde una acción del usuario y devuelve si se concedió. */
+    /** Requests permission in response to a user action and returns whether the user granted it. */
     public suspend fun request(): Boolean
 }

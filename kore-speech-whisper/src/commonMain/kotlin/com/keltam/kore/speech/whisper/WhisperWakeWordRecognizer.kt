@@ -26,8 +26,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 /**
- * Entrega de inmediato el tramo que contiene la frase de activación y una orden, y solo une tramos si la frase llega sola.
- * Para una orden larga, di la frase y la orden de corrido o di la frase sola y luego la orden.
+ * Delivers a clip containing both wake phrase and command immediately. Joins clips only when the phrase arrives
+ * alone. For long commands, speak continuously or say the phrase alone before the command.
  */
 internal class WhisperWakeWordRecognizer(
     private val engine: WhisperEngine,
@@ -180,7 +180,7 @@ internal class WhisperWakeWordRecognizer(
                         )
 
                 val joined = "$text $command"
-                // Las frases que solo valen por sí solas necesitan el saludo al añadir una orden.
+                // Standalone phrases need the greeting when adding a command.
                 val final = if (matcher.find(text = joined)?.command == command) {
                     joined
                 } else {
@@ -259,6 +259,7 @@ internal class WhisperWakeWordRecognizer(
                         samples = samples,
                         language = language,
                     ),
+                    language = language,
                 ).also { consecutiveFailures = 0 }
         } catch (error: Exception) {
             val clipFailure = error is WhisperWavWriteException || error is WhisperClipInferenceException
@@ -269,7 +270,7 @@ internal class WhisperWakeWordRecognizer(
         }
     }
 
-    /** La llamada nativa puede seguir en curso al cancelar la espera. */
+    /** The native call may continue after cancellation. */
     private suspend fun infer(
         samples: FloatArray,
         language: String,
@@ -288,16 +289,16 @@ internal class WhisperWakeWordRecognizer(
     }
 
     private companion object {
-        /** Tiempo para que empiece la orden después de reconocer una activación sin orden. */
+        /** Time allowed for a command to start after a standalone wake phrase. */
         val COMMAND_WINDOW = 3.seconds
 
-        /** Pausa máxima desde la última voz para añadir otro tramo a la orden. */
+        /** Maximum pause after speech for appending another command clip. */
         val COMMAND_PAUSE = 1.seconds
 
-        /** Límite de captura desde el primer tramo que contiene la orden. */
+        /** Capture limit from the first clip containing the command. */
         val COMMAND_LIMIT = 10.seconds
 
-        /** Una racha de fallos de tramo indica que la escucha no puede avanzar. */
+        /** Consecutive clip failures prevent listening from making progress. */
         const val MAX_CONSECUTIVE_CLIP_FAILURES = 3
     }
 }

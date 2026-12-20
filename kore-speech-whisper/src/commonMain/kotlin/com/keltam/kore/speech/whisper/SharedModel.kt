@@ -24,8 +24,8 @@ internal sealed interface ModelPreparation {
 }
 
 /**
- * Comparte una preparación y su progreso entre los interesados. La tarea vive en [scope],
- * que debe supervisar sus hijos. Una preparación fallida o cancelada admite reintento.
+ * Shares preparation and progress among callers. The task runs in [scope], which must supervise its children. Failed
+ * or cancelled preparation can be retried.
  */
 internal class SharedModel<T : Any>(
     private val scope: CoroutineScope,
@@ -43,7 +43,7 @@ internal class SharedModel<T : Any>(
 
     private var preparing: Attempt<T>? = null
 
-    /** Comunica el progreso en el contexto del observador. Cancelar la espera deja la preparación en curso. */
+    /** Reports progress in the observer's context. Cancelling the wait leaves preparation running. */
     suspend fun get(onPreparing: (ModelPreparation) -> Unit): T {
         ready?.let { return it }
         val attempt = lock.withLock {
@@ -56,7 +56,7 @@ internal class SharedModel<T : Any>(
                 if (stage == reported) {
                     return
                 }
-                // StateFlow puede omitir un avance intermedio. La etapa de carga conserva si hubo descarga.
+                // StateFlow may skip intermediate updates. The loading stage records whether a download occurred.
                 if (stage is ModelPreparation.Loading && stage.downloaded &&
                     reported != ModelPreparation.Downloading(progress = 1f)
                 ) {
@@ -71,21 +71,21 @@ internal class SharedModel<T : Any>(
                 attempt.result.await()
             } finally {
                 watch.cancelAndJoin()
-                // Una carga rápida puede terminar antes de que el observador vuelva a ejecutarse.
+                // A fast load can finish before the observer runs again.
                 ensureActive()
                 report(stage = attempt.progress.value)
             }
         }
     }
 
-    /** Cancela una preparación activa y espera a que borre su archivo temporal. */
+    /** Cancels active preparation and waits for temporary file removal. */
     suspend fun cancel() {
         lock.withLock {
             preparing?.result?.takeUnless { it.isCompleted }?.cancelAndJoin()
         }
     }
 
-    /** Empieza una preparación con su propio estado. Se llama con [lock]. */
+    /** Starts preparation with fresh state while holding [lock]. */
     private fun start(): Attempt<T> {
         val progress = MutableStateFlow<ModelPreparation>(value = ModelPreparation.Downloading(progress = null))
         val result = scope.async {

@@ -1,9 +1,8 @@
 package com.keltam.kore.speech
 
 /**
- * Frase de activación de una app. [greetings] y [nameVariants] amplían el saludo y el nombre.
- * Las [wholePhrases] solo cuentan cuando son toda la transcripción. Si se añade una orden
- * en otro tramo, el reconocedor puede usar [greeting] y [name] en el texto final.
+ * App wake phrase. [greetings] and [nameVariants] extend the greeting and name. [wholePhrases] must match the entire
+ * transcript. If a later segment adds a command, the recognizer may use [greeting] and [name] in the final text.
  */
 public data class WakeWord(
     val greeting: String,
@@ -16,7 +15,7 @@ public data class WakeWord(
         require(
             value = greeting.any(predicate = Char::isLetterOrDigit) && name.any(predicate = Char::isLetterOrDigit),
         ) {
-            "La frase de activación requiere un saludo y un nombre"
+            "A wake phrase requires a greeting and a name"
         }
     }
 }

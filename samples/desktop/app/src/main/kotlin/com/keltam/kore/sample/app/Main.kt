@@ -47,7 +47,6 @@ private fun runNotesApp(
             "Para borrar, pasa la nota consultada con su id y texto a ConfirmDelete. " +
             "Respeta las denegaciones y detente si el usuario rechaza una operación.",
         voiceEnabled = voiceEnabled,
-        voiceLanguageTag = "es-PE",
     )
     startKore {
         modules(

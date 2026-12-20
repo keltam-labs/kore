@@ -11,25 +11,25 @@ import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class VoiceModeSilenceTest : VoiceModeFixture() {
-    // --- silencio real: no cortar a quien sigue hablando ---
+    // Keep listening until speech actually stops.
 
     @Test
-    fun givenElReconocedorConNivel_whenSoloHayRuidoYLuegoVozConUnaPausa_thenCierraLaFrasePorElAudio() = runTest {
+    fun givenLevels_whenNoiseThenSpeechThenPause_thenEndsUtteranceBasedOnAudio() = runTest {
         // Arrange
         val controller = controller()
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
         recognizer.emit(event = SpeechEvent.Listening)
         runCurrent()
 
-        // Act: 5 s de ruido de fondo, en bloques de 100 ms
+        // Act with 5 seconds of background noise in 100 ms blocks.
         repeat(times = 50) {
             recognizer.emit(event = SpeechEvent.Level(value = 0.03f))
             runCurrent()
             advanceTimeBy(delayTimeMillis = 100)
         }
         val afterNoise = recognizer.stopCount
-        // medio segundo de voz y luego silencio
+        // Half a second of speech followed by silence.
         repeat(times = 5) {
             recognizer.emit(event = SpeechEvent.Level(value = 0.5f))
             runCurrent()
@@ -45,7 +45,7 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
         assertEquals(
             expected = 0,
             actual = afterNoise,
-            message = "el ruido de fondo no es voz: no hay frase que cerrar",
+            message = "Background noise alone produces no utterance",
         )
         assertEquals(
             expected = 1,
@@ -58,20 +58,20 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
     }
 
     @Test
-    fun givenUnMotorChunkedConNivelBajo_whenLlegaUnParcialYLuegoSilencio_thenPideElFinal() = runTest {
+    fun givenQuietChunkedEngine_whenSilenceFollowsPartial_thenRequestsFinal() = runTest {
         val engine = FakeSpeechRecognizer(partialCadence = SpeechPartialCadence.Chunked)
-        controller(recognizer = engine).start(languageTag = "es")
+        controller(recognizer = engine).start(languageTag = "en")
         runCurrent()
         engine.emit(event = SpeechEvent.Listening)
         engine.emit(event = SpeechEvent.Level(value = 0.001f))
         repeat(times = 3) { engine.emit(event = SpeechEvent.Level(value = 0.045f)) }
-        engine.emit(event = SpeechEvent.Partial(text = "una receta"))
+        engine.emit(event = SpeechEvent.Partial(text = "a recipe"))
         advanceTimeBy(delayTimeMillis = 1_500)
         assertEquals(
             expected = 0,
             actual = engine.stopCount,
         )
-        engine.emit(event = SpeechEvent.Partial(text = "una receta fácil"))
+        engine.emit(event = SpeechEvent.Partial(text = "an easy recipe"))
         advanceTimeBy(delayTimeMillis = 501)
         assertEquals(
             expected = 1,
@@ -80,13 +80,13 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
     }
 
     @Test
-    fun givenUnMotorChunkedConVozBaja_whenVenceLaDuracionMaxima_thenPideElFinalSinEsperarLaPausa() = runTest {
+    fun givenQuietChunkedSpeech_whenDurationLimitReached_thenRequestsFinalWithoutPause() = runTest {
         val engine = FakeSpeechRecognizer(partialCadence = SpeechPartialCadence.Chunked)
-        controller(recognizer = engine).apply { maxUtterance = 1.seconds }.start(languageTag = "es")
+        controller(recognizer = engine).apply { maxUtterance = 1.seconds }.start(languageTag = "en")
         runCurrent()
         engine.emit(event = SpeechEvent.Listening)
         engine.emit(event = SpeechEvent.Level(value = 0.045f))
-        engine.emit(event = SpeechEvent.Partial(text = "una receta"))
+        engine.emit(event = SpeechEvent.Partial(text = "a recipe"))
         advanceTimeBy(delayTimeMillis = 1_001)
         assertEquals(
             expected = 1,
@@ -95,7 +95,7 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
     }
 
     @Test
-    fun givenElMismoTexto_whenCambiaElAudio_thenPublicaElPcmSinReiniciarLaPausa() = runTest {
+    fun givenSameText_whenAudioChanges_thenPublishesPcmWithoutRestartingTimer() = runTest {
         val first = SpeechAudio(
             samples = shortArrayOf(1),
             sampleRate = 16_000,
@@ -104,25 +104,25 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
             samples = shortArrayOf(2),
             sampleRate = 16_000,
         )
-        controller().start(languageTag = "es")
+        controller().start(languageTag = "en")
         runCurrent()
         recognizer.emit(event = SpeechEvent.Listening)
         recognizer.emit(
             event = SpeechEvent.Partial(
-                text = "hola",
+                text = "hello",
                 audio = first,
             ),
         )
         advanceTimeBy(delayTimeMillis = 1_500)
         recognizer.emit(
             event = SpeechEvent.Partial(
-                text = "hola",
+                text = "hello",
                 audio = second,
             ),
         )
         recognizer.emit(
             event = SpeechEvent.Partial(
-                text = "hola",
+                text = "hello",
                 audio = SpeechAudio(
                     samples = shortArrayOf(2),
                     sampleRate = 16_000,
@@ -142,17 +142,17 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
     }
 
     @Test
-    fun givenElReconocedorConNivel_whenLlegaUnParcialConVozBaja_thenLaPausaIgualCierraLaFrase() = runTest {
+    fun givenLevels_whenPartialArrivesDuringQuietSpeech_thenPauseStillEndsUtterance() = runTest {
         // Arrange
         val controller = controller()
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
         recognizer.emit(event = SpeechEvent.Listening)
         recognizer.emit(event = SpeechEvent.Level(value = 0.03f))
         runCurrent()
 
         // Act
-        recognizer.emit(event = SpeechEvent.Partial(text = "una receta"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "a recipe"))
         runCurrent()
         advanceTimeBy(delayTimeMillis = 2_001)
 
@@ -164,17 +164,18 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
     }
 
     @Test
-    fun givenVozBajoElUmbralDelDetector_whenElReconocedorSigueEmitiendoPalabras_thenNoCortaLaFrase() = runTest {
-        // Arrange: la voz baja que causaba el corte, con parciales cada 1,5 s y el nivel por debajo de lo que el detector da por voz
+    fun givenSubthresholdSpeech_whenRecognizerKeepsEmittingWords_thenKeepsUtteranceOpen() = runTest {
+        // Arrange with quiet speech below the detector threshold and partial results every 1.5 seconds to reproduce
+        // early cutoff.
         val controller = controller()
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
         recognizer.emit(event = SpeechEvent.Listening)
         runCurrent()
 
         // Act
         val words =
-            listOf("Crea", "Crea un", "Crea un contacto", "Crea un contacto nuevo", "Crea un contacto nuevo hoy")
+            listOf("Add", "Add a", "Add a contact", "Add a new contact", "Add a new contact today")
         words.forEach { partial ->
             repeat(times = 15) {
                 recognizer.emit(event = SpeechEvent.Level(value = 0.03f))
@@ -191,17 +192,44 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
         assertEquals(
             expected = 0,
             actual = whileSpeaking,
-            message = "cada parcial con palabras nuevas prueba que sigue hablando",
+            message = "New words in each partial indicate ongoing speech",
         )
         assertEquals(
             expected = 1,
             actual = recognizer.stopCount,
-            message = "al callar, la pausa sí cierra la frase",
+            message = "Silence ends the utterance after speech stops",
         )
     }
 
     @Test
-    fun givenUnaFraseQueAcabaEnUnConector_whenHaceUnaPausaDePensar_thenEsperaMasQueLoNormal() = runTest {
+    fun givenEnglishVoiceTurn_whenClosingPhraseFollowsConnector_thenUpdatesTimeout() = runTest {
+        controller().start(languageTag = "en-GB")
+        runCurrent()
+        recognizer.emit(event = SpeechEvent.Listening)
+        recognizer.emit(event = SpeechEvent.Partial(text = "Add bread and"))
+        runCurrent()
+        advanceTimeBy(delayTimeMillis = 3_400)
+        assertEquals(
+            expected = 0,
+            actual = recognizer.stopCount,
+        )
+
+        recognizer.emit(event = SpeechEvent.Partial(text = "Add bread and milk, please."))
+        runCurrent()
+        advanceTimeBy(delayTimeMillis = 1_399)
+        assertEquals(
+            expected = 0,
+            actual = recognizer.stopCount,
+        )
+        advanceTimeBy(delayTimeMillis = 2)
+        assertEquals(
+            expected = 1,
+            actual = recognizer.stopCount,
+        )
+    }
+
+    @Test
+    fun givenTrailingConnector_whenSpeakerPauses_thenWaitsLonger() = runTest {
         // Arrange
         val controller = controller()
         controller.start(languageTag = "es")
@@ -221,7 +249,7 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
         assertEquals(
             expected = 0,
             actual = thinking,
-            message = "3,4 s tras «para»: la frase sigue abierta",
+            message = "The utterance remains open 3.4 seconds after 'para'",
         )
         assertEquals(
             expected = 1,
@@ -230,7 +258,7 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
     }
 
     @Test
-    fun givenUnaFraseClaramenteCerrada_whenCalla_thenCierraAntesQueLoNormal() = runTest {
+    fun givenClearEnding_whenSilenceFollows_thenClosesEarly() = runTest {
         // Arrange
         val controller = controller()
         controller.start(languageTag = "es")
@@ -250,14 +278,14 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
     }
 
     @Test
-    fun givenElUsuarioEligioUnaEsperaLarga_whenCalla_thenLaFraseCierraALos3S() = runTest {
+    fun givenLongTimeout_whenSilenceFollows_thenClosesAfterThreeSeconds() = runTest {
         // Arrange
         val controller = controller()
         controller.silence = VoiceSilence(base = VoiceSilenceLength.Long.base)
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
         recognizer.emit(event = SpeechEvent.Listening)
-        recognizer.emit(event = SpeechEvent.Partial(text = "Crea un contacto"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "Add a contact"))
         runCurrent()
 
         // Act
@@ -277,11 +305,11 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
     }
 
     @Test
-    fun givenRuidoQueNuncaPara_whenLlegaAlTopeDeLaFrase_thenLaCierraIgual() = runTest {
+    fun givenContinuousNoise_whenUtteranceLimitReached_thenClosesUtterance() = runTest {
         // Arrange
         val controller = controller()
         controller.maxUtterance = 10.seconds
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
         recognizer.emit(event = SpeechEvent.Listening)
         runCurrent()
@@ -303,12 +331,12 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
     }
 
     @Test
-    fun givenPreparandoSinEventoListening_whenLlegaUnParcialYHaySilencio_thenCierraLaFrase() = runTest {
+    fun givenMissingListeningEvent_whenSilenceFollowsPartial_thenClosesUtterance() = runTest {
         val controller = controller()
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
         recognizer.emit(event = SpeechEvent.Preparing(progress = 0.5f))
-        recognizer.emit(event = SpeechEvent.Partial(text = "Hola mundo"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "Hello world"))
         runCurrent()
 
         assertEquals(
@@ -321,18 +349,18 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
             expected = 1,
             actual = recognizer.stopCount,
         )
-        recognizer.emit(event = SpeechEvent.Final(text = "Hola mundo"))
+        recognizer.emit(event = SpeechEvent.Final(text = "Hello world"))
         runCurrent()
         assertEquals(
-            expected = "Hola mundo",
+            expected = "Hello world",
             actual = updates.mapNotNull { it.utterance }.single(),
         )
     }
 
     @Test
-    fun givenUnPicoDeNivel_whenHayUnCeroEntreDosPicos_thenLaRachaDeVozEmpiezaDeNuevo() = runTest {
+    fun givenLevelSpike_whenZeroSeparatesSpikes_thenRestartsSpeechStreak() = runTest {
         val controller = controller()
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
         for (level in listOf(0.03f, 0.5f, 0f, 0.5f)) {
             recognizer.emit(event = SpeechEvent.Level(value = level))
@@ -352,17 +380,17 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
     }
 
     @Test
-    fun givenParcialesConNivelBajo_whenLleganPalabrasSeparadasPorTabuladorYSalto_thenReiniciaLaPausa() = runTest {
+    fun givenQuietPartials_whenReceivingTabsAndNewlines_thenRestartsSilenceTimer() = runTest {
         val controller = controller()
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
         recognizer.emit(event = SpeechEvent.Listening)
         recognizer.emit(event = SpeechEvent.Level(value = 0.03f))
-        recognizer.emit(event = SpeechEvent.Partial(text = "Crea  tareas"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "Add  tasks"))
         runCurrent()
         advanceTimeBy(delayTimeMillis = 1_500)
 
-        recognizer.emit(event = SpeechEvent.Partial(text = "Crea\ttareas\nurgentes"))
+        recognizer.emit(event = SpeechEvent.Partial(text = "Add\ttasks\ntoday"))
         runCurrent()
         advanceTimeBy(delayTimeMillis = 501)
         assertEquals(
@@ -377,12 +405,12 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
     }
 
     @Test
-    fun givenUnMotorPorTramosSinNiveles_whenTardaEnEmitirOtroParcial_thenEsperaLaHolguraConfigurada() = runTest {
+    fun givenChunkedEngineWithoutLevels_whenNextPartialIsLate_thenWaitsConfiguredAllowance() = runTest {
         val chunked = FakeSpeechRecognizer(partialCadence = SpeechPartialCadence.Chunked)
         val controller = controller(recognizer = chunked).apply { chunkedSilenceAllowance = 1.seconds }
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
-        chunked.emit(event = SpeechEvent.Partial(text = "Crea tareas"))
+        chunked.emit(event = SpeechEvent.Partial(text = "Add tasks"))
         runCurrent()
         advanceTimeBy(delayTimeMillis = 2_500)
         assertEquals(
@@ -390,7 +418,7 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
             actual = chunked.stopCount,
         )
 
-        chunked.emit(event = SpeechEvent.Partial(text = "Crea tareas urgentes"))
+        chunked.emit(event = SpeechEvent.Partial(text = "Add tasks today"))
         runCurrent()
         advanceTimeBy(delayTimeMillis = 2_999)
         assertEquals(
@@ -405,12 +433,12 @@ internal class VoiceModeSilenceTest : VoiceModeFixture() {
     }
 
     @Test
-    fun givenUnMotorPorTramosEnLaHolgura_whenLlegaUnNivelSinVoz_thenCierraSinEsperarMas() = runTest {
+    fun givenChunkedAllowance_whenSilentLevelArrives_thenClosesImmediately() = runTest {
         val chunked = FakeSpeechRecognizer(partialCadence = SpeechPartialCadence.Chunked)
         val controller = controller(recognizer = chunked)
-        controller.start(languageTag = "es")
+        controller.start(languageTag = "en")
         runCurrent()
-        chunked.emit(event = SpeechEvent.Partial(text = "Crea tareas"))
+        chunked.emit(event = SpeechEvent.Partial(text = "Add tasks"))
         runCurrent()
         advanceTimeBy(delayTimeMillis = 2_001)
         assertEquals(

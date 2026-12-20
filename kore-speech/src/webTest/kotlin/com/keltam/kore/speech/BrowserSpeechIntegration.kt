@@ -33,7 +33,7 @@ internal fun testBrowserRecognition(install: () -> BrowserSpeechFixture) = runTe
         browser.configure("audioinput", "", "prompt")
         val recognizer = KoreSpeech.recognizer()
         assertTrue(actual = recognizer.endsWithUtterance)
-        // Las consultas del navegador resuelven promesas con el reloj real.
+        // Browser promises resolve in real time.
         assertEquals(
             expected = SpeechAvailability.Available,
             actual = withContext(context = Dispatchers.Default) {
@@ -57,7 +57,7 @@ internal fun testBrowserRecognition(install: () -> BrowserSpeechFixture) = runTe
             actual = browser.configuration(),
         )
 
-        browser.result("Hol", false)
+        browser.result("Hel", false)
         recognizer.stop()
         recognizer.stop()
         assertEquals(
@@ -69,13 +69,13 @@ internal fun testBrowserRecognition(install: () -> BrowserSpeechFixture) = runTe
             actual = browser.aborts(),
         )
 
-        browser.result("Hola.", true)
+        browser.result("Hello.", true)
         listening.join()
         assertEquals(
             expected = listOf(
                 SpeechEvent.Listening,
-                SpeechEvent.Partial(text = "Hol"),
-                SpeechEvent.Final(text = "Hola."),
+                SpeechEvent.Partial(text = "Hel"),
+                SpeechEvent.Final(text = "Hello."),
             ),
             actual = events,
         )
@@ -154,7 +154,7 @@ internal fun testBrowserMicrophone(install: () -> BrowserSpeechFixture) = runTes
         )
         listening.cancelAndJoin()
 
-        browser.configure("audiooutput", "Altavoces", "unsupported")
+        browser.configure("audiooutput", "Speakers", "unsupported")
         assertEquals(
             expected = absent,
             actual = availability(),

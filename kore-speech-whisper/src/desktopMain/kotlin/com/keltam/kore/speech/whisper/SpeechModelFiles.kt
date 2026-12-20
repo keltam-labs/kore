@@ -2,7 +2,7 @@ package com.keltam.kore.speech.whisper
 
 import java.io.File
 
-/** Directorio de caché de Whisper para el usuario del sistema. */
+/** Whisper cache directory for the current system user. */
 internal object SpeechModelFiles {
     fun defaultDirectory(): String {
         val home = File(System.getProperty("user.home"))

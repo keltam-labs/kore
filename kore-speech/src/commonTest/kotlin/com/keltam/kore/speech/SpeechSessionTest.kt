@@ -13,7 +13,7 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class SpeechSessionTest {
     @Test
-    fun givenUnReconocedorFalso_whenSeConfiguranCapacidades_thenExponeLosValoresSolicitados() {
+    fun givenFakeRecognizer_whenConfiguringCapabilities_thenExposesRequestedValues() {
         val defaults = FakeSpeechRecognizer()
         assertFalse(actual = defaults.endsWithUtterance)
         assertFalse(actual = defaults.replaysOverlap)
@@ -36,7 +36,7 @@ class SpeechSessionTest {
     }
 
     @Test
-    fun givenParcialRepetido_whenTerminaSinTexto_thenEmiteNoSpeechUnaVez() {
+    fun givenRepeatedPartial_whenEndingWithoutText_thenEmitsNoSpeechOnce() {
         val events = mutableListOf<SpeechEvent>()
         var finished = 0
         val session = SpeechSession(
@@ -44,14 +44,14 @@ class SpeechSessionTest {
             onFinished = { finished++ },
         )
 
-        session.partial(text = " Hola ")
-        session.partial(text = "Hola")
+        session.partial(text = " Hello ")
+        session.partial(text = "Hello")
         session.fail(error = SpeechError.NoSpeech)
-        session.final(text = "tardío")
+        session.final(text = "late")
         session.cancel()
 
         assertEquals(
-            expected = listOf(SpeechEvent.Partial(text = "Hola"), SpeechEvent.Failure(error = SpeechError.NoSpeech)),
+            expected = listOf(SpeechEvent.Partial(text = "Hello"), SpeechEvent.Failure(error = SpeechError.NoSpeech)),
             actual = events,
         )
         assertEquals(
@@ -61,7 +61,7 @@ class SpeechSessionTest {
     }
 
     @Test
-    fun givenUnaSesionCancelada_whenElMotorEmiteEventosTardios_thenSeDescartan() {
+    fun givenCancelledSession_whenLateEventsArrive_thenDiscardsEvents() {
         val events = mutableListOf<SpeechEvent>()
         var finished = 0
         val session = SpeechSession(
@@ -70,7 +70,7 @@ class SpeechSessionTest {
         )
 
         session.cancel()
-        session.partial(text = "tardío")
+        session.partial(text = "late")
         session.end()
 
         assertEquals(
@@ -84,7 +84,7 @@ class SpeechSessionTest {
     }
 
     @Test
-    fun givenEtiquetasBcp47Validas_whenSeValidan_thenSeAceptaSuSintaxis() {
+    fun givenValidBcp47Tags_whenValidating_thenAcceptsSyntax() {
         val tags = listOf(
             "es-PE",
             "zh-Hant-TW",
@@ -103,19 +103,17 @@ class SpeechSessionTest {
     }
 
     @Test
-    fun givenEtiquetasBcp47Invalidas_whenSeIntentaEscuchar_thenSeRechazan() {
+    fun givenInvalidBcp47Tags_whenListening_thenRejectsTags() {
         val tags =
             listOf("", "en-u", "x", "en-x", "en-u-x-foo", "e-US", "en_US", "en--US", "en-US-Latn", "en-abcd12345")
 
         for (tag in tags) {
-            assertFailsWith<IllegalArgumentException>(
-                message = "Etiqueta: '$tag'",
-            ) { requireLanguageTag(languageTag = tag) }
+            assertFailsWith<IllegalArgumentException>(message = "Tag '$tag'") { requireLanguageTag(languageTag = tag) }
         }
     }
 
     @Test
-    fun givenUnTurnoEnPausa_whenSeReanudaEnOtroIdioma_thenRecibeLaEtiquetaCompleta() = runTest {
+    fun givenPausedTurn_whenResumingInAnotherLanguage_thenReceivesFullTag() = runTest {
         val fake = FakeSpeechRecognizer()
         val voice = VoiceModeController(
             speechRecognizer = fake,
@@ -136,7 +134,7 @@ class SpeechSessionTest {
     }
 
     @Test
-    fun givenUnaFraseEnOtroIdioma_whenTerminaConUnConectorEspanol_thenAplicaElUmbralComun() {
+    fun givenOtherLanguage_whenEndingWithSpanishConnector_thenUsesBaseTimeout() {
         val silence = VoiceSilence()
         assertEquals(
             expected = 2.seconds,
@@ -162,61 +160,60 @@ class SpeechSessionTest {
     }
 
     @Test
-    fun givenUnMotorSinRespuestaAlParar_whenVenceLaEsperaFinal_thenDescartaElParcialYAvisaQuePuedeReintentar() =
-        runTest {
-            val fake = FakeSpeechRecognizer()
-            val updates = mutableListOf<VoiceModeUpdate>()
-            val voice = VoiceModeController(
-                speechRecognizer = fake,
-                scope = backgroundScope,
-                onUpdate = { updates += it },
-                finalTimeout = 1.seconds,
-            )
-            voice.start(languageTag = "en")
-            runCurrent()
-            fake.emit(event = SpeechEvent.Listening)
-            fake.emit(event = SpeechEvent.Partial(text = "Hello"))
-            runCurrent()
+    fun givenUnresponsiveEngine_whenFinalTimesOut_thenDiscardsPartialAndReportsRetry() = runTest {
+        val fake = FakeSpeechRecognizer()
+        val updates = mutableListOf<VoiceModeUpdate>()
+        val voice = VoiceModeController(
+            speechRecognizer = fake,
+            scope = backgroundScope,
+            onUpdate = { updates += it },
+            finalTimeout = 1.seconds,
+        )
+        voice.start(languageTag = "en")
+        runCurrent()
+        fake.emit(event = SpeechEvent.Listening)
+        fake.emit(event = SpeechEvent.Partial(text = "Hello"))
+        runCurrent()
 
-            val oldCallback = fake.captureCallback()
-            advanceTimeBy(delayTimeMillis = 3_000)
-            runCurrent()
+        val oldCallback = fake.captureCallback()
+        advanceTimeBy(delayTimeMillis = 3_000)
+        runCurrent()
 
-            assertEquals(
-                expected = SpeechError.FinalTimeout,
-                actual = updates.last().retryError,
-            )
-            assertEquals(
-                expected = "",
-                actual = voice.state.heard,
-            )
-            assertEquals(
-                expected = VoiceModePhase.Listening,
-                actual = voice.state.phase,
-            )
+        assertEquals(
+            expected = SpeechError.FinalTimeout,
+            actual = updates.last().retryError,
+        )
+        assertEquals(
+            expected = "",
+            actual = voice.state.heard,
+        )
+        assertEquals(
+            expected = VoiceModePhase.Listening,
+            actual = voice.state.phase,
+        )
 
-            advanceTimeBy(delayTimeMillis = VoiceModeController.RelistenDelay.inWholeMilliseconds)
-            runCurrent()
-            assertEquals(
-                expected = 2,
-                actual = fake.listenCount,
-            )
+        advanceTimeBy(delayTimeMillis = VoiceModeController.RelistenDelay.inWholeMilliseconds)
+        runCurrent()
+        assertEquals(
+            expected = 2,
+            actual = fake.listenCount,
+        )
 
-            val updateCount = updates.size
-            oldCallback(SpeechEvent.Final(text = "Late"))
-            runCurrent()
+        val updateCount = updates.size
+        oldCallback(SpeechEvent.Final(text = "Late"))
+        runCurrent()
 
-            assertEquals(
-                expected = updateCount,
-                actual = updates.size,
-            )
-            assertEquals(
-                expected = emptyList(),
-                actual = updates.mapNotNull { it.utterance },
-            )
-            assertEquals(
-                expected = 1,
-                actual = fake.stopCount,
-            )
-        }
+        assertEquals(
+            expected = updateCount,
+            actual = updates.size,
+        )
+        assertEquals(
+            expected = emptyList(),
+            actual = updates.mapNotNull { it.utterance },
+        )
+        assertEquals(
+            expected = 1,
+            actual = fake.stopCount,
+        )
+    }
 }

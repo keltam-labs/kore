@@ -5,9 +5,61 @@ import kotlin.test.assertEquals
 
 class WhisperTextTest {
     @Test
-    fun givenSegmentosConEspacioAlInicio_whenSeLimpia_thenQuedaElTextoSinEspaciosDeMas() {
+    fun givenEnglishSpeech_whenCleaning_thenKeepsContractionsAndRemovesNoiseAndCredits() {
+        assertEquals(
+            expected = "What's next? Let's go!",
+            actual = WhisperText.clean(
+                raw = "[music] . What's next (laughter)?  Let's go! Subtitles by the Amara.org community.",
+                language = "en",
+            ),
+        )
+    }
+
+    @Test
+    fun givenOtherLanguages_whenCleaning_thenKeepsTheOriginalSubtitleFilter() {
+        val english = "Subtitles by the Amara.org community"
+        assertEquals(
+            expected = english,
+            actual = WhisperText.clean(
+                raw = english,
+                language = "fr",
+            ),
+        )
+        assertEquals(
+            expected = "",
+            actual = WhisperText.clean(
+                raw = "Subtítulos realizados por la comunidad de Amara.org",
+                language = "fr",
+            ),
+        )
+    }
+
+    @Test
+    fun givenEnglishHint_whenComparingEcho_thenKeepsOnlyTheShortCommand() {
+        val hint = "Create a contact and add a reminder."
+        assertEquals(
+            expected = "",
+            actual = WhisperText.withoutHintEcho(
+                text = "Create a contact and add a reminder!",
+                hint = hint,
+            ),
+        )
+        assertEquals(
+            expected = "Create a contact",
+            actual = WhisperText.withoutHintEcho(
+                text = "Create a contact",
+                hint = hint,
+            ),
+        )
+    }
+
+    @Test
+    fun givenPaddedSegments_whenCleaning_thenRemovesExtraSpaces() {
         // Act
-        val result = WhisperText.clean(raw = " Saco la harina.  Luego amaso   diez minutos.")
+        val result = WhisperText.clean(
+            raw = " Saco la harina.  Luego amaso   diez minutos.",
+            language = "es",
+        )
 
         // Assert
         assertEquals(
@@ -17,9 +69,12 @@ class WhisperTextTest {
     }
 
     @Test
-    fun givenMarcasDeSonidos_whenSeLimpia_thenLasQuita() {
+    fun givenSoundMarkers_whenCleaning_thenRemovesMarkers() {
         // Act
-        val result = WhisperText.clean(raw = "[música] Pongo el horno (risas) a 180 grados *aplausos* ♪♪")
+        val result = WhisperText.clean(
+            raw = "[música] Pongo el horno (risas) a 180 grados *aplausos* ♪♪",
+            language = "es",
+        )
 
         // Assert
         assertEquals(
@@ -29,22 +84,31 @@ class WhisperTextTest {
     }
 
     @Test
-    fun givenSoloAudioEnBlanco_whenSeLimpia_thenQuedaVacio() {
+    fun givenBlankAudio_whenCleaning_thenReturnsEmptyText() {
         // Act / Assert
         assertEquals(
             expected = "",
-            actual = WhisperText.clean(raw = " [BLANK_AUDIO]"),
+            actual = WhisperText.clean(
+                raw = " [BLANK_AUDIO]",
+                language = "es",
+            ),
         )
         assertEquals(
             expected = "",
-            actual = WhisperText.clean(raw = "(Música)"),
+            actual = WhisperText.clean(
+                raw = "(Música)",
+                language = "es",
+            ),
         )
     }
 
     @Test
-    fun givenUnaMarcaAntesDeLaPuntuacion_whenSeLimpia_thenNoDejaElEspacioAntesDeLaComa() {
+    fun givenMarkerBeforeComma_whenCleaning_thenRemovesSpaceBeforeComma() {
         // Act
-        val result = WhisperText.clean(raw = "Mezclo [inaudible], y horneo (pausa).")
+        val result = WhisperText.clean(
+            raw = "Mezclo [inaudible], y horneo (pausa).",
+            language = "es",
+        )
 
         // Assert
         assertEquals(
@@ -54,42 +118,57 @@ class WhisperTextTest {
     }
 
     @Test
-    fun givenPuntuacionSueltaAlEmpezar_whenSeLimpia_thenLaQuitaYConservaLosSignosDeApertura() {
+    fun givenLeadingPunctuation_whenCleaning_thenPreservesSpanishOpeningMarks() {
         // Act / Assert
         assertEquals(
             expected = "¿Cuánto horneo?",
-            actual = WhisperText.clean(raw = "(risas). ¿Cuánto horneo?"),
+            actual = WhisperText.clean(
+                raw = "(risas). ¿Cuánto horneo?",
+                language = "es",
+            ),
         )
         assertEquals(
             expected = "¡Listo!",
-            actual = WhisperText.clean(raw = "¡Listo!"),
+            actual = WhisperText.clean(
+                raw = "¡Listo!",
+                language = "es",
+            ),
         )
     }
 
     @Test
-    fun givenLaFraseDeSubtitulosQueWhisperInventa_whenSeLimpia_thenLaQuita() {
+    fun givenHallucinatedSpanishSubtitleCredit_whenCleaning_thenRemovesCredit() {
         // Act / Assert
         assertEquals(
             expected = "",
-            actual = WhisperText.clean(raw = " Subtítulos realizados por la comunidad de Amara.org"),
+            actual = WhisperText.clean(
+                raw = " Subtítulos realizados por la comunidad de Amara.org",
+                language = "es",
+            ),
         )
         assertEquals(
             expected = "Corto la masa.",
-            actual = WhisperText.clean(raw = "Corto la masa. Subtitulos por la comunidad de amara.org"),
+            actual = WhisperText.clean(
+                raw = "Corto la masa. Subtitulos por la comunidad de amara.org",
+                language = "es",
+            ),
         )
     }
 
     @Test
-    fun givenTildesYEnie_whenSeLimpia_thenSeConservan() {
+    fun givenSpanishAccentsAndEnye_whenCleaning_thenPreservesLetters() {
         // Act / Assert
         assertEquals(
             expected = "Añado azúcar al Ñandú.",
-            actual = WhisperText.clean(raw = "Añado azúcar al Ñandú."),
+            actual = WhisperText.clean(
+                raw = "Añado azúcar al Ñandú.",
+                language = "es",
+            ),
         )
     }
 
     @Test
-    fun givenWhisperCopiandoLaPista_whenLlegaCasiNadaDeAudio_thenNoQuedaComoDictado() {
+    fun givenWhisperEchoingHint_whenAudioIsQuiet_thenDiscardsEcho() {
         // Act / Assert
         assertEquals(
             expected = "",
@@ -101,7 +180,7 @@ class WhisperTextTest {
     }
 
     @Test
-    fun givenUnComandoCortoQueTambienEstaEnLaPista_whenSeDijoDeVerdad_thenSeConserva() {
+    fun givenShortCommandInHint_whenSpoken_thenPreservesCommand() {
         // Act / Assert
         assertEquals(
             expected = "Crea un contacto.",
@@ -120,7 +199,7 @@ class WhisperTextTest {
     }
 
     @Test
-    fun givenCoincidenciaParcialDePalabras_whenSeComparaConLaPista_thenConservaElDictado() {
+    fun givenPartialWordOverlap_whenComparingHint_thenKeepsDictation() {
         val text = "Crea una orden de compra"
         assertEquals(
             expected = text,
@@ -146,7 +225,7 @@ class WhisperTextTest {
     }
 
     private companion object {
-        /** Una pista de Whisper como la de una app: frases como las que se dicen. */
+        /** Typical app hint with phrases users might say. */
         const val HINT =
             "Crea un contacto. Créame un proveedor. Crea una cotización, un comprobante, una receta y una " +
                 "orden de producción. Almacén, inventario, ventas y compras."

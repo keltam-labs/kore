@@ -8,8 +8,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 /**
- * La ventana de [LiveTranscription] con 10 muestras (en la app, 30 s) y el corte en pausa desde 8 (en
- * la app, 25 s). El Whisper de mentira responde `a<muestras>` y anota cuanto audio recibio.
+ * Use a 10-sample [LiveTranscription] window with pause cuts from sample 8 (30 and 25 seconds in production). Fake
+ * Whisper records input length and returns `a<sample count>`.
  */
 class LiveTranscriptionTest {
     private val calls = mutableListOf<Int>()
@@ -23,7 +23,7 @@ class LiveTranscriptionTest {
     )
 
     @Test
-    fun givenSoloSilencio_whenTocaUnaPasada_thenNoTranscribe() = runTest {
+    fun givenSilence_whenRunningPass_thenSkipsTranscription() = runTest {
         // Arrange
         live.append(
             samples = FloatArray(size = 4),
@@ -42,7 +42,7 @@ class LiveTranscriptionTest {
     }
 
     @Test
-    fun givenVozNueva_whenTocaUnaPasada_thenTranscribeLaVentanaYDaElTextoCompleto() = runTest {
+    fun givenNewSpeech_whenRunningPass_thenTranscribesWindowAndReturnsFullText() = runTest {
         // Arrange
         live.append(
             samples = voice(size = 4),
@@ -64,7 +64,7 @@ class LiveTranscriptionTest {
     }
 
     @Test
-    fun givenQueNoLlegoVozDesdeLaPasadaAnterior_whenTocaOtra_thenNoVuelveATranscribir() = runTest {
+    fun givenNoNewSpeech_whenRunningAnotherPass_thenSkipsTranscription() = runTest {
         // Arrange
         live.append(
             samples = voice(size = 4),
@@ -88,7 +88,7 @@ class LiveTranscriptionTest {
     }
 
     @Test
-    fun givenMasVoz_whenTocaOtraPasada_thenTranscribeTodoElAudioDeLaVentana() = runTest {
+    fun givenMoreSpeech_whenRunningAnotherPass_thenTranscribesEntireWindow() = runTest {
         // Arrange
         live.append(
             samples = voice(size = 4),
@@ -115,7 +115,7 @@ class LiveTranscriptionTest {
     }
 
     @Test
-    fun givenQueLaVozPasaLaVentana_whenTocaUnaPasada_thenFijaElTextoDeLaVentanaLlenaYSigueConOtra() = runTest {
+    fun givenSpeechAcrossWindows_whenRunningPass_thenFinalizesFullWindowAndContinues() = runTest {
         // Arrange
         live.append(
             samples = voice(size = 6),
@@ -130,7 +130,7 @@ class LiveTranscriptionTest {
         // Act
         val result = live.update(transcribe = transcribe)
 
-        // Assert: la ventana llena (10) queda fija y la nueva (2) va despues
+        // Assert the full window (10) stays fixed and the new one (2) follows.
         assertEquals(
             expected = "a10 a2",
             actual = result,
@@ -191,7 +191,7 @@ class LiveTranscriptionTest {
     }
 
     @Test
-    fun givenVentanasFijadas_whenLlegaMasVoz_thenElTextoFijoNoSeVuelveATranscribir() = runTest {
+    fun givenFinalizedWindows_whenMoreSpeechArrives_thenSkipsFinalizedText() = runTest {
         // Arrange
         live.append(
             samples = voice(size = 12),
@@ -218,7 +218,7 @@ class LiveTranscriptionTest {
     }
 
     @Test
-    fun givenUnaPausaDespuesDelCorteEnPausa_whenLlega_thenCierraLaVentanaAntesDeLos30S() = runTest {
+    fun givenLatePause_whenDetected_thenClosesWindowBeforeThirtySeconds() = runTest {
         // Arrange
         live.append(
             samples = voice(size = 8),
@@ -232,7 +232,7 @@ class LiveTranscriptionTest {
         // Act
         val result = live.update(transcribe = transcribe)
 
-        // Assert: la ventana se cerro en 8; la nueva solo tiene silencio y no se transcribe
+        // Assert the window closed at 8 and the new silent window skipped transcription.
         assertEquals(
             expected = "a8",
             actual = result,
@@ -244,7 +244,7 @@ class LiveTranscriptionTest {
     }
 
     @Test
-    fun givenUnaPausaAntesDelCorteEnPausa_whenLlega_thenLaVentanaSigueAbierta() = runTest {
+    fun givenEarlyPause_whenDetected_thenKeepsWindowOpen() = runTest {
         // Arrange
         live.append(
             samples = voice(size = 5),
@@ -270,7 +270,7 @@ class LiveTranscriptionTest {
     }
 
     @Test
-    fun givenUnaVentanaLlenaSinVoz_whenSeFija_thenNoSeTranscribe() = runTest {
+    fun givenFullSilentWindow_whenFinalizing_thenSkipsTranscription() = runTest {
         // Arrange
         live.append(
             samples = FloatArray(size = 10),
@@ -296,8 +296,8 @@ class LiveTranscriptionTest {
     }
 
     @Test
-    fun givenAudioNuevoSinVozDespuesDeLaUltimaPasada_whenSePara_thenTranscribeLaVentanaCompleta() = runTest {
-        // Arrange: el final de una palabra puede quedar bajo el umbral de voz
+    fun givenNewTrailingSilence_whenStopping_thenTranscribesEntireWindow() = runTest {
+        // Arrange for the end of a word to fall below the speech threshold.
         live.append(
             samples = voice(size = 4),
             hasVoice = true,
@@ -323,7 +323,7 @@ class LiveTranscriptionTest {
     }
 
     @Test
-    fun givenQueNoLlegoAudioDesdeLaUltimaPasada_whenSePara_thenDaElTextoSinTranscribirOtraVez() = runTest {
+    fun givenNoNewAudio_whenStopping_thenReusesText() = runTest {
         // Arrange
         live.append(
             samples = voice(size = 4),
@@ -346,7 +346,7 @@ class LiveTranscriptionTest {
     }
 
     @Test
-    fun givenQueNuncaHuboVoz_whenSePara_thenElTextoQuedaVacioSinTranscribir() = runTest {
+    fun givenOnlySilence_whenStopping_thenReturnsEmptyTextWithoutTranscribing() = runTest {
         // Arrange
         live.append(
             samples = FloatArray(size = 4),
@@ -368,7 +368,7 @@ class LiveTranscriptionTest {
     }
 
     @Test
-    fun givenVentanasPendientes_whenSePara_thenFijaTodasYTranscribeLaUltima() = runTest {
+    fun givenPendingWindows_whenStopping_thenFinalizesAllAndTranscribesLast() = runTest {
         // Arrange
         live.append(
             samples = voice(size = 23),
@@ -390,7 +390,7 @@ class LiveTranscriptionTest {
     }
 
     @Test
-    fun givenUnaVentanaCuyoTextoVieneVacio_whenSeArmaElTexto_thenNoDejaEspaciosDeMas() = runTest {
+    fun givenEmptyWindowText_whenJoining_thenAvoidsExtraSpaces() = runTest {
         // Arrange
         val silentWhisper: (FloatArray) -> String = { audio -> if (audio.size == 10) "" else "a${audio.size}" }
         live.append(
@@ -409,7 +409,7 @@ class LiveTranscriptionTest {
     }
 
     @Test
-    fun givenUnaPasadaEnVivo_whenHayVentanasPorFijar_thenFijaLaCerradaYSigueConLaAbierta() = runTest {
+    fun givenLivePass_whenWindowsArePending_thenFinalizesClosedWindowAndContinues() = runTest {
         // Arrange
         live.append(
             samples = voice(size = 13),
@@ -432,12 +432,12 @@ class LiveTranscriptionTest {
         assertEquals(
             expected = "a10 a3",
             actual = final,
-            message = "sin audio nuevo no repite la pasada",
+            message = "Skip another pass without new audio",
         )
     }
 
     @Test
-    fun givenUnaPasadaEnVivoQueFalla_whenSePara_thenEseAudioSeTranscribe() = runTest {
+    fun givenFailedLivePass_whenStopping_thenTranscribesPendingAudio() = runTest {
         // Arrange
         live.append(
             samples = voice(size = 4),
@@ -460,7 +460,7 @@ class LiveTranscriptionTest {
     }
 
     @Test
-    fun givenUnaPasadaQueFallaAMitadDeLasVentanasPorFijar_whenSePara_thenNingunaSePierdeNiSeRepite() = runTest {
+    fun givenMidQueueFailure_whenStopping_thenPreservesEveryWindowOnce() = runTest {
         // Arrange
         var passes = 0
         live.append(
@@ -486,7 +486,7 @@ class LiveTranscriptionTest {
     }
 
     @Test
-    fun givenTresVentanasCerradasPendientes_whenSeLlenaOtra_thenFallaAlCerrar() = runTest {
+    fun givenThreePendingWindows_whenFillingAnother_thenFailsOnClose() = runTest {
         live.append(
             samples = voice(size = 30),
             hasVoice = true,
@@ -505,7 +505,7 @@ class LiveTranscriptionTest {
     }
 
     @Test
-    fun givenLoQueTardoLaPasada_whenSeCalculaLaEspera_thenEsIgualAEllaDentroDeSusLimites() {
+    fun givenPassDuration_whenComputingDelay_thenMatchesDurationWithinLimits() {
         // Assert
         assertEquals(
             expected = MIN_LIVE_UPDATE_MS,
