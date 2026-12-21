@@ -171,8 +171,8 @@ async function writeIndexes(pages, sidebar, dir, spanish) {
 
 	const header = [
 		'# Kore',
-		spanish ? '> Framework MVI para Kotlin y Compose Multiplatform. Kore 0.2.0 genera código con KSP y valida la arquitectura al compilar.'
-			: '> MVI framework for Kotlin and Compose Multiplatform. Kore 0.2.0 generates code with KSP and checks the architecture at compile time.',
+		spanish ? '> Framework MVI para Kotlin y Compose Multiplatform. Kore 0.3.0 genera código con KSP y valida la arquitectura al compilar.'
+			: '> MVI framework for Kotlin and Compose Multiplatform. Kore 0.3.0 generates code with KSP and checks the architecture at compile time.',
 	].join('\n\n');
 	const markdownInfo = spanish ? 'Cada página de documentación ofrece un `index.md` junto al HTML, anunciado en su cabecera.'
 		: 'Each documentation page links to an `index.md` file alongside its HTML in the page head.';
