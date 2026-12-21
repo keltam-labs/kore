@@ -3,17 +3,19 @@ title: Generated files
 description: Identify the dispatcher, Koin module and entry point files by name and package.
 ---
 
-The opening comment tells you whether the KSP processor or the Gradle plugin generated the file.
+Check the first comment in each file. It names the generator, either `kore-compiler` (KSP) or
+`kore-gradle-plugin`. The app entries below assume module discovery without an explicit `@Kore` entry point.
 
 | File | What it declares | Package and visibility |
 |---|---|---|
 | `NotesViewModelDispatch.kt` | Intent dispatch for `NotesViewModel`. | In the ViewModel package, `internal`. |
-| `NotesRepositoryQueued.kt` | Wrapper that queues calls in order. | In the repository implementation package, `internal`. |
+| `NotesRepositoryQueued.kt` | Wrapper that serializes calls with the same queue key. Kore generates it only if at least one method needs a queue. | In the repository implementation package, `internal`. |
 | `<Base>RemoteDSImpl.kt` | Implementation of `@RemoteDS`. | In the interface package, `internal`. |
 | `KoreModules.kt` in the app | `val koreModules: List<Module>` lists the app module first, followed by discovered modules sorted by ID. With manual KSP configuration and `kore.start` omitted or set to `true`, it also declares both `startKore` overloads. | Public, in `kore.package`. |
 | `KoreStart.kt` in the app with the plugin | `startKore()` and `startKore(config: KoinAppDeclaration)`, both returning `KoinApplication`. | Public, in the package configured in Gradle. |
 
-Tests in the same module can call the dispatcher generated for each `@KoreModel` and the remote implementation.
+In tests in the same module, you can call the dispatcher for each `@KoreModel` and instantiate the
+remote implementation directly. Call the dispatcher from a coroutine because it’s a `suspend` function.
 
 ```kotlin
 dispatchNotesViewModelIntent(
@@ -26,7 +28,7 @@ val remote = NotesRemoteDSImpl(
 )
 ```
 
-For a nested remote interface, Kore joins the names with underscores, as in `Outer_NotesRemoteDSImpl`.
+For nested remote interfaces, Kore joins the enclosing names and the interface name with underscores, as in `Outer_NotesRemoteDSImpl`.
 
 The plugin's `generateKoreStart` task writes `build/generated/kore/start/kotlin/<package>/KoreStart.kt`.
 In Java and in Swift with a Kotlin/Native framework imported through Objective-C, call `KoreStartKt.startKore()`.
@@ -40,16 +42,16 @@ after `startKore()` or start Koin manually with `startKoin` and load the replace
 
 ## Koin factories
 
-Koin can resolve instances of use cases, repositories and data sources registered as factories.
-For an `@RemoteDS` interface, request the interface, for example `get<NotesRemoteDS>()`.
+Koin creates a fresh instance each time you request a use case, repository or data source registered
+as a factory. For `@RemoteDS` interfaces, request the interface type, as in `get<NotesRemoteDS>()`.
 See [Layers](/kore/guides/layers/) and [Networking](/kore/guides/networking/).
 
 ## Destination registry
 
 With `kore-navigation` on the classpath, KSP generates entries for the module's `@KoreScreen` composables.
-Each entry binds the route, graph and destination kind to the composable and its ViewModel.
+Each entry associates the route, graph and destination kind with the composable and its ViewModel.
 The registry includes bindings for shells, transitions and guards.
 
-The app collects destinations from its transitive dependencies. The app's `KoreModules.kt` exposes
-`koreDestinationRegistry`. With `startKore()`, Koin loads the registry that `KoreNavHost` uses.
+The app combines its own destinations with those from transitive dependencies and exposes the
+registry as `koreDestinationRegistry` in `KoreModules.kt`. With `startKore()`, Koin loads the registry that `KoreNavHost` uses.
 A custom host can also use it through `koreDestinations`. See [Navigation](/kore/guides/navigation/).

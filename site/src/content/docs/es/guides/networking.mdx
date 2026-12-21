@@ -9,10 +9,11 @@ de serialización de Kotlin donde declares DTO con `@Serializable`.
 
 ## Clientes y contratos HTTP
 
-`@HttpClientInstance` registra una función de primer nivel que devuelve `HttpClient`.
-Sin nombre, Koin usa el cliente por defecto. Con `@HttpClientInstance(name = "status")`, Koin usa
-`named(name = "status")` y la interfaz lo pide con `@RemoteDS(client = "status")`. La app valida que
-cada interfaz encuentre su cliente entre los módulos cargados y que cada registro sea único.
+Para registrar el cliente predeterminado en Koin, anota con `@HttpClientInstance` una función de
+primer nivel que devuelva `HttpClient`. Si usas `@HttpClientInstance(name = "status")`, Kore registra
+el cliente con el calificador `named(name = "status")`. Para elegirlo, anota la interfaz con
+`@RemoteDS(client = "status")`. Al compilar la app, Kore comprueba que los módulos que carga la app
+incluyan todos los clientes necesarios y que no haya registros duplicados.
 
 ```kotlin
 @HttpClientInstance
@@ -22,10 +23,13 @@ fun notesClient(): HttpClient = HttpClient {
 }
 ```
 
-Declara funciones abstractas `suspend` que devuelvan `NetworkOutput<T>` o
-`Output<T, NetworkError>`. El resultado debe ser no anulable. Cada función lleva un método HTTP. Las rutas son relativas a la URL base y los parámetros usan las anotaciones de
-[la referencia](/kore/es/reference/annotations/#red). Kore genera `NotesRemoteDSImpl` y
-registra una fábrica de `NotesRemoteDS` en Koin.
+Dale a la interfaz un nombre que siga el patrón `<Base>RemoteDS`. Declara funciones abstractas `suspend`
+que devuelvan `NetworkOutput<T>` u `Output<T, NetworkError>`. El resultado no puede ser nulo, pero `T` sí.
+Usa una sola anotación de método HTTP por función y una sola [anotación HTTP por parámetro](/kore/es/reference/annotations/#red).
+Escribe las rutas relativas a la URL base sin la barra inicial. Para usar una URL dinámica, deja la ruta
+vacía y usa `@Url`.
+
+Para la interfaz del ejemplo, Kore genera `NotesRemoteDSImpl` y registra una fábrica de `NotesRemoteDS` en Koin.
 
 ```kotlin
 @RemoteDS
@@ -71,44 +75,47 @@ fun DraftNote.toDraftNoteDto(): DraftNoteDto = DraftNoteDto(text = text)
 
 ## Mappers
 
-Kore busca extensiones `@DtoMapper` en el módulo de la fuente. Decláralas públicas o `internal`,
-de primer nivel, con nombre `to` seguido del nombre simple del retorno, sin parámetros de valor,
-tipo o contexto y sin `suspend`.
+Kore busca funciones de extensión con `@DtoMapper` en el módulo de la fuente de datos. Decláralas
+como funciones de primer nivel, públicas o `internal`. Forma el nombre con `to` y el nombre simple del
+tipo de retorno. Omite `suspend` y los parámetros de valor, de tipo y de contexto.
 
-- **Respuesta.** Compara el tipo del dato con el retorno no anulable del mapper y decodifica
-  su receptor serializable, que puede ser anulable. Para una lista busca primero un mapper
-  de la lista y luego uno por elemento. `Unit` omite la lectura del cuerpo.
-- **Cuerpo.** Compara el tipo de `@Body` con el receptor no anulable del mapper y envía su
-  retorno serializable como JSON. El retorno puede ser anulable.
-- **Genéricos y nulos.** Ambas búsquedas conservan los argumentos de tipo, como `Note` en
-  `Page<Note>`. Si el dato o el cuerpo admite nulos, se busca por su tipo no anulable y se
-  aplica el mapper con `?.let`. Un cuerpo nulo se envía como JSON `null`.
+- **Respuesta.** Kore busca un mapeador cuyo tipo de retorno no anulable coincida con el tipo de dato.
+  Decodifica el cuerpo con el tipo del receptor, que debe ser serializable y puede admitir nulos.
+  Para una lista, busca primero un mapeador para la lista completa y luego uno para sus elementos.
+  Si el tipo es `Unit`, Kore omite la lectura del cuerpo.
+- **Cuerpo.** Kore busca un mapeador cuyo receptor no anulable coincida con el tipo de `@Body` y envía
+  el resultado como JSON. El tipo de retorno debe ser serializable y puede admitir nulos.
+- **Genéricos y nulos.** En ambos casos, Kore conserva los argumentos de tipo, como `Note` en `Page<Note>`.
+  Si el dato o el cuerpo admite nulos, Kore busca el tipo no anulable y aplica el mapeador con `?.let`.
+  Si el cuerpo es nulo, envía el valor JSON `null`.
 
-El mapper compatible tiene prioridad, incluso si el tipo de la firma es serializable.
-Sin mapper, Kore usa directamente ese tipo si es serializable. Varios candidatos en
-una misma búsqueda producen un diagnóstico.
+Si hay un mapeador compatible, Kore lo usa aunque el tipo de la firma sea serializable. Si no lo hay,
+usa directamente ese tipo siempre que sea serializable. Si encuentra varios candidatos en la misma
+búsqueda, el procesador emite un diagnóstico.
 
 ## Resultados y errores
 
-`NetworkOutput<T>` es un alias de `Output<T, NetworkError>`. Un HTTP 2xx con cuerpo válido
-produce `Success`. Los fallos producen `Failure`:
+`NetworkOutput<T>` es un alias de `Output<T, NetworkError>`. Una respuesta HTTP 2xx con un cuerpo
+válido da como resultado `Success`. Si la operación falla, Kore devuelve `Failure`.
 
 | Error | Contenido |
 |---|---|
 | `NetworkError.Http` | Estado fuera de 2xx, cuerpo de texto y cabeceras. `body` puede quedar vacío si falla la lectura. `decodeBody<T>()` intenta decodificar el JSON del backend. |
-| `NetworkError.Connectivity` | Causa de conectividad e indicador `isTimeout`. Incluye el rechazo de `fetch` en JS y Wasm. |
-| `NetworkError.Serialization` | Causa del fallo de decodificación o del mapper de DTO. |
+| `NetworkError.Connectivity` | Causa del fallo de conexión e indicador `isTimeout`. Incluye el rechazo de `fetch` en JS y Wasm. |
+| `NetworkError.Serialization` | Causa del fallo de decodificación o del mapeador de DTO. |
 | `NetworkError.Unexpected` | Otra excepción. |
 
-La cancelación se propaga. Si la cadena de causas contiene un `Error`, se propaga
-la excepción original, incluso en fallos de transporte o de serialización. En Web,
-el envoltorio de un rechazo de `fetch` se trata como un fallo de conectividad.
-Traduce el error con `mapFailure` en el repositorio
-o registra un `NetworkErrorMapper` en Koin para transformar cada fallo de la fuente
-generada. Si ese mapper lanza una excepción, se propaga.
+Kore propaga la cancelación. Si encuentra un `Error` en la cadena de causas, vuelve a lanzar la excepción
+original, incluso en fallos de transporte o de serialización. En Web hay una excepción a esta regla.
+Kore interpreta el error que envuelve un rechazo de `fetch` como un fallo de conexión.
 
-Para llamadas manuales, usa `safeApiCall` y valida la respuesta con `requireSuccess()`
-antes de decodificar, incluso con `expectSuccess = false`:
+Para convertir los errores, usa `mapFailure` en el repositorio o registra un `NetworkErrorMapper` en Koin.
+La fuente de datos generada llama al mapeador una vez por fallo. Si el mapeador lanza una excepción,
+Kore la propaga.
+
+En las llamadas manuales, usa `safeApiCall` y comprueba el estado con `requireSuccess()` antes de
+decodificar la respuesta. Con `expectSuccess = false`, Ktor puede devolver una respuesta fuera del
+rango 2xx sin lanzar una excepción.
 
 ```kotlin
 suspend fun notes(client: HttpClient): NetworkOutput<List<NoteDto>> = safeApiCall {
@@ -118,9 +125,9 @@ suspend fun notes(client: HttpClient): NetworkOutput<List<NoteDto>> = safeApiCal
 
 ## Pruebas
 
-Activa `testing()` y usa `fakeHttpClient` de `kore-test`. El cliente configura JSON y
-atiende la solicitud sin red. Pásalo a la implementación generada desde los tests del mismo
-módulo. El segundo argumento recibe el mapper de errores opcional.
+Activa `testing()` y usa `fakeHttpClient` de `kore-test`. El cliente configura JSON y responde sin
+conectarse a la red. En las pruebas del mismo módulo, pasa el cliente a la implementación generada.
+Como segundo argumento, pasa el mapeador de errores o `null`.
 
 ```kotlin
 @Test

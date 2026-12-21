@@ -1,6 +1,6 @@
 ---
 title: Dependency injection
-description: Share storage and resolve the title policy with a qualifier.
+description: Share task storage across data sources and use a qualifier to select the title policy.
 ---
 
 import Checkpoint from '../../../components/Checkpoint.astro';
@@ -13,13 +13,15 @@ import TutorialCode from '../../../components/TutorialCode.astro';
 
 export const step = '11-injection';
 
-Koin provides the storage and title policy that the use case uses.
+Koin supplies `TasksViewModel` with both `TasksRepository` and `SaveTaskUC`. Each instance of
+`TasksRemoteDS` uses the same `TaskStore`, so tasks saved through one instance are available to the
+others. The use case gets a `TitlePolicy` that trims whitespace from both ends of a title.
 
 ## Register the store and policy
 
-`@Single` shares a `TaskStore` across the data sources that Koin creates.
-`@Factory(name = "task-title")` creates a policy for each resolution.
-`@Named(value = "task-title")` requests that policy when constructing `SaveTaskUC`.
+`@Single` tells Koin to reuse one `TaskStore`. `@Factory(name = "task-title")` registers
+`taskTitlePolicy` so Koin calls it each time a caller requests a `TitlePolicy` with that qualifier.
+`@Named(value = "task-title")` selects this factory for the `policy` parameter of `SaveTaskUC`.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksData.kt" lines={[15, 28]} />
 
@@ -27,7 +29,10 @@ Koin provides the storage and title policy that the use case uses.
 
 ## Try it
 
-Review `draft` and `add` to see how separating dependencies preserves the contract. The injection test also checks title normalization and reloading the list from the shared store.
+Compare `draft` and `add` in the timeline. The screen sends the same intents and gets the same state
+updates as in step 10. The recording uses a mock repository. A separate test, `InjectionTest`,
+starts Koin, adds a task with spaces around its title and reads it back through a fresh data source
+to check that the title is trimmed.
 
 <MviTimeline step={step} />
 
@@ -38,7 +43,8 @@ Review `draft` and `add` to see how separating dependencies preserves the contra
 ## Checkpoint
 
 <Checkpoint command="./gradlew -p site/tutorial/11-injection -Pkore.ios=false :app:test">
-  The test resolves two policies by name, verifies that they share the store and checks that the ViewModel created by Koin can add a task and reload the list.
+  The test requests `TitlePolicy` twice by name and gets distinct instances. It checks that data sources
+  share one store and that a view model from Koin can add a task and reload the list.
 </Checkpoint>
 
 <Quiz

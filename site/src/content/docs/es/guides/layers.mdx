@@ -1,37 +1,44 @@
 ---
 title: Capas e inyección
-description: 'Separa las reglas del dominio, los datos y las dependencias de infraestructura.'
+description: Registra casos de uso, repositorios y fuentes de datos en Koin.
 ---
 
-Sigue el recorrido del repositorio al caso de uso y al ViewModel en la
-[guía de Resultado](/kore/es/guides/result/#del-repositorio-a-la-interfaz-de-usuario).
+El [ejemplo de resultado](/kore/es/guides/result/#del-repositorio-a-la-interfaz-de-usuario)
+muestra cómo pasa una nota del repositorio al caso de uso y de ahí al ViewModel.
 
 ## Casos de uso
 
 Kore registra cada clase `@UseCase` como `factory`. Koin resuelve sus dependencias al construirla.
 
-Una clase `@UseCase` termina en `UC`, expone un solo `operator fun invoke` público y deja privados los
-demás miembros declarados, salvo sobrescrituras. El procesador comprueba el nombre de los tipos del mismo
-paquete. Admite como máximo un parámetro de ese paquete y lo espera con el nombre de la base seguido de
-`Params`. Para el resultado espera la base seguida de `Result`, incluso dentro de envoltorios como
-`Output` o `Flow`. Consulta el [diagnóstico sobre el nombre de los casos de uso](/kore/es/reference/errors/#kore-e7c78b507995).
+Usa el nombre `<Base>UC` y declara un único `operator fun invoke` público. Mantén privadas las
+demás funciones y propiedades, salvo las que sobrescriban miembros heredados.
+
+Por ejemplo, en `AddNoteUC`, solo un parámetro de `invoke` puede tener un tipo del mismo paquete.
+Ese tipo debe llamarse `AddNoteParams`. En el retorno, Kore exige el nombre `AddNoteResult` para
+cada tipo de ese paquete, incluidos los que aparecen dentro de `Output` o `Flow`. Estas reglas
+excluyen los tipos que declares dentro del propio caso de uso, así que ahí puedes usar `Params`
+y `Result`. Consulta el [diagnóstico sobre el nombre del caso de uso](/kore/es/reference/errors/#kore-e7c78b507995).
 
 ## Repositorios y fuentes de datos
 
-El repositorio implementa directamente la interfaz con el nombre de la clase sin `Impl`. Koin crea una
-`factory<NotesRepository>` que aplica la [cola](/kore/es/guides/coordination/) a las funciones elegibles.
-La firma del dominio puede expresar datos y errores con [Output](/kore/es/guides/result/).
+Anota `NotesRepositoryImpl` con `@Repository` e implementa directamente `NotesRepository`.
+Kore exige los nombres `<Base>RepositoryImpl` y `<Base>Repository`. Genera en Koin una
+`factory<NotesRepository>` que, por defecto, [pone en cola](/kore/es/guides/coordination/) las
+llamadas a funciones de suspensión, salvo las que devuelven `Flow` o un subtipo. En la interfaz
+de dominio, usa [Output](/kore/es/guides/result/) para declarar los datos y los errores.
 
-Usa `@RemoteDS` para la fuente remota y `@LocalDS` para la local. Las clases llevan el mismo sufijo
-que su anotación y se registran como `factory` del tipo concreto. Una interfaz HTTP `@RemoteDS`
-se registra como fábrica de la interfaz. Una anotación propia con `@DataSource` termina en `DS` y
-da su sufijo a la clase que la usa.
+Usa `@RemoteDS` para una fuente de datos remota y `@LocalDS` para una local. El nombre de la
+clase debe terminar con el de la anotación, como en `ProductRemoteDS`. Kore registra una `factory`
+para la clase concreta. Si anotas una interfaz HTTP con `@RemoteDS`, registra la `factory` para esa
+interfaz. Si defines tu propia anotación, márcala con `@DataSource`, termina su nombre en `DS` y
+usa el nombre completo como sufijo de la clase.
 
 ## Registros sin capa
 
-`@Single` registra una instancia compartida en Koin y `@Factory` crea una por resolución. Ambas admiten
-clases y funciones de primer nivel. En clases puedes enlazar supertipos con `binds`. En funciones, el tipo
-de retorno determina el tipo registrado. Este registro con nombre se inyecta en la fuente remota con `@Named`.
+Usa `@Single` para compartir una instancia o `@Factory` para crear una por cada solicitud.
+Ambas anotaciones admiten clases y funciones de nivel superior. En una clase, `binds` permite
+registrar también sus supertipos. En una función, el tipo de retorno determina qué registra Koin.
+En este ejemplo, `@Named` selecciona el registro `"products"` para la fuente de datos remota.
 
 ```kotlin
 class Request(
@@ -47,7 +54,8 @@ class ProductRemoteDS(
 )
 ```
 
-El generador pide los parámetros por nombre. Un parámetro nullable usa `getOrNull()` y `@Named` agrega
-el qualifier al pedido. Los parámetros con valor por defecto se omiten.
+El código generado usa argumentos nombrados. Busca cada dependencia por tipo con `get()` o,
+si el parámetro admite `null`, con `getOrNull()`. `@Named` agrega un calificador a la búsqueda.
+Kore omite los argumentos con valor predeterminado para que Kotlin use el valor declarado.
 
 Sigue con [Red](/kore/es/guides/networking/) para ver cómo se registra `NotesRemoteDS`.

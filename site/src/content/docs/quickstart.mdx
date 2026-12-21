@@ -7,16 +7,18 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 ## What you can do in 5 minutes
 
-With commercial access and your build environment ready, you can initialize a project, create your first
-feature, connect MCP and validate the build. The first dependency download may take longer.
+If you have access to the private repository and a working build environment, you can create a project,
+connect your agent over MCP and see Kore catch a mistake in your first feature in about five minutes.
+The initial dependency download may take longer.
 
 ## 1. Install the CLI and initialize the project
 
-You need Go 1.26 or later and private access configured in Git. Set up the JDK and Android SDK for the build.
-See the [CLI](/kore/reference/cli/#install) and [GitHub Packages credentials][packages].
+Install Go 1.26 or later and configure Git to access the private repository. The generated project
+requires JDK 17 and Android SDK 37.1. To build for iOS, install Xcode on macOS.
+See [CLI installation](/kore/reference/cli/#install) and [GitHub Packages credentials][packages].
 
-Paste this block into your terminal. In the editor, add the two properties shown with your GitHub Packages
-credentials. Keep the other properties in the file.
+Paste this block into your terminal. When the editor opens, add the two GitHub Packages properties
+with your credentials, omitting the leading `#`. Keep the other properties, save the file and close the editor.
 
 ```sh
 kore_goprivate="$(go env GOPRIVATE)"
@@ -92,8 +94,9 @@ codex mcp add kore -- kore mcp --dir "$PWD"
   </TabItem>
 </Tabs>
 
-Start a new session in the client and check that `kore_spec` appears. After validating the build, ask the
-agent to query the spec with that tool. To control a running app, follow the [MCP guide](/kore/guides/mcp/).
+Start a new client session and look for `kore_spec` in the tool list. Once the build succeeds in step 4,
+ask the agent to query the Kore spec with `kore_spec`. To control a running app, follow the
+[MCP guide](/kore/guides/mcp/).
 
 ## 3. Generate your first feature
 
@@ -101,8 +104,8 @@ agent to query the spec with that tool. To control a running app, follow the [MC
 kore new feature profile
 ```
 
-You can also ask the agent to run the command in the terminal. MCP exposes queries and operations for
-the debuggable app. The CLI generates the code.
+Run the command in your terminal or ask the agent to run it for you. The CLI generates the code.
+Over MCP, the agent can inspect the project and control a debuggable app with the bridge enabled.
 
 ```text
 features/
@@ -115,13 +118,14 @@ features/
         └── build.gradle.kts
 ```
 
-The CLI registers the modules in Gradle and connects the app to the feature. `kore init` already includes
-a sample feature.
+The CLI registers all three modules in Gradle and adds them as dependencies of `apps/main`.
+The app also includes `notes`, the sample feature that `kore init` generates.
 
 ## 4. Check compile-time validation
 
-Create the file `Read.kt` in
-`features/profile/domain/src/commonMain/kotlin/com/example/notes/features/profile/domain/`.
+From the root of `Notes`, create the directory
+`features/profile/domain/src/commonMain/kotlin/com/example/notes/features/profile/domain/`
+and save the following code as `Read.kt` in that directory.
 
 ```kotlin
 package com.example.notes.features.profile.domain
@@ -140,14 +144,14 @@ Run the build from the root. Outside macOS, add `-Pkore.ios=false`.
 ./gradlew spotlessCheck build
 ```
 
-Kore reports this naming diagnostic for the use case
-([kore-e7c78b507995](/kore/reference/errors/#kore-e7c78b507995)).
+The build should fail because the use case name doesn’t end in `UC`
+([kore-d0166](/kore/reference/errors/#kore-d0166)).
 
 ```text
 [Kore] @UseCase com.example.notes.features.profile.domain.Read must be named <Base>UC
 ```
 
-Rename the class and file to `ReadUC` and `ReadUC.kt`. Run the build again and check that it succeeds.
+Rename the class to `ReadUC` and the file to `ReadUC.kt`. Run the build again and check that it succeeds.
 Continue with [Concepts](/kore/guides/concepts/) and the [annotation reference](/kore/reference/annotations/).
 
 [packages]: /kore/reference/versions/#resolve-from-github-packages

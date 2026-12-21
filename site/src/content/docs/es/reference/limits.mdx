@@ -8,24 +8,27 @@ description: 'Consulta los límites de plataformas, generación, persistencia y 
 | Límite | Qué implica |
 |---|---|
 | Android con el plugin | Admite apps con Kotlin integrado de AGP 9 y módulos con Kotlin Multiplatform. Para los requisitos de runtime, consulta [Compatibilidad](/kore/es/reference/versions/#compatibilidad). |
-| iOS | Los binarios se publican para dispositivo ARM64 y simulador ARM64. Los builds iOS del repo requieren macOS. |
-| Repositorios | Las colas son no reentrantes y las llamadas sobre `this` evitan el envoltorio. Consulta [Coordinación](/kore/es/guides/coordination/). |
-| Fuentes HTTP | El contrato generado admite cuerpos JSON. Para multipart, formularios o streaming usa Ktor directamente en una clase `@RemoteDS`. |
-| Web | Los targets `js` y `wasmJs` apuntan al navegador. Si tus tests con Ktor fallan por `import.meta`, aplica el [ajuste de Karma](/kore/es/guides/testing/#karma-y-ktor-en-web). |
+| iOS | Kore ofrece binarios para dispositivos y simuladores ARM64. Necesitas macOS para compilar los módulos de iOS del repositorio. |
+| Repositorios | Las colas no admiten reentrada. Si llamas a un método desde `this`, la llamada no pasa por el envoltorio que genera Kore. Consulta [Coordinación](/kore/es/guides/coordination/). |
+| Fuentes HTTP | El contrato generado admite cuerpos JSON. Para enviar datos multipart, enviar formularios o transmitir datos en continuo, usa Ktor directamente en una clase `@RemoteDS`. |
+| Web | Los destinos `js` y `wasmJs` se ejecutan en el navegador. Si tus pruebas con Ktor fallan por `import.meta`, aplica el [ajuste de Karma](/kore/es/guides/testing/#karma-y-ktor-en-web). |
 | Capas | El procesador comprueba la forma y los nombres de las declaraciones. |
 
 ## Estado y concurrencia
 
-- El estado vive en memoria. El constructor acepta `SavedStateHandle` para que guardes datos puntuales
-  de forma explícita. Una recreación del proceso construye un ViewModel nuevo.
-- Las mutaciones del ViewModel van en el `main` de su `DispatcherProvider`. En Desktop, el runtime
-  trae `kotlinx-coroutines-swing` para usar el hilo de eventos de Swing.
-- La carga global de cada ViewModel es un booleano. Para operaciones simultáneas, representa por separado
-  la [carga de cada recurso](/kore/es/guides/loading-errors/).
-- Los efectos se consumen una sola vez. Las [señales](/kore/es/guides/signals/) se descartan si nadie escucha.
+- Kore mantiene el estado de la interfaz en memoria. Si el proceso se reinicia, la app crea otro
+  ViewModel. Usa el `SavedStateHandle` del constructor para guardar los valores que quieras recuperar.
+- Actualiza el estado del ViewModel en el despachador `main` de su `DispatcherProvider`. En Desktop,
+  Kore incluye `kotlinx-coroutines-swing` para que `main` use el hilo de eventos de Swing.
+- Cada ViewModel tiene un solo indicador booleano de carga. Si ejecutas varias operaciones a la vez,
+  registra por separado la [carga de cada recurso](/kore/es/guides/loading-errors/).
+- Kore entrega cada efecto como máximo una vez. El manejador predeterminado almacena hasta 64 efectos
+  pendientes. Si el búfer se llena, descarta los que llegan y avisa a `UncaughtIntentErrors`.
+  Kore descarta las [señales](/kore/es/guides/signals/) si nadie las escucha.
 
 ## Pruebas
 
-`runKoreTest` cambia el proveedor global de Kore para el test. Ejecuta en serie los tests del mismo proceso
-que cambien ese proveedor. El código que usa `Dispatchers.Main` directamente requiere su propia
-configuración de test. Consulta [Pruebas unitarias, de UI y de integración](/kore/es/guides/testing/).
+`runKoreTest` reemplaza temporalmente el proveedor global de despachadores de Kore. Si varias pruebas
+lo cambian dentro del mismo proceso, ejecútalas una por una. Si tu código usa `Dispatchers.Main`
+directamente, configúralo por separado para las pruebas.
+Consulta [Pruebas unitarias, de UI y de integración](/kore/es/guides/testing/).

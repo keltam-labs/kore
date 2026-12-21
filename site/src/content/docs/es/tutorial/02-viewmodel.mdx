@@ -1,6 +1,6 @@
 ---
 title: ViewModel y acciones
-description: Asocia un intent con la acción que carga dos tareas de ejemplo.
+description: Asocia el intent de inicio con la acción que carga dos tareas de ejemplo.
 ---
 
 import Checkpoint from '../../../../components/Checkpoint.astro';
@@ -13,19 +13,20 @@ import MviTimeline from '../../../../components/MviTimeline.astro';
 
 export const step = '02-viewmodel';
 
-`TasksState` describe lo que pinta la ventana y `TasksIntent.Init` describe lo que ocurre al montarla.
-`@KoreModel` identifica el ViewModel. `@Action(TasksIntent.Init::class)` asocia el intent con
-`initialize`, que deja una lista con dos tareas en el estado.
+`TasksState` contiene los datos que muestra la ventana. Al abrirse, la pantalla despacha
+`TasksIntent.Init`. Kore identifica el ViewModel `TasksViewModel` por la anotación `@KoreModel` y
+usa `@Action(TasksIntent.Init::class)` para asociar el intent con `initialize()`.
 
 ## Del intent a la acción
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[27, 52]} />
 
-Al enviar `Init`, Kore llama a `initialize()`.
+`initialize()` llama una sola vez a `setUiState` para cambiar `ready` a `true` y agregar «Buy bread»
+y «Water the plants» a `tasks`.
 
 ## Pruébalo
 
-Compara `tasks` antes y después del despacho de `Init`.
+Selecciona `init` y fíjate en `tasks`. La lista empieza vacía y termina con dos tareas.
 
 <MviTimeline step={step} />
 
@@ -36,7 +37,8 @@ Compara `tasks` antes y después del despacho de `Init`.
 ## Punto de control
 
 <Checkpoint command="./gradlew -p site/tutorial/02-viewmodel -Pkore.ios=false :app:test">
-  La prueba comprueba que el primer intent deja las dos tareas con sus identificadores fijos.
+  La prueba verifica que `Init` carga las dos tareas con el texto esperado y los identificadores `1` y
+  `2`.
 </Checkpoint>
 
 <Quiz

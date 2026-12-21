@@ -2,63 +2,80 @@
 
 [Español](processor.es.md)
 
-`kore-compiler` is a KSP2 symbol processor. It reads Kore annotations in a Gradle module, checks the
-rules and generates intent dispatch, Koin registration and module hints. This reference lists the
-generated files, naming conventions and compile-time errors. See [Usage](../README.md#usage) for Gradle
-setup and the [guide](guide.md) for each annotation.
+`kore-compiler` is Kore’s KSP2 symbol processor. It checks Kore annotations in a Gradle module
+and generates code to dispatch intents and register dependencies in Koin. It also generates hints
+so other modules can discover those registrations. This reference covers generated files, naming
+conventions and compile-time errors. See [Usage](../README.md#usage) for Gradle setup and the
+[guide](guide.md) for each annotation.
 
 ## How it runs
 
-- **Main sources.** In a multiplatform module, KSP runs on `commonMain` (`kspCommonMainMetadata`).
-  All targets see the generated code. In a JVM module such as those in
-  [the desktop sample](../samples/desktop/README.md), it runs on the main sources (`ksp`).
+- **Main sources.** In multiplatform modules, KSP processes `commonMain` (`kspCommonMainMetadata`).
+  All targets share the generated code. In JVM modules such as those in the
+  [desktop sample](../samples/desktop/README.md), KSP processes the main sources (`ksp`).
   In Android apps with built-in Kotlin, KSP runs for each AGP variant and writes sources to
   `build/generated/ksp/<variant>/kotlin`.
-- **First KSP round.** The processor reads the module sources and compiled declarations from dependencies.
-- **Errors.** The processor reports all errors together on the symbols that caused them. It generates
-  no files and the KSP task fails.
+- **First KSP round.** The processor reads the module’s sources and compiled declarations from
+  dependencies. It skips subsequent rounds.
+- **Errors.** Kore can report several errors in one validation stage. It points to the relevant symbol
+  when available. If validation fails, the processor stops without generating files and the KSP task
+  fails. Fixing those errors can reveal others in later stages.
 
 ## KSP options
 
-The `com.keltam.kore` plugin passes these options. For manual setup, use `ksp { arg("key", "value") }`.
+The `com.keltam.kore` plugin sets these options. For manual setup, use `ksp { arg("key", "value") }`.
 
 | Option | Behavior | Plugin value |
 |---|---|---|
-| `kore.moduleId` | Unique module ID. The app falls back to `kore.package`. | Gradle project path such as `:feature:notes`. |
+| `kore.moduleId` | Unique module ID. If omitted, KSP uses the entry point’s fully qualified name or, in apps without `@Kore`, `kore.package`. | Gradle project path such as `:feature:notes`. |
 | `kore.app` | `true` enables app generation and validation. `false` rejects an `@Kore` entry point. | `true` for the `App` layer (`app()`) or a layerless project with `application` or `com.android.application`. `false` for any other declared or inferred layer. The plugin omits it in layerless modules that are not apps. |
-| `kore.start` | Accepts `true` or `false`. By default KSP includes both `startKore` overloads in the app's `KoreModules.kt`. `false` skips them. | `false` in apps, where the plugin writes the functions. The plugin omits it in features. |
-| `kore.package` | Package for the plugin's `KoreStart.kt` and the app's `koreModules`. KSP requires it in apps. Hints always use `com.keltam.kore.generated`. | `packageName`, Android `namespace` or Gradle `group`, in that order. |
+| `kore.start` | Accepts `true` or `false`. In apps without `@Kore`, KSP includes both `startKore` overloads in `KoreModules.kt` by default. `false` skips them. | `false` in apps, where the plugin writes the functions. The plugin omits it in features. |
+| `kore.package` | Package for the plugin's `KoreStart.kt` and the app's `koreModules`. KSP requires it in apps without `@Kore`. The plugin needs a package for startup code. Hints always use `com.keltam.kore.generated`. | `packageName`, Android `namespace` or Gradle `group`, in that order. |
 | `kore.exclude` | Comma-separated IDs to exclude from feature or app discovery. | IDs from `exclude(…)`. |
 | `kore.layer` | Project layer. `ui` and `app` enable theme usage checks. `design` enables declaration checks. | Lowercase layer name. |
 | `kore.design` | Enables [design system](guide.md#design-system) checks. | `true` if the build contains a `design` module. |
 | `kore.designCheck` | Severity of design system diagnostics. | `strict`, `warn` or `off`. Defaults to `strict`. |
 
-Kore always checks the structure of the `@KoreTheme` signature, regardless of `designCheck`.
+When the project has a design module and `designCheck` is `strict` or `warn`, the plugin passes
+`kore.buildDir` to exclude build output from design checks in `ui`, `app` and `design`. It also
+disables incremental KSP processing in those modules so the checks can see neighboring declarations
+and imports. For an Android launcher that delegates startup to a shared module, the plugin sets
+`kore.designOnly=true` under the same conditions. The launcher then runs only the design checks.
+Whenever the processor runs, it checks the `@KoreTheme` signature regardless of `designCheck`.
 
 ## Generated code
 
-For each `@KoreScreen`, KSP looks in the same package for an `@KoreModel` class named `<X>ViewModel`.
-The function name is `<X>Screen` even for dialogs and sheets. It uses `Stateful<XViewModel> { … }`
-without a ViewModel parameter. The class can come from another module on the classpath.
-Its fully qualified name appears in `screens[].viewModel`.
+Name the `@KoreScreen` function `<X>Screen`, even for dialogs and sheets. Use `Stateful<XViewModel> { … }`
+inside the function and omit the view model parameter. KSP looks for an `@KoreModel` class named
+`<X>ViewModel` in the same package. If the class comes from another module on the classpath, it must be public.
+Its fully qualified name appears in `screens[].viewModel`. Give any other screen parameters default values.
 
-KSP reads `@Description` on the route class and writes its text to `screens[].description` and the
-destination's `inputSchema`. For `viewModels[].description`, it takes the first route with a description
-in fully qualified name order. Without a description, both fields contain `""`. The annotation on each
-concrete intent variant supplies `intents[].description` and its `inputSchema`. Annotated properties
-describe the corresponding fields.
+KSP copies `@Description` from the route class to `screens[].description` and the destination’s
+`inputSchema`. For `viewModels[].description`, it sorts the routes for that view model in the same
+module by fully qualified name and takes the first nonempty description. A route without a description
+gets `""` in `screens[].description`. If no route in the module supplies one, the view model also gets `""`.
 
-Each file starts with `// Generated by Kore (kore-compiler). Do not edit.`
+On each concrete intent variant, `@Description` supplies the text for `intents[].description` and
+its `inputSchema`. Use the same annotation on properties to describe individual fields.
+
+Each file the processor generates starts with `// Generated by Kore (kore-compiler). Do not edit.`
 
 | File | Declarations | Package and visibility |
 |---|---|---|
-| `NotesViewModelDispatch.kt`, one per `@KoreModel` | `suspend fun dispatchNotesViewModelIntent(viewModel, intent)` uses a `when` to call each intent's `@Action`. | `internal` in the ViewModel package. Registration and `bindKoreIntents` in tests use it. |
+| `NotesViewModelDispatch.kt`, one per `@KoreModel` | `suspend fun dispatchNotesViewModelIntent(viewModel, intent)` uses a `when` to call each intent’s `@Action`. If there are no intent variants, the function does nothing. | `internal` in the view model package. Registration and `bindKoreIntents` in tests use it. |
 | `KoreModule_<id>.kt`, one per module including the app | An `object KoreModule_<id>` with `@KoreModuleHint` and `val module: Module`. | Public in `com.keltam.kore.generated`. |
-| `KoreModules.kt` in the app | `val koreModules: List<Module>` lists the app module first, then discovered modules in ID order. With manual KSP setup and `kore.start` omitted or set to `true`, it also declares both `startKore` overloads. | Public in `kore.package`. |
+| `KoreModules.kt` in apps without `@Kore` and in apps where the plugin generates startup code | `val koreModules: List<Module>` starts with the app module. Kore then lists discovered modules in ID order or, if `@Kore` lists modules explicitly, uses the order in the annotation. With manual KSP setup, no `@Kore` entry point and `kore.start` omitted or set to `true`, it also declares both `startKore` overloads. | Public in `kore.package`, or `internal` when the plugin also generates startup code for an `@Kore` entry point. |
+
+KSP also writes `KoreSpec_<id>.kt` in `com.keltam.kore.generated`. If the module includes
+`kore-navigation` and declares screens or navigation bindings, KSP writes `KoreDestinations_<id>.kt`
+in the same package.
 
 The plugin generates `KoreStart.kt` separately. Call `KoreStartKt.startKore()` from Java or from Swift
-when you import a Kotlin/Native framework through Objective-C. With manual KSP setup and no `kore.start`
-option, the functions live in `KoreModulesKt`.
+when you import a Kotlin/Native framework through Objective-C. With manual KSP setup, no `@Kore`
+entry point and `kore.start` omitted or set to `true`, call `KoreModulesKt.startKore()`. For an
+annotated entry point, KSP writes Koin extensions to `<Entry>Koin.kt`. With `@Kore`, use
+`koinModules` on the entry point. For `@KoreModule`, KSP generates the `koinModule` extension
+and a class annotated with `@KoreManifest` in `<Entry>Manifest.kt`.
 
 `startKore { … }` applies Koin settings (logger, `allowOverride`, `androidContext` and properties)
 before loading `koreModules`. It also loads any extra modules in the block first. If an extra module
@@ -73,11 +90,12 @@ other UTF-16 code unit as `_x` followed by four hexadecimal digits. For example,
 `KoreModule__cfeature_cnotes`. If a module has no Kore declarations, ID or app flag, the processor
 generates no files.
 
-The Koin module registers definitions in this order.
+Kore registers dependencies in Koin in the following order.
 
 - **HTTP clients.** Each `@HttpClientInstance` uses `single<HttpClient> { provider(param = get(), …) }`
   with `named("…")` for a named client. The registration calls `close()` on the client when Koin closes.
-- **`@Single` and `@Factory`.** Classes use `single { Example(…) }` or `factory { Example(…) }`.
+- **`@Single`, `@Factory` and guards.** Kore registers `@KoreGuard` implementations as singletons.
+  Classes annotated with `@Single` or `@Factory` use `single { Example(…) }` or `factory { Example(…) }`.
   Functions specify the return type, as in `single<HttpClient> { httpClient(engine = get()) }`.
   Named registrations include a qualifier, as in `factory<Formatter>(named("iso")) { isoFormatter() }`.
 - **Data sources.** Each class uses `factory { NotesRemoteDS(api = get()) }`. For an `@RemoteDS` interface,
@@ -86,7 +104,7 @@ The Koin module registers definitions in this order.
   `factory<NotesRepository> { NotesRepositoryQueued(NotesRepositoryImpl(remote = get()), get()) }`.
   If all calls pass through directly, the factory returns `NotesRepositoryImpl(remote = get())`.
 - **Use cases.** Each `@UseCase` uses `factory { AddNoteUC(repository = get()) }`.
-- **ViewModels.** Each `@KoreModel` uses `viewModel { ViewModel(param = get(), …).also { it.bindKoreIntents { … } } }`
+- **View models.** Each `@KoreModel` uses `viewModel { ViewModel(param = get(), …).also { it.bindKoreIntents { … } } }`
   to bind dispatch at creation. With `kore-driver` on the module classpath, KSP adds a JSON encoder
   for each `@Serializable` state. For supported effects, KSP uses the concrete variant's serializer
   to include defaults without adding a discriminator.
@@ -96,8 +114,8 @@ The Koin module registers definitions in this order.
   with that shared instance, `koreSpec` and the optional `KoreDriverPolicy`.
   The driver exposes encoded state as `KoreDriverState.Encoded`. Without an encoder, `Unavailable` retains the spec shape.
 
-Kore sorts HTTP clients by name with the default client first. It sorts each remaining group by the
-fully qualified name of the interface, class or function that supplies the registration.
+Kore sorts HTTP clients by name, with the default client first. Within each remaining group, it sorts
+registrations by the fully qualified name of the class or function that creates the dependency.
 
 For a class with `binds`, Kore adds the last supertype with `bind Type::class`. It adds earlier ones
 with `.also { it bind Type::class }` to preserve the original definition type for the next binding.
@@ -107,11 +125,12 @@ single { SystemClock() }.also { it bind Clock::class } bind TimeSource::class
 ```
 
 Kore calls constructors and registered functions with named arguments. It emits `get()` for non-null
-parameters and `getOrNull()` for nullable ones. Kore's `@Named("x")` produces `get(named("x"))` or
-`getOrNull(named("x"))`. Kore also recognizes the first annotation with the short name `Named`.
+parameters and `getOrNull()` for nullable ones. Kore's `@Named(value = "x")` produces `get(named("x"))` or
+`getOrNull(named("x"))`. Kore uses the first annotation whose short name is `Named`, regardless of its package.
 It reads the `value` argument or the first available argument and uses it if it is a string.
-Kore skips parameters with default values. It calls functions by name, so their package must have
-no other top-level overloads, including those KSP sees in dependencies.
+Kore validates qualifiers on parameters with defaults but omits those parameters from the call.
+Because Kore calls functions by name, avoid other top-level overloads in the same package,
+including those KSP can see in dependencies.
 
 In `@Single`, `@Factory`, `@HttpClientInstance` and `@Named`, an empty string (`""`) means the
 registration has no qualifier. Kore rejects whitespace-only names and keeps other names untrimmed.
@@ -125,7 +144,7 @@ Kore splits them into groups of up to 50, each in its own `module { }`. The main
 ### Effect encoders
 
 With `kore-driver`, the root and all leaves must have `@Serializable`, have no type parameters and be
-accessible from the ViewModel module. Every enclosing declaration must also be accessible.
+accessible from the view model module. Every enclosing declaration must also be accessible.
 If one variant fails, the whole effect has no encoder (`NoEncoder`) and the tool only shows `type`.
 The table assumes all other requirements are met.
 
@@ -149,9 +168,12 @@ The table assumes all other requirements are met.
 
 ### Hints and cross-module validation
 
-KSP reads compiled objects with `@KoreModuleHint` in the fixed package of dependencies on the compile
-classpath. The generated module calls `includes(…)` with their Koin modules in ID order.
-Each object keeps the same `Module` instance even when Koin reaches it through two paths.
+To discover modules, KSP searches the compile classpath for objects in `com.keltam.kore.generated`
+that carry `@KoreModuleHint`. The generated module calls `includes(…)` with their Koin modules in
+ID order. If `@Kore` explicitly lists modules, Kore uses that list and skips automatic discovery.
+In that case, `kore.exclude` has no effect on the list.
+
+Each hint object keeps the same `Module` instance even when Koin reaches it through two paths.
 
 - `id` identifies the module. `includes` lists the IDs it includes directly and indirectly.
 - `httpClients` lists names from `@HttpClientInstance`, with `""` for the default client.
@@ -166,23 +188,30 @@ hints by their data and origin. If the app explicitly lists a feature without a 
 `@HttpClientManifest` for clients and the names its remote interfaces request. This check skips excluded
 modules. Their hints remain on the classpath, so Kore still checks them for ID and class conflicts.
 
-With `kore.mcp=true`, the plugin adds `kore-driver` to the processor classpath of the app and presentation
-modules that declare ViewModels. KSP generates encoders for their `@Serializable` states and effects. It registers
-`KoreNavigation` and `KoreDriver` in the app's Koin module. The bridge uses that driver and the app's
-navigation scope. In a separate Android launcher, debug startup gets the driver from the Koin instance
-that the shared module initializes.
+With `kore.mcp=true`, the plugin adds `kore-driver` to the dependencies of JVM and KMP apps,
+UI modules and layerless modules. In Android apps with built-in Kotlin, it adds the dependency
+to debuggable variants whose build type is not `release`.
+
+KSP generates encoders in the module that declares the view model. When the screen module includes
+`kore-driver` and the view model comes from a compiled dependency, KSP warns that the dependency
+needs `kore-driver` too. Include it in the view model module to expose state values.
+With both `kore-navigation` and `kore-driver` in the app, KSP registers `KoreNavigation` and
+`KoreDriver` in Koin. The bridge uses that driver and the app’s navigation scope. A separate
+Android launcher gets the driver at debug startup from the Koin instance the shared module initializes.
 
 ### Repository queues
 
-Kore queues `suspend` functions on an `@Repository` interface, including inherited ones.
-Functions that return `Flow` or a subtype such as `StateFlow` or `SharedFlow` bypass the queue without
-a warning, as do non-suspending functions. Member extensions, functions with context parameters and
-signatures with `T & Any` types require `@Concurrent` because Kore cannot wrap them.
+Annotate the implementation class with `@Repository` and resolve the interface through Koin.
+Kore queues calls to the interface’s `suspend` functions, including inherited ones. Calling the
+implementation directly bypasses the queue. Non-suspending functions and functions that return
+`Flow` or a subtype such as `StateFlow` or `SharedFlow` bypass the queue without a warning.
+If a function would otherwise use the queue, mark it with `@Concurrent` when it’s a member extension,
+has context parameters or uses `T & Any` in its signature. Kore can’t wrap those functions.
 
 For queued functions, Kore generates an internal class such as `NotesRepositoryQueued` in the
 implementation package. It overrides those functions and delegates the rest to the implementation.
-The generated module includes `koreSyncModule`. Koin loads included modules as a set, so every repository
-in the app shares one queue singleton.
+The generated module includes `koreSyncModule`. Koin loads each included module once, so repositories
+in the same Koin container share one `CallQueues` instance.
 
 By default each function has its own queue. The key includes the fully qualified interface name,
 function name and parameter types, as in `com.example.notes.NotesRepository#save(kotlin.String)`.
@@ -190,17 +219,18 @@ Generic function keys include type bounds to distinguish overloads.
 Put annotations from `com.keltam.kore.sync` on the `@Repository` implementation.
 
 - `@Concurrent` on an override bypasses the queue. On a class it applies to all functions.
+  Omit the annotation on functions that already bypass the queue. Kore rejects redundant uses.
 - `@QueueKey` adds a parameter value to the key. Multiple annotated parameters produce
   `listOf(base, value1, value2, …)` in signature order. Kore accepts primitives, `String`, enums,
   `data` and `value` classes and `data object` declarations, including nullable types. Keep structural
   equality and hash codes stable while the call waits and runs.
-- `@SharedQueue(Mutations::class)` uses a base such as `shared:com.example.notes.Mutations`.
+- `@SharedQueue(marker = Mutations::class)` uses a base such as `shared:com.example.notes.Mutations`.
   Functions that name the same marker class share it across repositories. Within a compilation,
   all must use the same number and types of `@QueueKey` parameters in the same order, or all must omit keys.
 
-The plugin installs `kore-sync` in every module where it configures the processor, including single-module
-apps and layerless modules. A call that reenters the same queue and waits for its result blocks the queue.
-Use `@Concurrent` for operations that need to bypass it.
+The plugin adds `kore-sync` to modules where it configures dependency registration, including
+single-module apps and layerless modules. If a queued call waits for another call in the same queue,
+neither can finish. Use `@Concurrent` for operations that need to bypass the queue.
 
 ## Errors
 
@@ -209,12 +239,12 @@ In the tables, `<X>` and other angle-bracketed placeholders stand for values the
 
 ### Kotlin style
 
-The compiler and Gradle plugin report these diagnostics. See [Migrate arguments with E3](style.md#migrate-arguments-with-e3).
+The compiler and Gradle plugin report these diagnostics. See [how to fix arguments with E3](style.md#migrate-arguments-with-e3).
 
 | Message | Fix |
 |---|---|
 | E3: name the argument: `<name> = …` <!-- kore-d0001 kore-d6f98a595e27 --> | Write the parameter name or run `koreNameArguments` followed by `spotlessApply`. |
-| The koreNameArguments migration requires Kotlin 2.5.x. Current version: <version>. <!-- kore-d0002 kore-ff4875945af7 --> | Run the migration with Kotlin 2.5.x. |
+| The koreNameArguments migration requires Kotlin 2.5.x. Current version: <version>. <!-- kore-d0002 kore-ff4875945af7 --> | Run `koreNameArguments` with Kotlin 2.5.x. |
 
 | Message | Fix | When it appears |
 |---|---|---|
@@ -228,6 +258,11 @@ The compiler and Gradle plugin report these diagnostics. See [Migrate arguments 
 
 ### Options and discovery
 
+A Gradle module can have at most one annotated entry point. Use a concrete, non-generic class
+that Kore can instantiate without arguments. A feature’s `@KoreModule` class must be public.
+The app’s `@Kore` class can be public or `internal`. If you list modules explicitly, include each
+feature only once and leave the app itself out of the list.
+
 | Message | Fix |
 |---|---|
 | kore.app=false does not allow an @Kore entry point <!-- kore-d0005 kore-fd3bc8e07c96 --> | Declare the entry point in the app. |
@@ -235,13 +270,13 @@ The compiler and Gradle plugin report these diagnostics. See [Migrate arguments 
 | kore.app only accepts true or false <!-- kore-d0007 kore-babf1273a2df --> | Use `true` or `false`. |
 | kore.start only accepts true or false <!-- kore-d0008 kore-200736c68537 --> | Use `true` or `false`. |
 | An app without @Kore needs kore.package to generate koreModules <!-- kore-d0009 kore-cf90b99fd723 --> | Configure `packageName` in the plugin or pass `kore.package` to KSP. |
-| This Gradle module uses Kore but has no entry point. Pass kore.moduleId (the com.keltam.kore plugin does this) or declare @KoreModule <!-- kore-d0010 kore-1e76e57b4aee --> | Apply the plugin or pass the id to KSP. |
-| kore.moduleId cannot be empty <!-- kore-d0011 kore-4a37db5db00e --> | Pass a unique id with at least one non-whitespace character. |
-| Multiple hints have the same id '`<id>`': `<classes>` <!-- kore-d0012 kore-3c961eb90295 --> | Give each dependency a unique id. |
+| This Gradle module uses Kore but has no entry point. Pass kore.moduleId (the com.keltam.kore plugin does this) or declare @KoreModule <!-- kore-d0010 kore-1e76e57b4aee --> | Apply the Kore plugin or pass `kore.moduleId` to KSP. |
+| kore.moduleId cannot be empty <!-- kore-d0011 kore-4a37db5db00e --> | Use a unique ID with at least one non-whitespace character. |
+| Multiple hints have the same id '`<id>`': `<classes>` <!-- kore-d0012 kore-3c961eb90295 --> | Give each dependency a unique ID. |
 | Multiple hints have the same class name `<class>`: `<ids>` <!-- kore-d0013 kore-0fcede5bd171 --> | Resolve the name collision between generated dependency classes. |
-| kore.moduleId '`<id>`' conflicts with the hint for '`<other id>`' (`<class>`) <!-- kore-d0014 kore-85308f24c635 --> | Check for duplicate ids or generated classes and whether a dependency already includes this id. |
-| kore.exclude lists `<id>`, but its hint was not found <!-- kore-d0015 kore-2c4849c3f93a --> | Correct the id or check which dependencies are visible. |
-| kore.exclude cannot remove `<id>` while `<ids>` remain included: each of these hints includes `<id>` <!-- kore-d0016 kore-4a9ce94887ce --> | Also exclude the hints that include it or recompile them without that inclusion. |
+| kore.moduleId '`<id>`' conflicts with the hint for '`<other id>`' (`<class>`) <!-- kore-d0014 kore-85308f24c635 --> | Check for duplicate IDs or generated class names. A dependency may already include this ID. |
+| kore.exclude lists `<id>`, but its hint was not found <!-- kore-d0015 kore-2c4849c3f93a --> | Check the ID and make sure KSP can see the dependency. |
+| kore.exclude cannot remove `<id>` while `<ids>` remain included: each of these hints includes `<id>` <!-- kore-d0016 kore-4a9ce94887ce --> | Exclude the modules whose hints include that ID, or recompile them without that dependency. |
 
 ### Design system
 
@@ -283,29 +318,29 @@ Kore recognizes `@KoinViewModel` by its fully qualified name in `org.koin.androi
 
 | Message | Fix |
 |---|---|
-| @KoreModel must annotate a class <!-- kore-d0040 kore-1ef96f4c2d74 --> | Annotate the ViewModel class. |
+| @KoreModel must annotate a class <!-- kore-d0040 kore-1ef96f4c2d74 --> | Annotate the view model class. |
 | @KoreModel `<X>` must be a concrete class <!-- kore-d0041 kore-e75f909616e3 --> | Use a concrete class. Abstract and sealed classes, interfaces and objects are unsupported. |
-| @KoreModel `<X>` cannot be generic or inner because Koin calls its constructor <!-- kore-d0042 kore-b710c95aac2a --> | Remove the type parameters or move the class to the top level. |
-| @KoreModel `<X>` must be public or internal because the generated Koin module instantiates it <!-- kore-d0043 kore-91e827137ee4 --> | Make the ViewModel and all enclosing declarations public or `internal`. |
+| @KoreModel `<X>` cannot be generic or inner because Koin calls its constructor <!-- kore-d0042 kore-b710c95aac2a --> | Remove the type parameters or move the inner class to the top level and drop `inner`. |
+| @KoreModel `<X>` must be public or internal because the generated Koin module instantiates it <!-- kore-d0043 kore-91e827137ee4 --> | Make the view model and all enclosing declarations public or `internal`. |
 | @KoreModel classes `<classes>` generate the same file `<file>`.kt <!-- kore-d0044 kore-59ba87713574 --> | Rename a class or move it to another package to distinguish the concatenated names. |
 | `<X>` has both @KoreModel and @KoinViewModel, which would register it twice in Koin. Remove @KoinViewModel <!-- kore-d0045 kore-ce078add25da --> | Keep only `@KoreModel`. |
 | @KoreModel `<X>` must extend KoreViewModel <!-- kore-d0046 kore-ad05353d53fb --> | Extend `KoreViewModel<S, I, E>`. |
 | Could not read the intent (second type argument of KoreViewModel) of `<X>` <!-- kore-d0047 kore-a5c28ded1c55 --> | Check for missing imports that prevent type `I` from resolving. |
 | Intent `<I>` of `<X>` must be sealed <!-- kore-d0048 kore-4a12d2906358 --> | Declare a `sealed interface` or `sealed class`. |
 | @KoreModel `<X>` needs a primary constructor for Koin to instantiate it <!-- kore-d0049 kore-2bf03b2a06c2 --> | Declare a primary constructor. |
-| The constructor of @KoreModel `<X>` must be public or internal because the generated Koin module calls it <!-- kore-d0050 kore-cc465f24a24e --> | Remove `private` from the constructor. |
+| The constructor of @KoreModel `<X>` must be public or internal because the generated Koin module calls it <!-- kore-d0050 kore-cc465f24a24e --> | Make the constructor public or `internal`. |
 
 ### Actions
 
 | Message | Fix |
 |---|---|
-| @Action `<X>` is outside a class annotated with @KoreModel and would never be called <!-- kore-d0051 kore-e96a0cf05fd6 --> | Move the action into the ViewModel or annotate the ViewModel with `@KoreModel`. |
+| @Action `<X>` is outside a class annotated with @KoreModel and would never be called <!-- kore-d0051 kore-e96a0cf05fd6 --> | Move the action into the view model or annotate the view model with `@KoreModel`. |
 | @Action `<X>` must be public (neither internal nor private) because generated code calls it <!-- kore-d0052 kore-e5a06f296d8c --> | Remove the visibility modifier. |
-| @Action `<X>` does not support context parameters <!-- kore-d0053 kore-00de6afc00ed --> | Inject dependencies through the ViewModel constructor. |
-| @Action `<X>` cannot be an extension or generic <!-- kore-d0054 kore-56252b827211 --> | Use a regular member function. |
+| @Action `<X>` does not support context parameters <!-- kore-d0053 kore-00de6afc00ed --> | Inject dependencies through the view model constructor. |
+| @Action `<X>` cannot be an extension or generic <!-- kore-d0054 kore-56252b827211 --> | Declare a member function without an extension receiver or type parameters. |
 | @Action `<X>` does not specify an intent <!-- kore-d0055 kore-225aacefb418 --> | Specify an intent with `@Action(Intent::class)`. |
-| `<I>` in @Action `<X>` is not an intent of `<Root>` <!-- kore-d0056 kore-cbee0e5ac020 --> | Specify intents from the ViewModel's sealed hierarchy. |
-| The parameter of @Action `<X>` must be `<T>` <!-- kore-d0057 kore-46c48ac018c0 --> | Use the intent type or a common supertype for multiple intents. |
+| `<I>` in @Action `<X>` is not an intent of `<Root>` <!-- kore-d0056 kore-cbee0e5ac020 --> | Specify intents from the view model's sealed hierarchy. |
+| The parameter of @Action `<X>` must be `<T>` <!-- kore-d0057 kore-46c48ac018c0 --> | Use a non-null intent type or a non-null common supertype for multiple intents. |
 | Intent `<I>` has multiple @Action handlers in `<X>` <!-- kore-d0058 kore-477522dd77f8 --> | Keep one handler. |
 | Missing @Action for intent `<I>` in `<X>` <!-- kore-d0059 kore-cc8848be5a3a --> | Add an action or handle the intent with an `@Action` on an enclosing sealed type. |
 | The @Action for `<I>` would never be called because an @Action on an enclosing sealed type already handles it <!-- kore-d0060 kore-56018a5c1652 --> | Remove one of the two actions. |
@@ -316,24 +351,24 @@ Kore recognizes `@KoinViewModel` by its fully qualified name in `org.koin.androi
 |---|---|
 | @KoreScreen requires a @Composable function <!-- kore-d0061 kore-f168c2e6cab7 --> | Annotate the destination function with `@Composable`. |
 | @KoreScreen does not support context parameters <!-- kore-d0062 kore-58618dc3a377 --> | Obtain the context inside the composable. |
-| @KoreScreen requires an accessible top-level composable without a receiver or type parameters <!-- kore-d0063 kore-48282effe942 --> | Declare a public or internal top-level function without a receiver or type parameters. |
+| @KoreScreen requires an accessible top-level composable without a receiver or type parameters <!-- kore-d0063 kore-48282effe942 --> | Declare a public or `internal` top-level function without a receiver or type parameters. |
 | @KoreScreen is overloaded. Kore calls it by name and cannot select the annotated overload. Rename it <!-- kore-d0064 kore-2d59c0a02c71 --> | Give the screen a unique name in the package and retain the `Screen` suffix. |
 | @KoreScreen requires a name of the form `<X>Screen` with a nonempty base <!-- kore-d0065 kore-64abb1cc12ba --> | Use a name such as `NotesScreen` for any destination kind. |
 | @KoreScreen does not accept KoreViewModel parameters. Kore resolves the ViewModel by name <!-- kore-d0066 kore-f7bf057dec92 --> | Remove the parameter and use `Stateful<XViewModel> { … }`. |
 | Could not find `<VM>`. Declare the ViewModel in the same package as `<screen>` <!-- kore-d0067 kore-e857484405e7 --> | Declare `<X>ViewModel` in the same package as `<X>Screen`. |
-| ViewModel `<VM>` must be accessible from the generated registry <!-- kore-d0068 kore-a80f59a7ec07 --> | Use a public or internal class in the module. |
+| ViewModel `<VM>` must be accessible from the generated registry <!-- kore-d0068 kore-a80f59a7ec07 --> | Use a public class or an `internal` class in the same module. |
 | `<VM>` must be a concrete, non-generic class extending KoreViewModel <!-- kore-d0069 kore-e9d7fba195b3 --> | Declare a concrete subclass without type parameters. |
-| Missing @KoreModel on `<VM>` <!-- kore-d0070 kore-83b02cd4c9a5 --> | Annotate the ViewModel with `@KoreModel`. |
+| Missing @KoreModel on `<VM>` <!-- kore-d0070 kore-83b02cd4c9a5 --> | Annotate the view model with `@KoreModel`. |
 | @KoreScreen parameter `<P>` needs a default value <!-- kore-d0071 kore-e8e9d82bfa85 --> | Add a default value for the parameter. |
 | The @KoreScreen route must be accessible from the generated registry <!-- kore-d0072 kore-3d719a0a257b --> | Declare a type the registry can reference. |
-| @KoreScreen route `<R>` must be @Serializable <!-- kore-d0073 kore-573bf12d143e --> | Annotate the route and enable Kotlin serialization. |
+| @KoreScreen route `<R>` must be @Serializable <!-- kore-d0073 kore-573bf12d143e --> | Annotate the route with `@Serializable` and enable Kotlin serialization. |
 | @KoreScreen route `<R>` must be a concrete, non-generic class or an object <!-- kore-d0074 kore-f0b9f28c2b50 --> | Use an object or a concrete class without type parameters or the `inner` modifier. |
 | The @KoreScreen graph must be an accessible KoreGraph object <!-- kore-d0075 kore-672b1ee68f58 --> | Declare an object extending `KoreGraph`. |
 | Missing deepLink on @KoreScreen. Use deepLink = "<pattern>" or KoreScreen.NO_LINK <!-- kore-d0076 kore-4bdce13c6ea6 --> | Use or adapt the suggested pattern, or opt out with `KoreScreen.NO_LINK`. |
 | Invalid deepLink pattern: '<pattern>' <!-- kore-d0077 kore-73f1185e9285 --> | Separate literals or `{field}` placeholders with `/`. Omit the scheme, host, query and leading slash. Use each field once. |
 | deepLink field '<field>' does not exist on the route <!-- kore-d0078 kore-e35b1eb10715 --> | Use the serial name of a route field. |
 | The required deepLink field needs a valid serial name for a placeholder <!-- kore-d0079 kore-1accb1f39c3a --> | Choose a serial name that works as a `{field}` placeholder in the path. |
-| Missing required fields in the deepLink path: <fields>. Use deepLink = "<pattern>" <!-- kore-d0080 kore-a8382af73b02 --> | Add each field without a default to the path as `{field}`. Fields with defaults can go in the query. |
+| Missing required fields in the deepLink path: <fields>. Use deepLink = "<pattern>" <!-- kore-d0080 kore-a8382af73b02 --> | Include each required field in the path as `{field}`. This includes fields marked `@Required` even if they have defaults. Optional fields can go in the query. |
 | @WithTransition is only allowed on Screen destinations <!-- kore-d0081 kore-84980f41af7a --> | Apply the transition to a screen. |
 | @InShell and @NoShell cannot be used on the same screen <!-- kore-d0082 kore-11cef38ac25f --> | Choose one of the annotations. |
 | @Guarded needs an accessible guard key declared as an object <!-- kore-d0083 kore-3f1b54068c4d --> | Declare an accessible object implementing `KoreGuardKey`. |
@@ -341,8 +376,8 @@ Kore recognizes `@KoinViewModel` by its fully qualified name in `org.koin.androi
 | @`<Annotation>` needs an accessible navigation key declared as an object <!-- kore-d0085 kore-ceedb63c836e --> | Declare a visible key of the type required by the annotation. |
 | @KoreGuard requires a class that implements Guard <!-- kore-d0086 kore-76e0ec71c6b5 --> | Implement `Guard` in a class that Koin can instantiate. |
 | @KoreShell does not support context parameters <!-- kore-d0087 kore-2fe04c4a07cd --> | Obtain the context inside the composable. |
-| @KoreShell requires a top-level @Composable function with content: @Composable () -> Unit and defaults for all other parameters <!-- kore-d0088 kore-6e9867bbab30 --> | Adjust the shell composable's signature. |
-| @KoreTransition requires an accessible object that implements NavTransition <!-- kore-d0089 kore-2e95a6af6978 --> | Declare the implementation as a visible object. |
+| @KoreShell requires a top-level @Composable function with content: @Composable () -> Unit and defaults for all other parameters <!-- kore-d0088 kore-6e9867bbab30 --> | Declare a top-level `@Composable` function with `content: @Composable () -> Unit` and defaults for all other parameters. |
+| @KoreTransition requires an accessible object that implements NavTransition <!-- kore-d0089 kore-2e95a6af6978 --> | Declare a visible object that implements `NavTransition`. |
 | Navigation key `<X>` has multiple implementations: `<implementations>` <!-- kore-d0090 kore-c9b32951294c --> | Keep one implementation per key and reserve the built-in keys. |
 | Missing implementation for navigation key `<X>` <!-- kore-d0091 kore-bd2d7c8a4107 --> | Register the implementation and include its module in the app. |
 | Route `<R>` is registered more than once: `<modules>` <!-- kore-d0092 kore-1ebe493b71bd --> | Keep one destination per route class. |
@@ -350,8 +385,8 @@ Kore recognizes `@KoinViewModel` by its fully qualified name in `org.koin.androi
 | @Action `<X>` allows only one Navigator <!-- kore-d0094 kore-38e3d242f2e3 --> | Declare a single `Navigator` parameter. |
 | The Navigator of @Action `<X>` cannot be nullable <!-- kore-d0095 kore-907860e9acaa --> | Declare `Navigator` without `?`. |
 | The Navigator of @Action `<X>` cannot be vararg <!-- kore-d0096 kore-780c2e7db952 --> | Remove `vararg`. |
-| The Navigator of @Action `<X>` must follow the intent <!-- kore-d0097 kore-8e4b122b5a6e --> | Place it at the end of the signature. |
-| @Action `<X>` takes the intent or no argument, with an optional trailing Navigator <!-- kore-d0098 kore-e3e556f367d9 --> | Adjust the action signature to match these parameters. |
+| The Navigator of @Action `<X>` must follow the intent <!-- kore-d0097 kore-8e4b122b5a6e --> | Put `Navigator` last, after the intent if present. |
+| @Action `<X>` takes the intent or no argument, with an optional trailing Navigator <!-- kore-d0098 kore-e3e556f367d9 --> | Accept the intent or omit it. If the action needs a `Navigator`, put it last. |
 | Type `<T>` for `<argument>` in @Action `<X>` must be accessible from the generated dispatch code <!-- kore-d0099 kore-992c75d82ffe --> | Make the type declared in `navigatesTo` or `returnsResult` visible. |
 | Route `<R>` in navigatesTo on @Action `<X>` must be @Serializable <!-- kore-d0100 kore-15698878694e --> | Annotate the route class with `@Serializable`. |
 | Generating the shell, transition and guard registry requires kore-navigation <!-- kore-d0101 kore-6d2f2d9a1152 --> | Add `kore-navigation` to the module. |
@@ -359,9 +394,9 @@ Kore recognizes `@KoinViewModel` by its fully qualified name in `org.koin.androi
 | Message | Fix | When it appears |
 |---|---|---|
 | Missing kore-navigation. @KoreScreen appears in the spec without generated destinations. <!-- kore-d0102 kore-77e747d291c8 --> | Add `kore-navigation` to the module to generate destinations. | The module declares screens but lacks the navigation artifact. |
-| The screen's UiState is missing @Serializable. The driver only publishes its shape. <!-- kore-d0103 kore-d31081652538 --> | Annotate the state with `@Serializable` if the driver needs its values. | The module includes `kore-driver` and the exposed screen uses a state without a serializer. |
+| The screen's UiState is missing @Serializable. The driver only publishes its shape. <!-- kore-d0103 kore-d31081652538 --> | Annotate the state with `@Serializable` if the driver needs its values. | The module includes `kore-driver` and the exposed screen uses a state without `@Serializable`. |
 | The UiEffect is missing @Serializable. The driver only publishes its type. <!-- kore-d0216 --> | Annotate the effect and its variants with `@Serializable`. | The module includes `kore-driver` and the effect root or a variant lacks the annotation. |
-| UiEffect type `<type>` `<reason>`. The driver only publishes its type. <!-- kore-d0217 --> | Use non-generic final classes or objects that are public or internal to this module. Check their enclosing declarations too. | The root or a leaf is generic, inaccessible or allows unsealed subclassing. |
+| UiEffect type `<type>` `<reason>`. The driver only publishes its type. <!-- kore-d0217 --> | Use a sealed hierarchy with final leaves, a final class or an object. Remove type parameters from the root and leaves. Make the types and their enclosing declarations public or `internal` to the same module. | The root or a leaf is generic, inaccessible or allows unsealed subclassing. |
 
 ### Serializable intents
 
@@ -377,14 +412,14 @@ Kore recognizes `@KoinViewModel` by its fully qualified name in `org.koin.androi
 |---|---|
 | `<field>`: cannot resolve the type of the constrained field <!-- kore-d0107 kore-ff59801c1a0a --> | Fix the type or its imports. |
 | `<field>`: @`<Min or Max>` requires a signed integer <!-- kore-d0108 kore-733093fc57ab --> | Use `Byte`, `Short`, `Int` or `Long`. |
-| `<field>`: @Min must be less than or equal to @Max <!-- kore-d0109 kore-1d006049366b --> | Put the bounds in ascending order. |
+| `<field>`: @Min must be less than or equal to @Max <!-- kore-d0109 kore-1d006049366b --> | Set the minimum to a value less than or equal to the maximum. |
 | `<field>`: @`<DecimalMin or DecimalMax>` requires a Float or Double <!-- kore-d0110 kore-8eb01ffa2555 --> | Use `Float` or `Double`. |
 | `<field>`: @`<DecimalMin or DecimalMax>` requires a finite bound <!-- kore-d0111 kore-b11ac9be49e3 --> | Use a finite value. |
-| `<field>`: @DecimalMin must be less than or equal to @DecimalMax <!-- kore-d0112 kore-e908b12cfa47 --> | Put the bounds in ascending order. |
+| `<field>`: @DecimalMin must be less than or equal to @DecimalMax <!-- kore-d0112 kore-e908b12cfa47 --> | Set the minimum to a value less than or equal to the maximum. |
 | `<field>`: @`<Length, Pattern or NotBlank>` requires a String <!-- kore-d0113 kore-aeeac4d11d64 --> | Apply the annotation to a `String`. |
 | `<field>`: @Size requires a list or set <!-- kore-d0114 kore-76667b22fb70 --> | Apply the annotation to a list or set. |
-| `<field>`: @`<Length or Size>` requires nonnegative bounds and min ≤ max <!-- kore-d0115 kore-3427048ba711 --> | Use nonnegative bounds in ascending order. |
-| `<field>`: @Pattern requires @Length(max = …) on the same field, for example @Length(max = 100) <!-- kore-d0116 kore-9372fe52b7ad --> | Add an explicit maximum. |
+| `<field>`: @`<Length or Size>` requires nonnegative bounds and min ≤ max <!-- kore-d0115 kore-3427048ba711 --> | Use nonnegative bounds with `min ≤ max`. |
+| `<field>`: @Pattern requires @Length(max = …) on the same field, for example @Length(max = 100) <!-- kore-d0116 kore-9372fe52b7ad --> | Add `@Length(max = …)` to the same field. |
 | `<field>`: @Pattern contains an invalid regex or one outside the common subset of Kotlin Regex and ECMA-262 <!-- kore-d0117 kore-1a7c3f4bd1a1 --> | Fix the syntax and use the supported subset. |
 | `<field>`: @Pattern contains a regex at risk of catastrophic backtracking: a quantified group with nested quantifiers or potentially overlapping alternatives <!-- kore-d0118 kore-c3cf0b6bf667 --> | Bound the outer repetition or simplify the group. |
 
@@ -392,21 +427,22 @@ Kore recognizes `@KoinViewModel` by its fully qualified name in `org.koin.androi
 
 Enable `networking()` in the module that declares `@HttpClientInstance` functions. Each function must
 be public or `internal`, top-level and non-suspending. It must return a non-null `io.ktor.client.HttpClient`
-and have no overloads, receiver or type parameters. Kore resolves required parameters in Koin, honors
+and have no overloads, receiver, type parameters or context parameters. Kore resolves required parameters in Koin, honors
 `@Named` and lets Kotlin supply defaults. An empty name registers an unqualified client. A whitespace-only
-name causes a compile-time error. A valid nonempty name uses `named(name)`. The app checks that each name
-and the default client occur only once across loaded modules. Feature hints and manifests store the
+name causes a compile-time error. For a valid nonempty name, Kore uses `named(name)`.
+At compile time, Kore allows at most one default client
+and one client per name across the modules the app loads. Feature hints and manifests store the
 registrations for this check.
 
 | Message | Fix |
 |---|---|
 | @HttpClientInstance must annotate a function that returns HttpClient <!-- kore-d0119 kore-0c0420a2b56f --> | Annotate the client factory function. |
 | @HttpClientInstance `<X>` must be a top-level function <!-- kore-d0120 kore-cab287abeb82 --> | Move it outside the class or object. |
-| @HttpClientInstance `<X>` must be public or internal because the generated Koin module calls it <!-- kore-d0121 kore-6d4dabc6f904 --> | Make it public or internal. |
+| @HttpClientInstance `<X>` must be public or internal because the generated Koin module calls it <!-- kore-d0121 kore-6d4dabc6f904 --> | Make the function public or `internal`. |
 | @HttpClientInstance `<X>` does not support context parameters <!-- kore-d0122 kore-afee79ce6dd8 --> | Declare dependencies as ordinary parameters. |
 | @HttpClientInstance `<X>` cannot be an extension or generic <!-- kore-d0123 kore-5d43bbeef829 --> | Remove the receiver and type parameters. |
 | @HttpClientInstance `<X>` cannot be suspend because Koin calls it from a non-suspending block <!-- kore-d0124 kore-3156c408fbdb --> | Create the client in a non-suspending function. |
-| @HttpClientInstance `<X>` must return HttpClient <!-- kore-d0125 kore-ad5f3a1b9375 --> | Return the non-null Ktor type. |
+| @HttpClientInstance `<X>` must return HttpClient <!-- kore-d0125 kore-ad5f3a1b9375 --> | Return a non-null `io.ktor.client.HttpClient`. |
 | @HttpClientInstance `<X>` is overloaded. Kore calls it by name and cannot select the annotated overload. Rename it <!-- kore-d0126 kore-3324118ad0ae --> | Give it a unique name in the package. |
 | The default HttpClient is declared more than once: … <!-- kore-d0127 kore-b7af23534bf9 --> | Name the other clients. |
 | The HttpClient named "`<n>`" is declared more than once: … <!-- kore-d0128 kore-c53572d4ea69 --> | Change one of the names listed in the diagnostic. |
@@ -414,18 +450,19 @@ registrations for this check.
 ### HTTP remote data sources
 
 Enable `networking()` in the data module. Use an accessible public or `internal` interface named
-`<Base>RemoteDS` with no type parameters or properties. Each abstract function uses `suspend`,
-declares an HTTP method and returns `NetworkOutput<T>` or its expanded type, `Output<T, NetworkError>`.
-The implementation inherits functions with bodies as helpers.
+`<Base>RemoteDS` with no type parameters or properties. Declare each abstract function with
+`suspend`, exactly one HTTP method annotation and a return type of `NetworkOutput<T>` or
+`Output<T, NetworkError>`. Give each parameter exactly one HTTP annotation. The generated
+implementation inherits helper functions that have bodies.
 
 ```kotlin
 @RemoteDS(client = "notes")
 interface NotesRemoteDS {
-    @Get("notes/{id}")
+    @Get(path = "notes/{id}")
     @Headers("Accept: application/json")
     suspend fun note(@Path id: String, @Query tag: List<String>?): NetworkOutput<Note>
 
-    @Post("notes")
+    @Post(path = "notes")
     suspend fun create(@Body draft: DraftNote): NetworkOutput<Note>
 }
 
@@ -433,33 +470,35 @@ interface NotesRemoteDS {
 data class NoteDto(val text: String)
 
 @DtoMapper
-fun NoteDto.toNote(): Note = Note(text)
+fun NoteDto.toNote(): Note = Note(text = text)
 
 @DtoMapper
-fun DraftNote.toDraftNoteDto(): DraftNoteDto = DraftNoteDto(text)
+fun DraftNote.toDraftNoteDto(): DraftNoteDto = DraftNoteDto(text = text)
 ```
 
 Kore writes `internal class NotesRemoteDSImpl` in the interface package and registers
-`factory<NotesRemoteDS> { NotesRemoteDSImpl(get(named("notes")), getOrNull()) }`.
+`factory<NotesRemoteDS> { NotesRemoteDSImpl(client = get(named("notes")), errorMapper = getOrNull()) }`.
 For nested interfaces, Kore joins simple names with underscores, as in `Outer_NotesRemoteDSImpl`.
-Declare the client with `@HttpClientInstance("notes")` in a module the app loads. An unnamed
+Declare the client with `@HttpClientInstance(name = "notes")` in a module the app loads. An unnamed
 `@RemoteDS` requests the client with an unnamed `@HttpClientInstance`. The app checks these requirements
-when it reads hints and manifests. Annotated classes still use constructor registration.
+when it reads hints and manifests. For an `@RemoteDS` class, Kore registers a factory that calls its constructor.
 
 - `@Get`, `@Post`, `@Put`, `@Patch` and `@Delete` specify the method and a path relative to the Ktor
   base URL. Omit the leading `/`.
-- `@Path` replaces each `{name}` placeholder with a value encoded as a path segment.
+- `@Path` replaces each `{name}` placeholder with a non-null value encoded as a path segment.
 - `@Query` adds a query value, repeats the name for each `Iterable` element and skips null parameters.
 - `@Header` adds a dynamic header for a non-null parameter.
 - `@Headers` adds fixed function headers in the form `"Name: value"`.
-- `@Body` sends a JSON body through the client's ContentNegotiation plugin.
-- `@Url` supplies a full URL as a `String` or `Url`. Leave the path in the method annotation empty.
+- `@Body` sends JSON with the client’s `ContentNegotiation` plugin. Use at most one `@Body`
+  per function, and only with `@Post`, `@Put` or `@Patch`.
+- `@Url` supplies a full URL as a non-null `String` or `Url`. Leave the path in the method annotation empty.
 
 `@Path`, `@Query` and `@Header` use the Kotlin parameter name when you omit their argument.
 Kore wraps the request in `safeApiCall` with the optional `NetworkErrorMapper` from Koin.
 It checks the status before decoding the response and skips decoding for `NetworkOutput<Unit>`.
 
-Kore spec v4 exposes the client name in `apis[].client`. The CLI also reads v2 and v3.
+In version 4 of the Kore spec, `apis[].client` identifies the HTTP client. The CLI also reads
+versions 2 and 3. The Kotlin codec in `kore-spec` accepts only version 4.
 
 `@DtoMapper` marks a public or `internal` top-level extension in the same module as the interface.
 Name it `to<ReturnTypeSimpleName>`. For example, an extension that returns `Page<Note>` uses `toPage`.
@@ -478,7 +517,7 @@ It has no value, type or context parameters and cannot suspend. Kore compares co
   the mapper with `?.let`. It sends a null body as JSON `null`.
 - JSON types include `@Serializable` classes, enums, primitives and `List`, `Set` and `Map` with
   serializable arguments. At the top level, Kore passes `String` and `ByteArray` through a JSON tree
-  so the client's ContentNegotiation plugin handles them as a JSON string and byte array respectively.
+  so the client’s `ContentNegotiation` plugin handles them as a JSON string and byte array respectively.
 - DTO mapper failures produce `NetworkError.Serialization`. Cancellation propagates. If the cause chain
   contains an `Error`, Kore rethrows the original exception unless that `Error` wraps a rejected `fetch`
   on Web. See [Results and errors](https://docs.keltam.com/kore/guides/networking/#results-and-errors).
@@ -486,20 +525,20 @@ It has no value, type or context parameters and cannot suspend. Kore compares co
 | Message | Fix |
 |---|---|
 | @RemoteDS `<X>` needs kore-networking. Enable networking() in the Kore plugin <!-- kore-d0129 kore-64ec35cde19e --> | Enable `networking()`. |
-| @RemoteDS `<X>` must be named <Base>RemoteDS <!-- kore-d0130 kore-098f592c24eb --> | Give the interface the `RemoteDS` suffix. |
+| @RemoteDS `<X>` must be named <Base>RemoteDS <!-- kore-d0130 kore-098f592c24eb --> | Use a base name followed by `RemoteDS`. |
 | @RemoteDS `<X>` requires an accessible public or internal interface without type parameters <!-- kore-d0131 kore-bf6a165adf74 --> | Declare an accessible interface without type parameters. |
 | @RemoteDS `<X>` does not support properties <!-- kore-d0132 kore-2b536946d401 --> | Declare operations as functions. |
 | @RemoteDS `<X>` only supports client on an interface <!-- kore-d0133 kore-939a4610cef2 --> | Remove `client` from the class. |
 | @RemoteDS `<X>` must be suspend <!-- kore-d0134 kore-6dbe2cf14183 --> | Mark the function as `suspend`. |
-| @RemoteDS `<X>` requires an accessible function without a receiver, type parameters or context parameters <!-- kore-d0135 kore-834f086a8e06 --> | Adjust the contract signature. |
+| @RemoteDS `<X>` requires an accessible function without a receiver, type parameters or context parameters <!-- kore-d0135 kore-834f086a8e06 --> | Use an accessible function without a receiver, type parameters or context parameters. |
 | @RemoteDS `<X>` requires exactly one HTTP method annotation <!-- kore-d0136 kore-0c97c404b704 --> | Choose one HTTP method. |
 | @RemoteDS `<X>` must return NetworkOutput<T> <!-- kore-d0137 kore-d7c00f07e2c9 --> | Use `NetworkOutput<T>` or `Output<T, NetworkError>`. |
 | @RemoteDS `<X>` requires named parameters <!-- kore-d0138 kore-76332e406e35 --> | Name the parameters. |
 | @RemoteDS `<X>` parameter `<p>` requires exactly one HTTP parameter annotation <!-- kore-d0139 kore-368918c07c51 --> | Choose one of `@Path`, `@Query`, `@Header`, `@Body` and `@Url`. |
 | @RemoteDS `<X>` cannot resolve the type of `<p>` <!-- kore-d0140 kore-c78d7a5d9a69 --> | Resolve the parameter type in the module. |
-| @RemoteDS `<X>` parameter `<p>` cannot be vararg <!-- kore-d0141 kore-daad85e86554 --> | Use a regular parameter. `@Query` also accepts an `Iterable`. |
+| @RemoteDS `<X>` parameter `<p>` cannot be vararg <!-- kore-d0141 kore-daad85e86554 --> | Remove `vararg`. For repeated `@Query` values, use an `Iterable`. |
 | @RemoteDS `<X>` @Path requires a non-null parameter <!-- kore-d0142 kore-4afa7c4bc64e --> | Make the path segment non-null. |
-| @RemoteDS `<X>` @Url requires a non-null String or Url <!-- kore-d0143 kore-b528a6ccc621 --> | Use one of these types for the dynamic URL. |
+| @RemoteDS `<X>` @Url requires a non-null String or Url <!-- kore-d0143 kore-b528a6ccc621 --> | Use a non-null `String` or `Url` for the dynamic URL. |
 | @RemoteDS `<X>` @Header has an invalid name: `<name>` <!-- kore-d0144 kore-a6821001521b --> | Use a valid HTTP header name. |
 | @RemoteDS `<X>` allows only one @Url <!-- kore-d0145 kore-fff2b30cc3b6 --> | Keep one dynamic URL parameter. |
 | @RemoteDS `<X>` @Url requires an empty path <!-- kore-d0146 kore-c653be1356ff --> | Omit the HTTP method's path. |
@@ -524,20 +563,25 @@ It has no value, type or context parameters and cannot suspend. Kore compares co
 
 | Message | Fix |
 |---|---|
-| @DtoMapper `<X>` must be a public or internal top-level extension without parameters, type parameters or suspend <!-- kore-d0163 kore-189a48a650e3 --> | Adjust the function to match the mapper signature. |
+| @DtoMapper `<X>` must be a public or internal top-level extension without parameters, type parameters or suspend <!-- kore-d0163 kore-189a48a650e3 --> | Declare a public or `internal` top-level extension without value, type or context parameters. Omit `suspend`. |
 | @DtoMapper `<X>` requires resolved receiver and return types <!-- kore-d0164 kore-dfeb7cfb6603 --> | Resolve both types in the module. |
 | @DtoMapper `<X>` must be named `<name>` <!-- kore-d0165 kore-3654aaa3768c --> | Use `to` followed by the simple name of the return type. |
 
 ### Use cases
+
+The naming rules for `<Base>Params` and `<Base>Result` apply to types in the use case’s package
+that you declare outside the use case. The CLI nests `Params` and `Result` inside the use case,
+so `SaveUC.Params` and `SaveUC.Result` are valid. For parameters, Kore checks the outer type only.
+For return values, it also checks type arguments inside wrappers.
 
 | Message | Fix |
 |---|---|
 | @UseCase `<X>` must be named <Base>UC <!-- kore-d0166 kore-e7c78b507995 --> | Use a base name followed by `UC`. |
 | @UseCase `<X>` must declare exactly one public operator fun invoke <!-- kore-d0167 kore-87484714bea1 --> | Declare a single public `operator fun invoke`. |
 | @UseCase `<X>` must declare member `<member>` as private <!-- kore-d0168 kore-d45bd1cd7d53 --> | Make the member private or move it outside the use case. |
-| @UseCase `<X>` allows at most one invoke parameter whose class is in the same package <!-- kore-d0169 kore-89300601f702 --> | Group the local data into one parameter. |
-| @UseCase `<X>`: parameter class `<type>` must be named `<expected name>` <!-- kore-d0170 kore-38b08ee3cba8 --> | Use `<Base>Params` for the class in the same package. |
-| @UseCase `<X>`: result class `<type>` must be named `<expected name>` <!-- kore-d0171 kore-2f7bf866f030 --> | Use `<Base>Result` even inside wrappers such as `Result`. |
+| @UseCase `<X>` allows at most one invoke parameter whose class is in the same package <!-- kore-d0169 kore-89300601f702 --> | Group the values whose types come from the use case’s package into one `invoke` parameter. |
+| @UseCase `<X>`: parameter class `<type>` must be named `<expected name>` <!-- kore-d0170 kore-38b08ee3cba8 --> | Use `<Base>Params` for a class declared in the same package outside the use case. |
+| @UseCase `<X>`: result class `<type>` must be named `<expected name>` <!-- kore-d0171 kore-2f7bf866f030 --> | Use `<Base>Result` for a result type declared in the same package outside the use case. This also applies inside wrappers such as `Result`. |
 
 ### Repositories
 
@@ -549,12 +593,12 @@ It has no value, type or context parameters and cannot suspend. Kore compares co
 | @QueueKey `<X>` belongs on a @Repository implementation <!-- kore-d0175 kore-0d073359fb4b --> | Annotate a parameter of a repository override. |
 | @SharedQueue `<X>` belongs on a @Repository implementation <!-- kore-d0176 kore-af0c1cb2e4cc --> | Annotate a repository override. |
 | @Concurrent `<X>` must override a function of `<repository>` <!-- kore-d0177 kore-0cf2250f333d --> | Annotate an override of the contract. |
-| @QueueKey `<X>` must override a function of `<repository>` <!-- kore-d0178 kore-81081afa0456 --> | Annotate an override of the contract. |
+| @QueueKey `<X>` must override a function of `<repository>` <!-- kore-d0178 kore-81081afa0456 --> | Annotate a parameter of a function that overrides the repository contract. |
 | @SharedQueue `<X>` must override a function of `<repository>` <!-- kore-d0179 kore-4484f6372c8e --> | Annotate an override of the contract. |
 | @Concurrent `<X>` is redundant. The function already bypasses the queue <!-- kore-d0180 kore-87c66c4b8f7f --> | Remove the redundant annotation. |
 | @QueueKey `<X>` requires a queued function <!-- kore-d0181 kore-483b98b7a9d2 --> | Annotate a parameter of a queued function. |
 | @SharedQueue `<X>` requires a queued function <!-- kore-d0182 kore-34e41b5cc0b6 --> | Annotate a queued function. |
-| @QueueKey `<X>`(`<p>`) requires a type with structural equality <!-- kore-d0183 kore-590c50b134ea --> | Use a supported type and keep its equality and hash stable throughout the call. |
+| @QueueKey `<X>`(`<p>`) requires a type with structural equality <!-- kore-d0183 kore-590c50b134ea --> | Use a supported type. Keep equality and hash codes stable while the call waits and runs. |
 | @SharedQueue `<X>` needs a marker class with a fully qualified name <!-- kore-d0184 kore-7f2222cdf0cf --> | Declare a marker type with a fully qualified name. |
 | @SharedQueue `<X>`: functions with `<marker>` share a queue only if they use the same @QueueKey parameters (same count and types in the same order) or none <!-- kore-d0185 kore-1da93e41b575 --> | Match the key count and types in the same order. |
 | @Repository `<X>` needs kore-sync. Apply the Kore plugin or add kore-sync to the classpath. @Concurrent bypasses the queue <!-- kore-d0186 kore-ebe5a1352d4a --> | Apply the plugin or add the artifact to the classpath. |
@@ -590,34 +634,36 @@ for example `@Single example.Client`.
 |---|---|
 | `<registration>`: `<type>` in binds must be a supertype of the class <!-- kore-d0196 kore-4d748a4fc130 --> | Keep only supertypes of the class in `binds`. |
 | `<registration>` must be a top-level function <!-- kore-d0197 kore-088a2f070806 --> | Move the function to the top level of the file. |
-| `<registration>` must be public or internal because the generated Koin module calls it <!-- kore-d0198 kore-74ca938bdc1a --> | Remove `private`. |
+| `<registration>` must be public or internal because the generated Koin module calls it <!-- kore-d0198 kore-74ca938bdc1a --> | Make the function public or `internal`. |
 | @Single `<X>` does not support context parameters <!-- kore-d0199 kore-987c8cca9380 --> | Declare dependencies as ordinary parameters. |
 | @Factory `<X>` does not support context parameters <!-- kore-d0200 kore-99bfc9b5b885 --> | Declare dependencies as ordinary parameters. |
-| `<registration>` cannot be an extension or generic <!-- kore-d0201 kore-0f4e0cdddb56 --> | Use a regular function without type parameters. |
+| `<registration>` cannot be an extension or generic <!-- kore-d0201 kore-0f4e0cdddb56 --> | Remove the extension receiver and type parameters. |
 | `<registration>` cannot be suspend because Koin calls it from a non-suspending block <!-- kore-d0202 kore-42fc97418e08 --> | Remove `suspend` and defer suspending work until after dependency creation. |
 | `<registration>` does not support binds on a function <!-- kore-d0203 kore-70340ad92df5 --> | Remove `binds` and return the type to register. |
-| `<registration>` must return a resolved, non-null type other than Unit or Nothing <!-- kore-d0204 kore-96a4b26d698c --> | Correct the return type. |
+| `<registration>` must return a resolved, non-null type other than Unit or Nothing <!-- kore-d0204 kore-96a4b26d698c --> | Return a resolved, non-null type other than `Unit` or `Nothing`. |
 | `<registration>` is overloaded. Kore calls it by name and cannot select the annotated overload. Rename it <!-- kore-d0205 kore-b56860448048 --> | Give the function a unique name in the package. |
 
 ### Classes Kore instantiates through constructors
 
-These messages apply to classes with `@UseCase`, `@Repository`, a data source annotation,
-`@Single` or `@Factory`.
+Kore checks the class and its primary constructor for `@UseCase`, `@Repository`, `@KoreGuard`,
+`@Single`, `@Factory` and data source annotations.
 
 | Message | Fix |
 |---|---|
 | `<registration>` must be a concrete class <!-- kore-d0206 kore-97d24e4a227b --> | Declare a class that can be instantiated. |
-| `<registration>` cannot be generic or inner because Koin calls its constructor <!-- kore-d0207 kore-e6f9355008fa --> | Remove type parameters or move the class outside its enclosing instance. |
-| `<registration>` must be public or internal because the generated Koin module instantiates it <!-- kore-d0208 kore-8606ce0d90f2 --> | Make the class and its enclosing declarations visible. |
+| `<registration>` cannot be generic or inner because Koin calls its constructor <!-- kore-d0207 kore-e6f9355008fa --> | Remove the type parameters or move the inner class to the top level and drop `inner`. |
+| `<registration>` must be public or internal because the generated Koin module instantiates it <!-- kore-d0208 kore-8606ce0d90f2 --> | Declare the class and its enclosing types as public or `internal`. |
 | `<registration>` needs a primary constructor for Koin to instantiate it <!-- kore-d0209 kore-5d8a6f50936f --> | Declare a primary constructor. |
 | The constructor of `<registration>` must be public or internal because the generated Koin module calls it <!-- kore-d0210 kore-7a9bfa5f0188 --> | Make it public or `internal`. |
 
 ### Conflicts and duplicates
 
-Within each Gradle module, Kore compares each registered class without type arguments and its qualifier.
-This includes repository and remote data source interfaces, ViewModels, use case and data source classes,
-layerless definitions with their bindings and return types, and HTTP clients. When compiling the app,
-Kore also checks for duplicate `@HttpClientInstance` registrations across modules. For `HttpClient`
+To find duplicates in a Gradle module, Kore compares the registered type and qualifier, ignoring
+type arguments. It checks repository and remote data source interfaces, view models, use cases,
+data source classes, navigation guards, layerless definitions (including bindings and return types)
+and HTTP clients.
+
+When compiling the app, Kore also checks for duplicate `@HttpClientInstance` registrations across modules. For `HttpClient`
 registrations through `@Single` or `@Factory`, Kore checks only the declaring module, as it does for
 other general registrations.
 
@@ -626,7 +672,7 @@ other general registrations.
 | `<X>` has multiple Kore registration annotations: `<annotations>` <!-- kore-d0211 kore-a4cf7d6dab86 --> | Keep one registration annotation. |
 | `<X>` has Kore's `<annotations>` and Koin Annotations' @Single, which would register it twice in Koin <!-- kore-d0212 kore-bf93a0af4b89 --> | Remove Koin Annotations' `@Single`. |
 | `<X>` has Kore's `<annotations>` and Koin Annotations' @Factory, which would register it twice in Koin <!-- kore-d0213 kore-9482a4754a17 --> | Remove Koin Annotations' `@Factory`. |
-| `<X>` has Kore's `<annotations>` and Koin Annotations' @KoinViewModel, which would register it twice in Koin <!-- kore-d0214 kore-4091965914b1 --> | Remove `@KoinViewModel`. For `@KoreModel`, see the ViewModel diagnostics. |
+| `<X>` has Kore's `<annotations>` and Koin Annotations' @KoinViewModel, which would register it twice in Koin <!-- kore-d0214 kore-4091965914b1 --> | Remove `@KoinViewModel`. For `@KoreModel`, see the view model diagnostics. |
 | `<X>` and `<other declarations>` register `<type>` (`<qualifier>`) in Koin. Only one registration would remain <!-- kore-d0215 kore-ae7e01267f12 --> | Keep a single registration or use distinct names where the annotation allows them. |
 
 `<qualifier>` stands for `without a name` or `with name = "<name>"`. Kore recognizes `@Single` and

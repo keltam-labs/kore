@@ -1,9 +1,9 @@
 ---
 title: Opciones de KSP
-description: 'Configura las opciones del procesador en KSP.'
+description: 'Consulta qué opciones recibe KSP del complemento de Gradle y cómo configurarlas a mano.'
 ---
 
-El plugin `com.keltam.kore` pasa estas opciones. Si configuras KSP a mano, pasa cada opción así.
+El complemento `com.keltam.kore` configura KSP por ti. Si lo configuras a mano, llama a `arg` una vez por opción.
 
 ```kotlin
 ksp {
@@ -14,30 +14,36 @@ ksp {
 }
 ```
 
-| Opción | Qué hace | Valor con el plugin |
+| Opción | Qué hace | Valor con el complemento |
 |---|---|---|
-| `kore.moduleId` | Id único del módulo. Si se omite en la app, usa `kore.package`. | Ruta del proyecto Gradle, como `:feature:notes`. |
-| `kore.app` | `true` activa la generación y validación de app. `false` impide declarar una entrada `@Kore`. | Pasa `true` para la capa `App` (`app()`) o, sin capa, con `application` o `com.android.application`. Pasa `false` para cualquier otra capa declarada o inferida. Lo omite en módulos sin capa que no son apps. |
-| `kore.start` | Acepta `true` o `false`. Por defecto, KSP incluye las dos sobrecargas de `startKore` en `KoreModules.kt` para la app. Con `false` omite esas funciones. | `false` en apps, donde las escribe el plugin. En features se omite. |
+| `kore.moduleId` | Identificador único del módulo. Si lo omites, Kore usa el nombre calificado del punto de entrada. En una app sin punto de entrada, usa `kore.package`. | Ruta del proyecto Gradle, como `:feature:notes`. |
+| `kore.app` | Con `true`, Kore genera el código de la app y lo valida. Con `false`, no puedes declarar un punto de entrada `@Kore`. | `true` para la capa `App` y los módulos sin capa que usan `application` o `com.android.application`. Para las demás capas, el complemento pasa `false`. En el resto de los módulos sin capa, omite la opción. |
+| `kore.start` | Acepta `true` o `false`. En una app sin `@Kore`, KSP incluye por defecto las dos sobrecargas de `startKore` en `KoreModules.kt`. Con `false` omite esas funciones. | `false` en las apps porque el complemento genera ambas funciones. En las features, el complemento omite la opción. |
 | `kore.package` | Paquete de entrada de la app. | `packageName`, `namespace` de Android o `group`, en ese orden. |
-| `kore.exclude` | Lista de ids separados por comas. Se aplica al descubrimiento de una feature o app. | Los ids de `exclude(…)` o una cadena vacía. |
-| `kore.layer` | Identifica la capa de las fuentes. | Nombre de la capa en minúsculas. |
-| `kore.design` | Activa las reglas del [design system](/kore/es/guides/design-system/). | `true` si el build tiene un módulo `Design`. |
+| `kore.exclude` | Identificadores de los módulos que Kore debe excluir al buscar dependencias de una feature o app. | Los identificadores separados por comas que indiques en `exclude(…)` o una cadena vacía. |
+| `kore.layer` | Indica a qué capa pertenece el código. | Nombre de la capa en minúsculas, si se conoce. Para las apps, `app`. |
+| `kore.design` | Activa las reglas del [sistema de diseño](/kore/es/guides/design-system/). | `true` si el proyecto incluye un módulo `Design`. |
 | `kore.designCheck` | Define el nivel de verificación. | `strict` por defecto, `warn` u `off`. |
 
-La validación de la firma de `@KoreTheme` es estructural y no depende de `designCheck`.
+Kore siempre comprueba la firma de `@KoreTheme`, sin importar el valor de `designCheck`. Si el
+proyecto incluye un sistema de diseño y los controles están activos, el complemento envía
+`kore.buildDir` en las capas `ui`, `app` y `design` para que KSP omita el código generado en ese
+directorio. En el módulo de inicio de Android con `androidHost(…)`, envía `kore.designOnly=true`
+para que KSP solo revise el tema y el diseño. El módulo compartido genera el código de la app.
 
-`kore.package` es obligatorio para la app. Define el paquete de `KoreStart.kt` y `koreModules`.
-Si el plugin no resuelve un paquete, envía una cadena vacía.
+Si el complemento no encuentra un paquete para `KoreStart.kt` y `koreModules`, la configuración de la
+app falla. En otros módulos puede enviar una cadena vacía. Si configuras KSP a mano y tu app no
+declara `@Kore`, debes indicar `kore.package`.
 
 `exclude(…)` conserva las dependencias de Gradle y controla qué módulos carga Kore y qué
-clientes HTTP valida.
+clientes HTTP valida. KSP rechaza los identificadores desconocidos. Tampoco permite excluir un
+módulo si otro que sigue incluido depende de él.
 
 ## Configuración manual
 
-Kore usa KSP2 y procesa cada módulo Gradle por separado. En JVM usa la configuración `ksp`.
+Kore usa KSP2 y procesa cada módulo de Gradle por separado. En JVM usa la configuración `ksp`.
 En multiplataforma procesa los metadatos de `commonMain` con `kspCommonMainMetadata`.
-Sin el plugin de Kore, aplica KSP y agrega el procesador a la configuración del módulo.
+Si no usas el complemento de Kore, aplica KSP y agrega el procesador a la configuración del módulo.
 
 ```kotlin
 dependencies {
@@ -54,7 +60,8 @@ dependencies {
 ```
 
 Agrega también `kore` a `implementation` en JVM o a las dependencias de `commonMain` en
-multiplataforma. En multiplataforma, agrega las fuentes generadas a `commonMain` y conecta
-las tareas, tal como hace el [plugin](/kore/es/reference/plugin/).
+multiplataforma. En este último caso, incluye `build/generated/ksp/metadata/commonMain/kotlin` en
+`commonMain` y haz que las compilaciones de Kotlin y las demás tareas de KSP dependan de
+`kspCommonMainKotlinMetadata`, como hace el [complemento de Gradle](/kore/es/reference/plugin/).
 
 Consulta [Archivos generados](/kore/es/reference/generated-files/) y [Errores del procesador](/kore/es/reference/errors/).

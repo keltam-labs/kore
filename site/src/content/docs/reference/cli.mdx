@@ -7,7 +7,7 @@ description: Install kore and generate projects, features, components and tests 
 
 Your subscription gives you read access to the private `keltam-labs/kore` repository. You also need
 that access to download binaries from Releases. Binaries are available for macOS, Linux and Windows
-on amd64 and arm64. You can compare the SHA-256 digest with `checksums.txt`. Extract `kore`
+on amd64 and arm64. Compare the archive’s SHA-256 digest with the entry in `checksums.txt`. Extract `kore`
 (or `kore.exe` on Windows) and put it on your `PATH`.
 
 To install with Go 1.26 or later, mark the module as private first.
@@ -33,9 +33,10 @@ By default, `kore init` uses the CLI version. Run `kore version` to see the inst
 
 To build the generated project, configure
 [GitHub Packages credentials](/kore/tutorial/01-installation/#github-packages-credentials).
-From the project root, run `./gradlew spotlessCheck build` as the generated workflow does.
-The templates already use named arguments and require no migration. Outside macOS, add
-`-Pkore.ios=false` to disable iOS.
+From the project root, run `./gradlew spotlessCheck build`. The generated CI workflow runs
+`./gradlew spotlessCheck desktopTest testAndroidHostTest build` to request the desktop and Android
+host tests explicitly. The templates use named arguments. Outside macOS, add `-Pkore.ios=false`
+to disable iOS.
 
 ## Commands
 
@@ -49,8 +50,8 @@ kore new screen profile Detail --description "Show the profile"
 | Command | Command-specific options | What it generates |
 |---|---|---|
 | `kore init <name>` | `--no-shell` opens Notes in the `Main` graph without generating a shell. `--package <package>` is required. `--dir <path>` selects the exact directory. `--web` adds JS and Wasm. To deploy under a subpath, use `--web-base-path <path>` (default base `/`). The `--link-scheme <scheme>` and `--link-domains <domain,...>` options configure incoming links. Use `--kore-version <version>` to select the Kore version. The `--maven-local` flag enables Maven Local and skips CI workflow generation. | Project with a Gradle wrapper, Android, iOS, Desktop and a notes feature. Defaults to the project name for the directory and the CLI version for the Kore version. |
-| `kore new feature <name>` | | The `domain`, `data` and `ui` modules. Includes the feature in Gradle and connects the app to its UI module. |
-| `kore new screen <feature> <Name>` | `--graph <Graph>` selects the graph. Use `--shell <Key>` to add `@InShell`. The `--description <text>` option generates `@Description` on the route class. Use `--route-args <field,...>` to add required arguments to the default pattern. The `--deep-link <pattern>` option selects the full pattern and generates one required argument per `{field}` placeholder. | Typed route, `@KoreScreen` screen, MVI contract, ViewModel, unit test and desktop `<X>ScreenTest`. |
+| `kore new feature <name>` | | Creates `domain`, `data` and `ui`, registers all three in Gradle and adds them as dependencies of `:apps:main`. |
+| `kore new screen <feature> <Name>` | `--graph <Graph>` selects the graph. Use `--shell <Key>` to add `@InShell`. `--description <text>` sets `@Description` on the route class. Omit the option for a generated description or pass `--description ""` to omit the annotation. Choose either `--route-args <field,...>` to append fields to the default pattern or `--deep-link <pattern>` to supply the full pattern. Each `{field}` becomes a required `String` argument. | Typed route, `@KoreScreen` screen, MVI contract, ViewModel, unit test and desktop `<X>ScreenTest`. |
 | `kore new graph <Name>` | `--shell <Key>` and `--host <Key>` select existing keys from routes. | A `KoreGraph` object in `navigation/routes`. |
 | `kore new shell <Name>` | | Key with the `Shell` suffix in routes and an `@KoreShell` composable in `apps/main`. |
 | `kore new usecase <feature> <Name>` | `--params` and `--result` add the corresponding types. | Use case with the `UC` suffix, a test and builders for the requested types in the test file in the `domain` module's `commonTest` source set. |
@@ -58,11 +59,12 @@ kore new screen profile Detail --description "Show the profile"
 | `kore new datasource <feature> <Name>` | Exactly one of `--local` and `--remote`. | A `LocalDS` or `RemoteDS` data source and a test. |
 | `kore new api <feature> <Name>` | | An `@RemoteDS` interface, model, DTO and mapper. The `<X>RemoteDSIntegrationTest` checks the GET request, mapping and an HTTP error with `fakeHttpClient`. Configures `networking()`, `testing()` and serialization in data. |
 | `kore new test <feature> <Class>` | | Recreates the generated component's test, including its Mokkery mocks. For a custom component with a supported annotation, creates an `@Ignore` scenario that you must complete and enable. |
-| `kore docs` | `--spec`, `--out`, `--observed`, `--check`, `--force`. | Documentation from Kore spec v4. The CLI also reads v2 and v3. |
+| `kore docs` | `--spec <file>`, `--out <directory>`, `--observed[=<file>]`, `--check`, `--force`. | Documentation from Kore spec v4. The CLI also reads v2 and v3. |
 | `kore mcp` | `--dir <path>` selects the project root. | MCP server over stdio to query the spec and control a debuggable app with the bridge enabled. |
 | `kore version` | `--json` lets a script read the version. | The CLI version. |
 
-Use lowercase or kebab-case for features and PascalCase for class names. The `init` and `new` commands
+Use lowercase letters and digits for feature names. You can separate words with hyphens.
+Start each word with a letter. Use PascalCase for class names. The `init` and `new` commands
 accept `--force` to authorize replacements. Review the plan before using it. Even with `--force`,
 `new feature` requires an unused name in both the directory and the project registrations.
 
@@ -71,8 +73,10 @@ By default, `init` mounts `KoreNavHost` and generates the `Public` and `Session`
 is empty or mixes graphs. For nested keys, include the container in the name, as in `Graphs.Account`.
 The default host is `MainHost`.
 
-The `new` commands read `koreVersion` from `kore.json`. The `kore init` and `kore new` templates require
-Kore 0.3.0 or later and support 0.3.0 prereleases and `0.0.0-*` development versions.
+`kore new` reads `koreVersion` from `kore.json`. If `gradle/libs.versions.toml` declares `kore` in
+`[versions]`, the two values must match. The templates for `kore init` and `kore new` require
+Kore 0.3.0 or later. They also accept 0.3.0 prereleases and `0.0.0-*` development builds.
+The CLI rejects a higher major or minor version of Kore but accepts a higher patch version.
 
 ### App theme
 
@@ -80,9 +84,9 @@ Kore 0.3.0 or later and support 0.3.0 prereleases and `0.0.0-*` development vers
 When you add your theme, declare the dependency on the design module in `:apps:main` and manually
 replace `MaterialTheme` with your composable in `App.kt`.
 
-`kore new screen` uses the composable marked with `@KoreTheme` in each new screen's preview.
-For example, the Notes screen imports its contract with aliases and generates this preview with the
-default theme.
+`kore new screen` uses the composable marked with `@KoreTheme` for screen previews. The Notes
+example from `kore init` shows how the generated screen imports its contract with aliases and
+uses the default theme in the preview.
 
 ```kotlin
 import com.example.notes.features.notes.ui.notes.NotesUiState as UiState
@@ -97,8 +101,8 @@ private fun NotesScreenPreview() = MaterialTheme {
 ```
 
 If the theme lives in another module, the command adds the dependency to `commonMain` in the `ui`
-module. The CLI only accepts themes in `:core:design`, in modules that declare `kore { design() }`
-in `build.gradle.kts` or in modules whose paths appear in `kore.designModules` in the root
+module. The CLI only accepts themes in `:core:design`, in modules that declare `design()` or
+`layer(KoreLayer.Design)` in the `kore` block of `build.gradle.kts` or in modules whose paths appear in `kore.designModules` in the root
 `gradle.properties` (comma-separated paths).
 
 The CLI only looks for `.kt` files in each module's `src/commonMain/kotlin`. It skips hidden directories
@@ -107,9 +111,12 @@ several, it reports their paths and stops before writing.
 
 ## Document the app
 
-Run `kore docs` from the project root. The CLI runs the app module's incremental `koreSpec` task and
-reads the path Gradle reports. The task exports the spec from the JVM target without opening the app.
-To read the spec from a file without invoking Gradle, run `kore docs --spec /path/to/kore-spec.json`.
+Run `kore docs` from the project root. The CLI runs the app module’s `koreSpec` task and reads
+the file at the path Gradle prints. On JVM, Gradle exports the spec incrementally without starting
+the app. If the module has no JVM target, the CLI looks for `build/kore/kore-spec-captured.json`
+in that module. Connect the debuggable app to `kore mcp` to capture it.
+
+To read a file directly and skip Gradle, run `kore docs --spec /path/to/kore-spec.json`.
 
 In `docs/kore`, the CLI writes an index of features and graphs, one page per feature with screens and
 intents, Mermaid diagrams and the `llms.txt` and `index.jsonl` indexes. Use `--out` to choose another
@@ -132,7 +139,8 @@ the CLI looks for `build/kore/observed.jsonl` in the app module and reads it if 
 
 ## Dry runs and JSON output
 
-The `--dry-run` option shows the plan without writing files. With `--json`, the report goes to stdout.
+For `init` and `new`, use `--dry-run` to preview changes without writing files and `--json` to
+send the report to stdout.
 Here is the output of `kore new feature profile --dry-run --json` from the root of `Notes`, formatted
 for readability.
 
@@ -157,11 +165,12 @@ the JSON error includes the affected paths in `rollbackSkipped`.
 
 ## Markers and configuration
 
-The `// kore:…` comments mark insertion points. The `// kore:features` marker identifies Gradle
-registrations. KSP discovers app destinations through UI modules. The data layer uses `// kore:networking`,
-`// kore:plugins`, `// kore:dependencies` and `// kore:test-dependencies` for configuration. Keep the markers
-in each block. If a required marker is missing or ambiguous, Kore identifies the file and stops the plan
-before writing. The `// kore:test …` marker identifies the test template for a generated class.
+The CLI uses `// kore:…` comments to find where to insert code. The `// kore:features` marker identifies Gradle
+registrations. KSP discovers app destinations through UI modules. In `data`, `new api` uses
+`// kore:networking` and `// kore:plugins`. The template also includes `// kore:dependencies`.
+`new repository` uses `// kore:test-dependencies` in `data` and `ui`. Keep each marker in its block.
+If a required marker is missing or ambiguous, the CLI names the file and stops without
+writing changes. The `// kore:test …` marker identifies the test template for a generated class.
 
 See the fields in [`kore.json`](/kore/reference/kore-json/). To register `kore mcp` and enable the bridge,
 follow the [MCP guide](/kore/guides/mcp/).

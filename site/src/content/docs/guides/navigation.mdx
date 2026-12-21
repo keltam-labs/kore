@@ -1,14 +1,14 @@
 ---
 title: Navigation
-description: Declare typed routes, open destinations from actions and mount the host.
+description: Define typed routes, open destinations from actions and set up the navigation host.
 ---
 
 ## Declare routes
 
-In a layered project, place routes in `navigation/routes`. Use a serializable object for a route
-without arguments and a serializable class for a route with data. Enable the Kotlin serialization
-plugin in the module that declares the routes. The modules that register screens and the module
-that collects destinations use `kore-navigation`.
+In a layered project, declare routes in `navigation/routes` and enable the Kotlin serialization
+plugin there. Use a `@Serializable` object for a route without arguments and a concrete,
+non-generic `@Serializable` class for a route with data. Include `kore-navigation` in the modules
+that register screens and in the app module that collects their destinations.
 
 ```kotlin title="NotesRoutes.kt"
 @Serializable
@@ -23,9 +23,11 @@ data class NoteDetailRoute(
 
 ## Register the destination
 
-For each `@KoreScreen`, KSP looks for a class named `<X>ViewModel` with `@KoreModel` in the same package.
-Name the function `<X>Screen` even for dialogs and sheets and use `Stateful<XViewModel> { … }` without taking the ViewModel as a parameter.
-The host creates the entry’s instance after the guards run. The screen exposes the ID through state.
+Name the top-level composable `<X>Screen`, even for dialogs and bottom sheets. For each
+`@KoreScreen`, KSP looks in the same package for `<X>ViewModel` annotated with `@KoreModel`.
+Use `Stateful<XViewModel> { … }` inside the screen. The screen can’t take the view model as a
+parameter, and any other parameters need defaults. After the guards run, the host asks Koin
+for the back stack entry’s view model. Here the screen reads the note ID from state.
 
 ```kotlin title="NoteDetailScreen.kt"
 @KoreScreen(
@@ -41,9 +43,12 @@ fun NoteDetailScreen() = Stateful<NoteDetailViewModel> {
 }
 ```
 
-`Main` and `Screen` are the defaults. `Dialog` and `BottomSheet` open overlays with their own back stack entries.
-The `defaultUiState` block receives the entry’s `SavedStateHandle`. Use `toRoute` from `androidx.navigation`
-to read the route and store its `id` in the state the screen observes.
+The defaults are `Main` for the graph and `DestinationKind.Screen` for the kind. A screen needs
+a `deepLink` pattern or `KoreScreen.NO_LINK`. `Dialog` and `BottomSheet` open overlays with their
+own back stack entries.
+
+`defaultUiState` uses the entry’s `SavedStateHandle` as its receiver. Call `toRoute` from
+`androidx.navigation` to read the route and copy its `id` into the screen’s initial state.
 
 ```kotlin title="NoteDetailViewModel.kt"
 @Serializable
@@ -64,9 +69,10 @@ from `com.keltam.kore.navigation`.
 
 ## Navigate from an action
 
-Take `Navigator` as the last action parameter, after the intent if you consume it.
-In `navigatesTo`, declare the classes of the routes the action opens, uses as a boundary in `popUpTo`,
-looks up with `backTo` or installs with `replaceAll`.
+Declare a single non-nullable `Navigator` as the last parameter, after the intent if present.
+List every route class you use with `navigate`, `popUpTo`, `backTo` or `replaceAll` in
+`navigatesTo`. If you omit one, `Navigator` throws `UndeclaredNavigationException` when
+the action tries to use it.
 
 ```kotlin title="NotesViewModel.kt"
 @Action(
@@ -84,21 +90,23 @@ fun openNote(
 }
 ```
 
-`popUpTo<NotesRoute>()` removes the entries above Notes. `singleTop()` avoids duplicating the
-destination when it’s already on top. You can also go back or replace the back stack.
+`popUpTo<NotesRoute>()` removes the entries above Notes. `singleTop()` avoids adding a second
+entry for the destination at the top. If its arguments change, Kore replaces that entry.
+You can also go back or replace the whole stack.
 
 | Command | What it does |
 |---|---|
 | `nav.back()` | Removes the active entry if there’s a previous one. |
-| `nav.backTo<NotesRoute>()` | Removes entries back to Notes. |
+| `nav.backTo<NotesRoute>()` | Returns to Notes, keeping its entry on the stack. |
 | `nav.replaceAll(route = NotesRoute)` | Replaces the target host’s back stack with Notes. |
 
 `popUpTo<R>()` and `backTo<R>()` accept `inclusive = true` to remove the specified entry as well.
 
 ## Mount the host
 
-Call `startKore()` at startup to load the generated registry. At the Compose root, mount the host
-with an instance of the start route.
+Call `startKore()` at startup to load the generated registry. Register `NotesRoute` with its own
+`@KoreScreen` in `Main`, just as you did for the detail screen. At the Compose root, pass
+the start route instance to `KoreNavHost`.
 
 ```kotlin
 @Composable
@@ -107,8 +115,8 @@ fun NotesApp() {
 }
 ```
 
-If the app uses its own `NavHost`, install the graph’s destinations in it. Pass the same controller
-to the host and `koreDestinations`.
+If you use your own `NavHost`, call `koreDestinations` inside it to install the graph’s
+destinations. Pass the same controller to both.
 
 ```kotlin
 @Composable
@@ -128,13 +136,14 @@ fun NotesApp() {
 
 ## Connect two features
 
-To open a destination in another feature, declare its route in `navigation/routes` and register the
-composable in the feature that displays it. The source feature uses the shared route to issue the
-command. The app brings both modules together.
+To open a screen in another feature, share its route in `navigation/routes`. The feature that
+displays the screen registers the composable. The other feature only needs the shared route to
+navigate there. The app depends on both modules.
 
-If the features also share an operation, declare its interface in a `core` module. The feature that
-implements the operation registers the implementation in Koin and the consumer injects the interface.
-The routes module holds the types that identify destinations, graphs and navigation keys.
+Keep destination types, graphs and navigation keys in the routes module. If the features also
+share an infrastructure operation, put its interface in `core`. The provider registers its
+implementation in Koin and the consumer injects the interface. For business operations, share
+the contract from the owning feature’s domain layer.
 
 Continue with [Advanced navigation](/kore/guides/advanced-navigation/) or practice with the
 [Sync step](/kore/tutorial/08-signals/).

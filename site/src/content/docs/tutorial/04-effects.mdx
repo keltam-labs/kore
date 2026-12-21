@@ -1,6 +1,6 @@
 ---
 title: Effects
-description: Emit FocusDraft after adding a task and observe the delivery order.
+description: See when the view model emits FocusDraft as you add a task.
 ---
 
 import Checkpoint from '../../../components/Checkpoint.astro';
@@ -13,13 +13,15 @@ import TutorialDiff from '../../../components/TutorialDiff.astro';
 
 export const step = '04-effects';
 
-After adding a task, we want to return focus to the field. The ViewModel requests this with
-`FocusDraft` once the task is on the list. In the next step the window will handle the effect.
+After you add a task, the text field should regain focus so you can type the next title. The view model
+emits a one-off effect, `FocusDraft`. In this step, `OnUiEffect` consumes it without moving focus. In
+step 5, you’ll connect it to the field.
 
 ## Emit after saving
 
-`TasksEffect` declares the message the screen receives. The action sends it with `send()` when it accepts
-the title. The draft and list stay in the state so Compose can redraw them.
+`TasksEffect` defines `FocusDraft`. For a nonblank title, the `Add` action updates the list and clears
+the draft, then calls `TasksEffect.FocusDraft.send()`. The list and draft stay in state so Compose can
+display them again without repeating the focus request.
 
 <TutorialDiff step={step} file="app/src/main/kotlin/TasksViewModel.kt" context={2} />
 
@@ -27,7 +29,9 @@ The [MVI concepts guide](/kore/guides/concepts/) explains the role of effects.
 
 ## Try it
 
-Open `add` to see `FocusDraft` alongside the updated list.
+Compare `add` with `empty-add`. The first adds a task and emits `FocusDraft`. The second leaves the
+list unchanged and emits no effect. Select `second-add` to see what happens with another valid
+title.
 
 <MviTimeline step={step} />
 
@@ -38,7 +42,8 @@ Open `add` to see `FocusDraft` alongside the updated list.
 ## Checkpoint
 
 <Checkpoint command="./gradlew -p site/tutorial/04-effects -Pkore.ios=false :app:test">
-  The test submits two valid tasks and one empty entry and checks the effects after each dispatch.
+  The test dispatches `Add` three times. Each valid title produces one effect, and the empty draft
+  produces none.
 </Checkpoint>
 
 <Quiz

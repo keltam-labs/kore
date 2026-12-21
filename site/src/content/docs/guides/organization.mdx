@@ -37,20 +37,21 @@ Notes/
         └── fixture/
 ```
 
-Each multiplatform module declares its targets in its `build.gradle.kts`. `kore.json` stores the targets
-and Kore version that the CLI uses to generate modules. Gradle reads the Kore plugin and dependency
-versions from `gradle/libs.versions.toml`. The project pins the Gradle version in
+Each multiplatform module declares its targets in `build.gradle.kts`. The CLI reads the targets
+and Kore version from `kore.json` when generating modules. Gradle reads the plugin and dependency
+versions from `gradle/libs.versions.toml`. The wrapper pins the Gradle version in
 `gradle/wrapper/gradle-wrapper.properties`.
 
-`apps/main` brings the features together, starts Kore and hosts the `NavHost`. Each feature layer is
-a Gradle project. The optional `fixture` module shares model builders between `data` and `ui` tests.
-Keep `Params` and `Result` builders alongside the use case test in the `domain` module’s `commonTest`.
+`apps/main` brings the features together, starts Kore and calls `KoreNavHost(start = NotesRoute)`.
+Each feature layer has its own Gradle project. The CLI generates a `fixture` module for `notes`
+so `data` and `ui` tests can share model builders. Other features only need `fixture` if they share
+test data. Keep `Params` and `Result` builders next to the use case test in `domain/src/commonTest`.
 
 ## When to create a feature
 
-A feature groups an app capability with its own rules and contracts. If a screen or operation shares
-a feature’s vocabulary, data and rules, put it in a package in that feature. A cross-cutting capability
-with its own rules can also be a feature.
+Create a feature when a part of the app has its own rules and contracts, even if several other
+features use it. If a screen or operation shares an existing feature’s vocabulary, data and rules,
+put it in a package within that feature.
 
 | Component | Where it belongs | Reason |
 |---|---|---|
@@ -70,16 +71,17 @@ contracts in the domain layer of the feature that maintains them.
 | `data` | Implementations annotated with `@Repository`, such as `NotesRepositoryImpl`, which implements `NotesRepository` and can return `Output<T, E>`. Includes `@LocalDS` and `@RemoteDS` sources with matching suffixes, HTTP contracts, DTOs and mappers. A custom annotation with `@DataSource` ends in `DS` and its name is the suffix of the class it registers. |
 | `ui` | Compose screens, state, intent and effect contracts, ViewModels with `@KoreModel` and actions with `@Action`. Register the feature’s destinations here. |
 
-The domain layer uses `kore-annotations` and Koin registration. Keep Compose, lifecycle and HTTP clients
-in the layers that use them. See the naming rules in the [layers guide](/kore/guides/layers/).
+The Kore plugin adds `kore-annotations` and Koin to the domain layer for generated registrations.
+Keep Compose, Lifecycle and HTTP clients in the layers that use them. See the
+[layers guide](/kore/guides/layers/) for naming rules.
 
-The brand theme and shared components live in [`design`](/kore/guides/design-system/).
+Keep the app theme and shared components in a [`design`](/kore/guides/design-system/) module.
 
 ## Navigation
 
-Put typed, serializable route contracts in `navigation/routes`. The UI can use another feature’s route
-from that module. Each feature registers destinations in its own UI and the app connects the
-registrations to the `NavHost`.
+Declare typed, serializable routes in `navigation/routes` so one feature can open another’s
+screens. Register each destination in the feature’s `ui` module. The app loads the generated
+registry for `KoreNavHost`.
 
 ## Project dependencies
 
@@ -92,29 +94,29 @@ registrations to the `NavHost`.
 | `fixture` | Its own feature’s `domain`. |
 | `core` | Projects outside `features` and `design`. |
 | `navigation` | Projects outside `features`, including `design`. |
-| `app` | All layers. |
+| `app` | All layers except `fixture` in production. |
 
-Reserve `fixture` dependencies for test source sets. `koreCheckModules` checks dependencies when you
-run `check` and reports the project, configuration and target for each violation. The
-[plugin](/kore/reference/plugin/) lets you choose `Strict` (fails by default),
-`Warn` (warns) or `Off` (skips module validation).
+Use `fixture` dependencies only in test source sets. For modules with a known layer, `check` runs
+`koreCheckModules`. Each violation lists the source project, configuration and target in
+`build/reports/kore/modules.txt`. The [plugin](/kore/reference/plugin/) defaults to `Strict`, which
+fails the build on violations. Choose `Warn` to report warnings or `Off` to skip validation.
 
 ## Tests by level
 
 | Test | What it checks |
 |---|---|
-| ViewModel | In `commonTest`, use `kore-test` to connect the generated dispatch code, send the intent and check state and effects. Use real use cases and verify calls to repository mocks. |
-| Use case | In `domain/commonTest`, call `invoke` with an input and check the result and calls to the mocked repository. |
-| Mapper | In `data/commonTest`, transform a DTO without mocks and check the domain model. |
-| Repository | In `data/commonTest`, connect the real repository to mocked sources and check the result through its domain contract. |
-| Integration | In `data/commonTest`, test the real data layer from the repository (`<X>RepositoryIntegrationTest`) or, if there’s no repository, from the generated remote data source and its mapper (`<X>RemoteDSIntegrationTest`). Use `fakeHttpClient` to simulate the server and an in-memory database when applicable. |
+| ViewModel | In `ui/src/commonTest`, bind the generated dispatcher. Use `kore-test` to send the intent and check state and effects. Use real use cases and verify calls to repository mocks. |
+| Use case | In `domain/src/commonTest`, call `invoke` with an input and check the result and calls to the mocked repository. |
+| Mapper | In `data/src/commonTest`, transform a DTO without mocks and check the domain model. |
+| Repository | In `data/src/commonTest`, connect the real repository to mocked sources and check the result through its domain contract. |
+| Integration | In `data/src/commonTest`, test the real data layer from the repository (`<X>RepositoryIntegrationTest`) or, if there’s no repository, from the generated remote data source and its mapper (`<X>RemoteDSIntegrationTest`). Use `fakeHttpClient` to simulate the server and an in-memory database when applicable. |
 | DI | Load the scenario’s Koin modules and resolve the contracts, use cases or ViewModels that the generated registration connects. |
-| UI | In `ui/desktopTest`, `<X>ScreenTest` mounts the real screen and ViewModel with `runComposeUiTest`, Koin and Mokkery repositories. Keep `<X>Tags` alongside the screen. |
+| UI | In `ui/src/desktopTest`, `<X>ScreenTest` mounts the real screen and ViewModel with `runComposeUiTest`, Koin and repository mocks created with Mokkery. Keep `<X>Tags` alongside the screen. |
 | Android UI | In `apps/main/src/androidHostTest`, Robolectric checks the root, resources and configuration. |
 
 See [examples and commands for all three levels](/kore/guides/testing/).
 
-In `fixture`, write functions with default values to build models and override only the scenario data.
-Create mocks with Mokkery in the test. Write test names in English with backticks, ASCII characters
-and no underscores, for example
+In `fixture`, give model builders default values so each test only specifies what matters for
+that scenario. Create mocks with Mokkery in the test itself. Write test names in English inside
+backticks, using ASCII characters and no underscores. For example,
 `` `Given a draft when added then the note appears` ``.

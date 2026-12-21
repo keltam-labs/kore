@@ -1,6 +1,6 @@
 ---
 title: MVI architecture checked at compile time
-description: An MVI framework for Kotlin and Compose Multiplatform with code generation and compile-time rules for agents.
+description: An MVI framework for Kotlin and Compose Multiplatform that generates code and checks agents’ work at compile time.
 template: splash
 pagefind: false
 hero: {}
@@ -22,15 +22,15 @@ export const invalidUseCase = [
 
 <Section eyebrow="Validation" title="Enforce written rules in the build" id="validation">
 
-An `AGENTS.md` file guides the agent, but its instructions can get lost across changes and sessions.
-Kore checks the rule on every build. For example, a class with `@UseCase` must have the suffix `UC`.
+You can tell an agent how to name use cases in `AGENTS.md`. If the agent misses that instruction,
+Kore catches the mistake at compile time. For example, every class annotated with `@UseCase` must end in `UC`.
 
 <div class="portal-pair">
   <Code lang="kotlin" title="Input" code={invalidUseCase} />
   <Code lang="text" title="Diagnostic" code={'[Kore] @UseCase app.products.Read must be named <Base>UC'} wrap />
 </div>
 
-Rename the class to `ReadUC`. See [rule kore-e7c78b507995](/kore/reference/errors/#kore-e7c78b507995).
+Rename the class to `ReadUC`. See [rule kore-d0166](/kore/reference/errors/#kore-d0166).
 
 </Section>
 
@@ -38,13 +38,13 @@ Rename the class to `ReadUC`. See [rule kore-e7c78b507995](/kore/reference/error
 
 <CardGrid>
   <Card title="Code generation with KSP">
-    Declare intents, actions and contracts. The build generates the boilerplate and the IDE resolves it.
+    Define the screen contract and actions. KSP generates the code to dispatch intents and register the view model in Koin.
   </Card>
   <Card title="Compile-time rules">
-    The plugin and KSP check names, layer boundaries and contracts before you run the app.
+    The Gradle plugin and KSP check names, contracts and dependencies between layers.
   </Card>
   <Card title="CLI and MCP">
-    The CLI writes modules to their directories. The agent uses MCP to query the spec and project index.
+    The CLI creates and registers modules. Agents can query the Kore spec and project index over MCP.
   </Card>
 </CardGrid>
 
@@ -54,7 +54,7 @@ Rename the class to `ReadUC`. See [rule kore-e7c78b507995](/kore/reference/error
 
 <ol class="portal-flow" role="list">
   <li><strong>User</strong><p>Requests a profile feature.</p></li>
-  <li><strong>Agent</strong><p>Queries the project with MCP or uses the CLI directly.</p></li>
+  <li><strong>Agent</strong><p>Inspects the project over MCP or uses the CLI directly.</p></li>
   <li><strong>CLI</strong><p><code>kore new feature profile</code> creates and registers the modules.</p></li>
   <li><strong>Compiler</strong><p>Gradle and KSP check the structure and contracts.</p></li>
 </ol>
@@ -67,7 +67,7 @@ Rename the class to `ReadUC`. See [rule kore-e7c78b507995](/kore/reference/error
 
 <div class="portal-cta">
   <div>
-    <p>Set up private access first. The quickstart covers credentials and the MCP connection.</p>
+    <p>Follow the quickstart to set up private repository access, save your credentials and connect your agent over MCP.</p>
     <LinkButton href="/kore/quickstart/" icon="right-arrow">Go to the quickstart</LinkButton>
   </div>
   <Code lang="sh" title="Install the CLI" code="go install github.com/keltam-labs/kore/cli/cmd/kore@v0.2.0" wrap />

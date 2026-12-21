@@ -3,14 +3,15 @@
 [Español](style.es.md)
 
 These rules apply to Kore and the code the CLI generates. Spotless formats code with ktlint and
-`.editorconfig`. The compiler checks E3 in Kore. Rules marked "manual" require review.
+`.editorconfig`. The compiler checks E3. Each section identifies any checks you need to make by hand.
 
 ## Rules
 
 ### E1 · One named argument per line for two or more arguments
 
-Keep a single named argument on the same line as the call or annotation. For two or more arguments,
-put each on its own line and add a trailing comma. Adding an argument then only adds lines to the diff.
+Keep a single named argument on the same line as the call or annotation if it fits. If a call or
+annotation has two or more arguments and at least one is named, put each argument on its own line.
+Add a trailing comma so you can add another argument without changing the preceding line.
 
 ```kotlin
 copy(draft = intent.text)
@@ -34,7 +35,8 @@ join a trailing lambda if its only call spans multiple lines because of a named 
 is to `content` or its name starts with an uppercase letter, the formatter preserves the block even
 outside `@Composable` functions.
 
-The custom `kore:named-argument-wrapping` rule applies when at least one argument has a name.
+`kore:named-argument-wrapping` counts only arguments inside the parentheses. A trailing lambda
+outside them doesn’t count. See E12 for the exception for `Modifier` chains.
 
 ### E2 · One function parameter per line for two or more parameters
 
@@ -70,16 +72,19 @@ ScreenPreview(uiState = NotesUiState()) {
 ErrorNotice(message = "Could not delete the note").enable()
 ```
 
-This rule exempts trailing lambdas outside parentheses (`Column(…) { }`), arguments for a `vararg`
-parameter (`listOf("a", "b")`) and arguments Kotlin cannot name. These include Java functions,
-signatures without stable parameter names and calls to function values such as `onDelete(note)`.
-If a call uses a `vararg`, name the other arguments. The selected overload matters.
-For example, `listOf(element = 1)` takes an ordinary parameter and `listOf(1, 2)` takes a `vararg`.
-Name lambdas inside parentheses too.
+The following exceptions apply on all platforms.
 
-In common source sets (`commonMain`, `commonTest` and shared intermediate source sets), E3 and fix
-mode exempt calls to `expect` or `actual` declarations and to constructors and members of `expect`
-or `actual` classes. FIR identifies the module of the calling file. Names can vary across targets,
+- A trailing lambda sits outside the parentheses, as in `Column(…) { }`. Name lambdas inside parentheses.
+- The argument belongs to a `vararg` parameter, as in `listOf("a", "b")`. Name the other arguments.
+  Check which overload Kotlin selects. `listOf(element = 1)` takes an ordinary parameter,
+  while `listOf(1, 2)` takes a `vararg`.
+- Kotlin doesn’t allow named arguments. Examples include calls to Java methods, functions without
+  stable parameter names and function values such as `onDelete(note)`.
+
+Common source sets (`commonMain`, `commonTest` and shared intermediate source sets) have one more
+exception. Both the checker and the automatic fix skip calls to `expect` or `actual` declarations,
+including constructors and members of `expect` or `actual` classes. FIR uses the calling file’s
+module to decide whether this exception applies. Names can vary across targets,
 and an `actual typealias` can refer to Java on the JVM. For example, use `IllegalStateException("failed")`
 and `append(char)` on a `StringBuilder`. If a compiled library loses the `actual` marker, the checker
 recognizes the Java aliases in `platformAliases` by fully qualified name. E3 still applies in
@@ -87,7 +92,7 @@ platform source sets.
 
 The checker covers other standard library calls (`error(message = "…")`, `require(value = …)`),
 constructors, annotations (`@Description(value = "…")`), supertype arguments, `this(…)` and `super(…)`
-delegation and enum entries. The Kotlin 2.5.0 FIR checker uses the parameter K2 resolves.
+delegation and enum entries. The FIR checker uses the parameter that K2 resolves for each argument.
 Each violation fails compilation with an error like this one.
 
 ```text
@@ -106,20 +111,21 @@ controller.popBackStack(
 )
 ```
 
-With Kotlin 2.5.x, every JVM, KMP or Android module that applies `com.keltam.kore` enables E3 in
-production and test code. Declaring the plugin at the root with `apply false` or in `pluginManagement`
+With Kotlin 2.5.x, `com.keltam.kore` enables E3 by default in production and test code for JVM,
+KMP and Android modules. Declaring the plugin at the root with `apply false` or in `pluginManagement`
 only makes it available to modules. If AGP bundles an older Kotlin version, add
 `id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false` to the root `plugins` block.
 AGP then uses the Kotlin 2.5 plugin without applying the JVM plugin to the app.
 
-The checker skips sources under the module's `build/` directory, including KSP output.
+The checker skips sources in the module’s build directory, including KSP output.
 It checks packages named `build` under `src/`. Kotlin snippets inside strings do not count as calls
 in the module.
 
 The [FIR checker](../kore-gradle-plugin/kore-named-arguments) ships as
 `com.keltam.kore:kore-named-arguments`. It requires Kotlin 2.5.x. With other versions, Kore skips E3
-and warns once per build. An explicit migration request fails. To silence the warning or migrate in
-stages, use `kore { namedArguments = false }` in each remaining module. The formatter stays available.
+and warns once per build. Running `koreNameArguments` with an incompatible version fails.
+To silence the warning or fix one module at a time, use `kore { namedArguments = false }` in each remaining
+module. The formatter stays available.
 
 In this repository, libraries, the processor, fixtures and demo routes apply `NamedArgumentsPlugin`
 directly. The rest of the demo and the tutorial modules get E3 through the Kore plugin. The convention
@@ -139,17 +145,23 @@ the repository root. On macOS, leave iOS enabled to cover its sources.
 ./gradlew build spotlessCheck
 ```
 
-Use the full task path to migrate one module, for example `:kore:koreNameArguments`. Migration enables
-E3 in fix mode even if the DSL disables it. It compiles the available targets and tests, forces execution
-without reusing results and writes a fresh report to `build/kore/named-arguments.tsv` in each module.
-Other compilation errors still apply.
+Run `koreNameArguments` directly and spell out the task name. To fix one module, use its full
+task path, such as `:kore:koreNameArguments`. The task runs E3 in fix mode even if you’ve disabled
+it in the DSL. It compiles production and test sources for the available targets without reusing
+cached results. Each module gets a fresh report in `build/kore/named-arguments.tsv`.
+Other compilation errors can still stop the task.
 
-Each row contains a path, a UTF-16 offset and the text to insert (`name = `). The task collects the
-selected modules' reports before writing. It accepts only files in their source sets, including shared
-sources, and excludes every project's build directories. It removes duplicates and fails if two modules
-or targets propose different names at the same position. It inserts text from the end of each file and
-preserves the BOM and LF or CRLF line endings. Avoid editing sources during migration. Review the diff,
-remove the temporary opt-out and check that the project compiles.
+Each row lists a file path, an offset in UTF-16 code units and the text to insert (`name = `).
+Offsets exclude the byte order mark (BOM) and count each CRLF pair as one line break.
+
+The task checks all reports before editing any files. It accepts only `.kt` files in the selected
+modules’ source sets, including shared sources, and excludes every project’s build directories.
+It ignores duplicate edits and fails if two modules or targets propose different names at the same
+position. It also rejects files with mixed line endings or a modification time later than the report’s.
+
+Leave the sources untouched while the task runs. It inserts names from the end of each file backward
+and preserves the BOM and LF or CRLF line endings. Review the diff, reenable E3 if you disabled it
+and check that the project compiles.
 
 ### E5 · One constructor parameter per line
 
@@ -225,14 +237,15 @@ The compiler enforces this rule in published KMP modules. Review other modules m
 ### E4 · Sort imports and avoid fully qualified names in code
 
 Sort imports lexicographically in ASCII order. Uppercase letters come before lowercase letters.
-Place `java`, `javax` and `kotlin` last. Import each class and use its short name in code.
+Put the `java`, `javax` and `kotlin` groups last, in that order. Sort aliased imports by package.
+Import each class and use its short name in code.
 
 ktlint applies `import-ordering`. Check for fully qualified names manually.
 
 ### E11 · Import the screen contract with aliases
 
-The screen contract lives in `<X>Contract.kt`. It includes the classes that implement `UiState`,
-`UiIntent`, `UiEffect` and `UiSubstate`. The ViewModel and Screen import these classes using the Kore
+Define the screen contract in `<X>Contract.kt`. It includes the types that implement `UiState`,
+`UiIntent`, `UiEffect` and `UiSubstate`. The view model and screen import these types using the Kore
 interface names as aliases. This keeps names consistent across screens and avoids conflicts with
 Compose's `State` and Android's `Intent`. Use other aliases only to resolve name conflicts.
 
@@ -248,10 +261,12 @@ class NotesViewModel(…) : KoreViewModel<UiState, UiIntent, UiEffect>(…) {
 }
 ```
 
-If the screen omits a class, for example when it has no effects, import the Kore interface directly
-(`import com.keltam.kore.UiEffect`). The contract file imports the Kore interfaces without aliases.
+If the screen has no effects, use `import com.keltam.kore.UiEffect` without an alias. For intents, always
+declare a sealed type, even if it has no variants. The `UiIntent` marker interface itself isn’t
+sealed, so it can’t serve as the intent type of a `@KoreModel` view model. In the contract file,
+import Kore interfaces without aliases.
 
-Review this rule manually or use a custom rule.
+Check the aliases manually or write a custom rule. Kore’s formatter checks import order only.
 
 ### E12 · One call per line in `Modifier` chains
 
@@ -289,9 +304,9 @@ TextButton(onClick = { execUiIntent(intent = UiIntent.Reload) }) {
 }
 ```
 
-The `kore:composable-content-block` rule recognizes one or more calls to `content` or PascalCase
-names when they are the only statements in a trailing or named lambda inside a function with
-`@Composable`. It also handles nested lambdas. The naming convention can match a constructor.
+Inside an `@Composable` function, `kore:composable-content-block` checks trailing and named
+lambdas, including nested ones. It formats a lambda if every statement calls `content` or a name
+that starts with an uppercase letter. Constructor calls can match this pattern too.
 
 ### E14 · Pass named arguments in declaration order
 
@@ -303,15 +318,15 @@ Review this rule manually.
 
 ### E15 · Expression bodies only for Screen and Preview
 
-Use `fun <X>Screen() = Stateful<<X>ViewModel> { … }` for the Screen and
-`fun <X>ScreenPreview() = <Theme> { … }` for the Preview. Use block bodies for other composables.
+Write the screen as `fun <X>Screen() = Stateful<<X>ViewModel> { … }` and the preview as
+`fun <X>ScreenPreview() = <Theme> { … }`. Use block bodies for other composables.
 
 Review this rule manually.
 
 ### E16 · One screen per file
 
-Keep `<X>Screen`, `<X>ViewModel` and `<X>Contract` in separate files with matching names.
-Keep private screen composables in the Screen file.
+Use separate files for the screen (`<X>Screen.kt`), view model (`<X>ViewModel.kt`) and contract
+(`<X>Contract.kt`). Keep the screen’s private composables in `<X>Screen.kt`.
 
 Review this rule manually.
 
@@ -326,9 +341,9 @@ repository root.
 ./gradlew spotlessCheck                    # check the result without editing files
 ```
 
-The reference test formats the six Screen, ViewModel and contract files for Notes and NotesHelp in
-the desktop sample. It runs in memory with the repository's `.editorconfig`. All files must remain
-identical and produce no warnings.
+The reference test formats six files in memory using the repository’s `.editorconfig`. It checks
+the screen, view model and contract for both Notes and NotesHelp in the desktop sample. The formatter
+must leave all six files unchanged and report no warnings.
 
 Review the diff after formatting. Fix any remaining ktlint warnings manually, such as a long line
 that ktlint cannot split. The CI `build` job checks formatting before compiling Kore.
@@ -337,10 +352,11 @@ Spotless covers `.kt` and `.kts` files in the modules, included builds and tutor
 build directories, KSP output, generated copies for the site and the CLI and its templates.
 See the [version catalog](../gradle/libs.versions.toml) and [.editorconfig](../.editorconfig).
 
-In modules that apply `com.keltam.kore`, the `check` task and therefore `build` enforce Kore's Kotlin
-formatting by default, even if Spotless previously covered only formats such as Java or `misc`.
-To defer formatting, use `kore { formatting = false }`. This option preserves your formats and leaves
-E3 unchanged. To migrate, remove the option, run `./gradlew spotlessApply` and review the changes.
+By default, `com.keltam.kore` adds Kotlin formatting to Spotless if neither the module nor the root
+project defines a Kotlin format. This applies even if Spotless handles other formats such as Java
+or `misc`. Both `check` and `build` enforce formatting. To defer setup, use `kore { formatting = false }`.
+This preserves your formats and leaves E3 unchanged. To enable Kore formatting, remove the option,
+run `./gradlew spotlessApply` and review the changes.
 
 The Gradle plugin JAR includes the same `.editorconfig` for consumer projects. Kore passes the
 `[*.{kt,kts}]` section to ktlint for `src/**/*.kt` files. Repository-specific path exceptions stay
@@ -366,7 +382,7 @@ generate in `build/generated` because Gradle registers them as Kotlin sources.
   The rules ship as [com.keltam.kore:kore-ktlint-rules](../kore-gradle-plugin/kore-ktlint-rules).
   Gradle substitutes the local JAR for the Spotless dependency. You can work without publishing the
   JAR or installing ktlint.
-- **The compiler** checks E3 in the modules [listed above](#migrate-arguments-with-e3).
+- **The compiler** checks E3 in [modules that enable E3](#e3--always-use-named-arguments).
 - **Manual review** covers fully qualified names in E4, E9, E11 and E14 through E16. For E10, the
   compiler enforces explicit API mode in published KMP modules. Review the rest manually. For E6,
   also check annotations without arguments that ktlint allows beside the declaration. For E8, the

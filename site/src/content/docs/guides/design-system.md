@@ -5,14 +5,14 @@ description: Integrate your brand theme and components with Kore layers.
 
 Put the theme and shared components in `:core:design`. If you use another path, include the project
 in `settings.gradle.kts`, apply the Kore plugin and declare `kore { design() }` in the module.
-Kore discovers `design` modules when Gradle evaluates their projects. With configuration on demand,
-if Gradle can skip that project, specify its path in the root `gradle.properties` with
-`kore.designModules=:brand:theme`. Separate multiple paths with commas. The list also declares
-the `design` layer for the specified modules unless their scripts explicitly declare another layer.
+Kore discovers each `design` module when Gradle evaluates its project. If configuration on demand
+might skip a project, list it in the root `gradle.properties`, for example
+`kore.designModules=:brand:theme`. Separate paths with commas. Kore treats each listed module as
+`design` unless its build script explicitly declares another layer.
 
-The `ui`, `app` and `navigation` modules can depend on `design`. Among projects with a known layer,
-`design` can depend on `core` and other `design` modules. It also accepts projects without a layer,
-such as a BOM. The `domain`, `data`, `fixture` and `core` layers cannot depend on `design`.
+Modules in `ui`, `app` and `navigation` can depend on `design`. A `design` module can depend on
+`core`, other `design` modules and projects without a recognized layer, such as a BOM. Modules in
+`domain`, `data`, `fixture` and `core` cannot depend on `design`.
 
 - **Theme.** Store concrete values for colors, typography, shapes and opacity in `design`.
   Declare a `<Prefix>Theme(dark = …) { }` composable and an object of the same name that exposes
@@ -20,9 +20,10 @@ such as a BOM. The `domain`, `data`, `fixture` and `core` layers cannot depend o
   `ColorScheme`, `Typography` and `Shapes` so its components inherit the brand.
   Mark the composable with `@KoreTheme` from `com.keltam.kore`. The CLI requires the theme to live
   in a `design` module to avoid circular dependencies between the app and screens.
-  Use a public top-level function with no overloads in its package, receiver, type parameters or
-  context parameters. Its last parameter is `content: @Composable () -> Unit` and the others have
-  default values. Screens read the object.
+  Declare one `@KoreTheme` function in the project so the CLI can select it. KSP allows at most
+  one per module. Use a public top-level function with no overloads in its package. Omit the receiver,
+  type parameters and context parameters. End the parameter list with `content: @Composable () -> Unit`
+  and supply defaults for all preceding parameters. Screens read the roles from the theme object.
   `kore new screen` applies the theme in each new screen's preview. If the theme lives in another
   module, the command adds the dependency to the `ui` module's `commonMain`.
   `kore init` always generates the app root with `MaterialTheme`. To use your theme, add the design
@@ -35,13 +36,13 @@ such as a BOM. The `domain`, `data`, `fixture` and `core` layers cannot depend o
   `<status>Text` for status text with a minimum contrast ratio of 4.5:1, `<status>Container` for its
   subtle background and `on<Status>` for content on the fill. Use the corresponding `on…` role
   for all content on a fill.
-- **Typography, shapes and opacity.** Name Material and product roles.
-  You can adjust a role's weight. Define a named radius for each type of element. Use named
+- **Typography, shapes and opacity.** Give each Material and product-specific role a name.
+  Adjust font weight by role and define a named corner radius for each type of element. Use named
   opacity values, such as `Alpha.Disabled` and `Alpha.Hover`.
 - **Components.** Group the colors for all states in a `data class <Component>Colors` with
   `@Immutable`. Declare an `object <Component>Defaults` with a `fun colors(…): <Component>Colors`
   that reads from the theme. The component's `colors` parameter uses that function as its default.
-  Request variants with names such as `style`, `tone` or `selected`.
+  Expose variants through parameters such as `style`, `tone` or `selected`.
 - **Exceptions.** A map, barcode, drawing, user-selected color or monospaced ticket style can have
   its own values. Name the element and annotate the smallest scope with
   `@OutsideTheme(reason = "…")` to explain why it falls outside the theme.
@@ -132,10 +133,10 @@ private val barcodeInk = Color.Black
 
 ## What Kore checks
 
-In builds with `design`, Kore checks the sources KSP compiles. In multiplatform projects,
-the check covers only `commonMain` sources. It skips UI code in target-specific source sets,
-such as `androidMain` and `desktopMain`. In `ui` and `app`, the diagnostic gives the file and
-line for each use that should move to the theme.
+When the build includes a `design` module, Kore checks the source files KSP processes. In multiplatform
+projects, Kore checks only `commonMain` and skips platform-specific source sets such as `androidMain`
+and `desktopMain`. In `ui` and `app`, each diagnostic points to the file and line where you should
+replace a hardcoded value or direct Material reference with a theme role.
 
 | If Kore finds… | Use… |
 |---|---|
@@ -166,7 +167,7 @@ The theme can receive its general palette. For example, `DemoTheme` can accept `
 without the component color requirements. Review role selection, contrast and where the theme
 applies visually.
 
-Validation of the `@KoreTheme` signature is structural and independent of `designCheck`.
+KSP checks the signature of `@KoreTheme` regardless of the `designCheck` setting.
 
 The default setting is `kore { designCheck = KoreModuleCheck.Strict }`.
 `KoreModuleCheck.Warn` reports warnings and `KoreModuleCheck.Off` skips this validation in the

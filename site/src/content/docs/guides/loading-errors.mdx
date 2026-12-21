@@ -1,35 +1,60 @@
 ---
 title: Loading and errors
-description: Show progress, keep data during reloads and distinguish operational failures from uncaught errors.
+description: Show progress, keep data visible during reloads and handle failures inside and outside actions.
 ---
 
 ## Loading the screen
 
-`Initialization` and `Reload` call the same action. `isLoading` turns on the Compose indicator and
-`finally` turns it off when the request finishes. Loading runs inside the intent, so `awaitIdle()`
-waits for it to finish.
+In the desktop demo, `Initialization` and `Reload` both trigger `load()`. The screen observes
+`isLoading` to show a progress indicator. If two requests overlap, only the most recent one can
+update the notes or hide the indicator in `finally`. In tests, `awaitIdle(owner = viewModel)` waits for the load
+because it runs inside the intent’s coroutine.
 
-```kotlin
+The repository returns [`Output`](/kore/guides/result/). In the desktop demo, `NotesError` holds
+an optional `cause`. Handle both variants of `Output` and check that the
+coroutine is still active before applying the result. The demo treats a timeout as a load failure
+if the intent is still active and propagates cancellation of the intent itself.
+
+```kotlin title="NotesViewModel.kt"
+private var latestLoad = 0L
+
 @Action(NotesUiIntent.Initialization::class, NotesUiIntent.Reload::class)
 suspend fun load() {
-    isLoading = true
+    val loadId = ++latestLoad
     setUiState { copy(notes = notes.toLoadMoreOrLoading()) }
+    isLoading = true
     try {
         val loaded = repository.notes()
-        setUiState { copy(notes = successResource(data = loaded)) }
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (error: Exception) {
-        setUiState {
-            copy(
-                notes = errorResource(
+        currentCoroutineContext().ensureActive()
+        if (loadId == latestLoad) {
+            val loadedNotes = when (loaded) {
+                is Output.Success -> successResource(data = loaded.data)
+                is Output.Failure -> errorResource(
                     error = "Could not load notes",
-                    cause = error,
-                ),
-            )
+                    cause = loaded.error.cause,
+                )
+            }
+            setUiState { copy(notes = loadedNotes) }
+        }
+    } catch (e: Exception) {
+        if (e is CancellationException && e !is TimeoutCancellationException) {
+            throw e
+        }
+        currentCoroutineContext().ensureActive()
+        if (loadId == latestLoad) {
+            setUiState {
+                copy(
+                    notes = errorResource(
+                        error = "Could not load notes",
+                        cause = e,
+                    ),
+                )
+            }
         }
     } finally {
-        isLoading = false
+        if (loadId == latestLoad) {
+            isLoading = false
+        }
     }
 }
 ```
@@ -44,8 +69,9 @@ suspend fun load() {
 | `Success(data)` | Loaded data, including an empty list when applicable. |
 | `Error(data, error, cause)` | A failure message with optional previous data and cause. |
 
-`toLoadMoreOrLoading()` shows available data while loading. When the resource contains an
-error, show the message and offer a retry inside `Stateful`.
+`toLoadMoreOrLoading()` returns `LoadMore` when it can keep the existing data and `Loading`
+otherwise. To keep earlier pages visible if the next page fails, pass their data to `errorResource`
+with `data`. The example above omits it. Inside `Stateful`, show the error and offer a retry.
 
 ```kotlin
 val state by uiState()
@@ -63,8 +89,9 @@ if (failure != null) {
 
 ## Errors that escape the action
 
-Kore reports these errors to `UncaughtIntentErrors` and keeps handling intents. By default, it prints stack traces.
-`UncaughtIntentErrors.install { … }` installs a global receiver and `uninstall()` removes it.
-Intent cancellation propagates without a report.
+Kore sends uncaught action errors to `UncaughtIntentErrors` and continues processing intents.
+By default, it prints the stack trace. Use `UncaughtIntentErrors.install { … }` to register a global
+recorder and `UncaughtIntentErrors.uninstall()` to remove it. Kore propagates intent cancellation
+silently, but reports a `CancellationException` that escapes while the intent is still active.
 
-Read [Unit, UI and integration tests](/kore/guides/testing/) to verify failure and recovery.
+See [Unit, UI and integration tests](/kore/guides/testing/) to test a failed load and a successful retry.

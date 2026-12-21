@@ -1,8 +1,8 @@
 # Kore glossary
 
-Use these terms in messages, examples and documentation. Preserve API identifiers, serialized keys
-and values, error codes, tool names, diagnostic IDs and scenario IDs. Without `@SerialName`, a class's
-fully qualified name can be part of the protocol.
+Use these terms in messages, examples and documentation. When translating, keep API identifiers,
+serialized keys and values, error codes, tool names, diagnostic IDs and scenario IDs unchanged.
+For example, if you omit `@SerialName`, the protocol may use the class’s fully qualified name.
 
 ## Architecture and MVI
 
@@ -14,7 +14,7 @@ fully qualified name can be part of the protocol.
 | módulo de funcionalidad, feature | feature module |
 | caso de uso | use case |
 | repositorio | repository |
-| fuente de datos local, remota | local data source, remote data source |
+| fuente de datos local, fuente de datos remota | local data source, remote data source |
 | cliente HTTP | HTTP client |
 | mapeador de DTO | DTO mapper |
 | parámetros, resultado | parameters, result |
@@ -26,7 +26,7 @@ fully qualified name can be part of the protocol.
 | cola compartida | shared queue |
 | contrato de pantalla | screen contract |
 | pantalla | screen |
-| modelo de vista | view model (`ViewModel` in the API) |
+| ViewModel | ViewModel |
 | estado de la interfaz | UI state |
 | intent | intent |
 | acción | action |
@@ -111,24 +111,25 @@ See [Kotlin code style](style.md) for each rule and its exceptions.
 
 | Id | Spanish | English |
 |---|---|---|
-| E1 | Argumentos nombrados, uno por línea desde dos | One named argument per line for two or more arguments |
-| E2 | Parámetros de función, uno por línea desde dos | One function parameter per line for two or more parameters |
+| E1 | Si hay dos o más argumentos y al menos uno tiene nombre, escribe uno por línea | Put each argument on its own line if there are two or more and at least one is named |
+| E2 | Si la función tiene dos o más parámetros, escribe uno por línea | Put each parameter on its own line if the function has two or more |
 | E3 | Los argumentos siempre van nombrados | Always use named arguments |
 | E4 | Imports ordenados y sin nombres calificados | Sort imports and avoid fully qualified names in code |
-| E5 | Constructores de clase, siempre un parámetro por línea | One constructor parameter per line |
-| E6 | Anotaciones una por línea, antes de lo que anotan | One annotation per line before the annotated declaration |
+| E5 | Escribe un parámetro por línea en el constructor primario | Put each primary constructor parameter on its own line |
+| E6 | Escribe cada anotación en su propia línea antes de la declaración | One annotation per line before the annotated declaration |
 | E7 | Línea en blanco entre declaraciones de una clase | Blank line between class members |
-| E8 | Llaves siempre en un `if` que es sentencia | Always use braces for `if` statements |
-| E9 | Un `when` no va como argumento | Avoid `when` expressions as arguments |
+| E8 | Usa llaves cuando `if` funciona como sentencia | Always use braces for `if` statements |
+| E9 | Evita pasar un `when` como argumento | Avoid `when` expressions as arguments |
 | E10 | `public` y `: Unit` explícitos solo en los módulos KMP publicados | Explicit `public` and `: Unit` only in published KMP modules |
 | E11 | El contrato de la pantalla se importa con alias | Import the screen contract with aliases |
 | E12 | Cadenas de `Modifier`, una llamada por línea | One call per line in `Modifier` chains |
-| E13 | El contenido de un composable siempre en su propio bloque | Give composable content its own block |
+| E13 | Dale al contenido de cada composable su propio bloque | Give composable content its own block |
 | E14 | Los argumentos nombrados siguen el orden de la declaración | Pass named arguments in declaration order |
-| E15 | Cuerpo de expresión solo en la Screen y en la Preview | Expression bodies only for Screen and Preview |
+| E15 | Usa cuerpos de expresión solo en las funciones de pantalla y de vista previa | Expression bodies only for Screen and Preview |
 | E16 | Una pantalla por archivo | One screen per file |
 
 ## Data that stays in Spanish
 
-Keep the Spanish speech recognition word lists, Whisper tests for accented letters and ñ, historical
-CLI compatibility cases and the Spanish documentation. Agent chat defaults to `en` for voice input.
+Keep the speech recognition word lists and the Whisper tests for accented letters and ñ in Spanish.
+The same applies to Spanish CLI compatibility examples and Spanish documentation. Agent chat uses
+`AgentChatConfig.voiceLanguageTag` for voice input. Its default is `en`.

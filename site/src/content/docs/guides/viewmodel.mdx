@@ -1,15 +1,16 @@
 ---
 title: ViewModel and actions
-description: Declare the contract, connect intents to actions and control how a filter runs.
+description: Connect intents to actions and apply a filter when the user stops typing.
 ---
 
 ## Contract and dispatch
 
-`NotesViewModel` extends `KoreViewModel<NotesUiState, NotesUiIntent, NotesUiEffect>`. The constructor takes
-`SavedStateHandle`, the use case for adding a note and the repository. `defaultUiState` builds the initial state.
-With `@KoreModel`, Kore generates the Koin registration and connects the dispatcher when creating the ViewModel.
+`NotesViewModel` extends `KoreViewModel<NotesUiState, NotesUiIntent, NotesUiEffect>`. Its constructor
+takes a `SavedStateHandle`, the use case that adds a note and the repository. The `defaultUiState`
+lambda builds the initial state. With `@KoreModel`, Kore generates a Koin registration that
+connects the intent dispatcher when Koin creates the view model.
 
-`@Action` connects draft edits to a state update.
+Use `@Action` to specify which function handles draft edits.
 
 ```kotlin title="NotesViewModel.kt"
 @Action(NotesUiIntent.UpdateDraft::class)
@@ -18,11 +19,13 @@ fun updateDraft(intent: NotesUiIntent.UpdateDraft) {
 }
 ```
 
-Declare intents under a sealed root. Exactly one action covers each concrete intent, directly
-or through a sealed subtype that contains it. An `@Action` is a public member function without generics,
-an extension receiver or context parameters. It can suspend. It can take the intent or omit the parameter.
-If it handles several intents with one parameter, the parameter type must be a common supertype of those intents.
-`load()` handles both `Initialization` and `Reload` without a parameter.
+Declare a sealed intent hierarchy. Each concrete intent must reach exactly one action, either
+directly or through a sealed ancestor. Every action must handle at least one concrete intent.
+
+Annotate a public member function with `@Action`. It can be `suspend`, but it can’t declare type
+parameters, an extension receiver or context parameters. If the function takes an intent, its type must be
+non-nullable and accept every intent the action handles. You can omit it, as `load()` does for `Initialization`
+and `Reload`. An action can also take a `Navigator` as its last parameter.
 
 ## Reduce state and wait for the last gesture
 
@@ -39,15 +42,17 @@ fun updateFilter(intent: NotesUiIntent.UpdateFilter) {
 }
 ```
 
-These snippets belong in the body of `NotesViewModel`. Typing updates `filter` immediately. The
-`singleJobHandler()` extension creates a `SingleJobHandler` tied to `viewModelScope`. Each call cancels
-the previous job, even during its 350 ms delay. When the delay ends, the app updates `appliedFilter`
-and recalculates the list.
+Put both snippets inside `NotesViewModel`. Each edit updates `filter` immediately.
+`singleJobHandler()` creates a `SingleJobHandler` tied to `viewModelScope`. Each call to `applyFilter`
+cancels the previous job and starts a fresh 350 ms delay. Once you stop typing for that long,
+the handler trims the text and updates `appliedFilter`. The next read of `visibleNotes` uses that filter.
 
-`setUiState { }` takes the current state as its receiver and returns the next state. The reducer can run
-more than once. Keep it pure and make suspending calls beforehand. You can send intents from any
-thread with `execUiIntent`. State mutations and handler calls run on the ViewModel’s `main` dispatcher.
-Intents start in order and each runs in its own coroutine. If one action suspends, another can proceed.
-That’s why the demo clears the field after saving a note only if it still contains the submitted text.
+The reducer you pass to `setUiState { }` takes the current state as its receiver and returns the
+next state. Kore may run it more than once, so keep it pure. Finish any suspending calls first.
+
+You can call `execUiIntent` from any thread. Update state and call the handler on the view model’s
+`main` dispatcher. Intents start in order, each in its own coroutine. If a save suspends, the user
+can start typing another note. That’s why the demo clears the field after saving only if it still
+contains the submitted text.
 
 Connect the screen in [Compose](/kore/guides/compose/) or review the [processor rules](/kore/reference/errors/).

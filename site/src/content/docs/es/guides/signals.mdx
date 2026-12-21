@@ -1,21 +1,44 @@
 ---
 title: Señales entre pantallas
-description: 'Publica un aviso con AppSignal y conecta la reacción al ciclo de vida de un ViewModel.'
+description: Usa AppSignal para avisar a otras pantallas de un cambio mientras sus ViewModels sigan activos.
 ---
 
-«About» reinicia las notas. Si el ViewModel de Notas sigue escuchando, puede recargar en cuanto acaba el
-reinicio, aunque el usuario ya haya vuelto a la lista. Ambas pantallas conocen la clave `NOTES_CHANGED`
-de la demo, cuyo valor es `"notes.changed"`.
+Cuando restableces las notas desde «About», la demo de escritorio solo envía `NOTES_CHANGED`
+(`"notes.changed"`) si la operación tiene éxito. Si `NotesViewModel` sigue escuchando, recarga la
+lista aunque hayas vuelto a ella mientras se restablecían las notas.
+
+`AboutViewModel` ignora las pulsaciones repetidas durante la operación. Ejecuta el restablecimiento
+y el envío de la señal en `NonCancellable` para que salir de «About» no los interrumpa.
 
 ```kotlin title="AboutViewModel.kt"
+private var resetJob: Job? = null
+
 @Action(AboutUiIntent.ResetNotes::class)
-suspend fun resetNotes() {
-    status.reset()
-    AppSignal.send(key = NOTES_CHANGED)
+fun resetNotes() {
+    if (resetJob?.isActive == true) {
+        return
+    }
+    resetJob = viewModelScope.launch {
+        val result = withContext(context = NonCancellable) {
+            status.reset().also {
+                if (it is Output.Success) {
+                    AppSignal.send(key = NOTES_CHANGED)
+                }
+            }
+        }
+        when (result) {
+            is Output.Success -> AboutUiSubstate.ResetDone.enable(duration = 2.seconds)
+            is Output.Failure -> {
+                AboutUiSubstate.ResetFailed.enable(duration = 2.seconds)
+                return@launch
+            }
+        }
+        AboutUiIntent.Initialization.exec()
+    }
 }
 ```
 
-En `NotesViewModel`, la señal despacha el mismo intent que el botón de recarga.
+Al recibir la señal, `NotesViewModel` despacha el mismo intent que el botón de recarga.
 
 ```kotlin title="NotesViewModel.kt"
 init {
@@ -25,14 +48,16 @@ init {
 
 ## Entrega y ciclo de vida
 
-`AppSignal.send` difunde por clave a quienes estén suscritos en ese momento. Si nadie escucha, la señal se
-descarta. Cada oyente la procesa en orden, de a una. Los eventos pendientes pueden acumularse sin límite
-si el oyente es lento. El bus permite enviar desde cualquier hilo y `onSignal` ejecuta el callback en el
-`viewModelScope`, que cancela la escucha al limpiar el ViewModel.
+Puedes llamar a `AppSignal.send` desde cualquier hilo. Solo reciben la señal quienes estén suscritos
+a esa clave en ese momento. Si nadie escucha, Kore la descarta. Cada suscriptor procesa las señales
+una por una, en orden. Si tarda demasiado, las señales pendientes pueden acumularse sin límite.
 
-La suscripción empieza cuando arranca su corrutina. Si publicas antes, el oyente todavía puede perder esa
-señal. Para llevar datos, usa la sobrecarga de `send` que recibe `key` y `data`. Acuerda el tipo entre
-los extremos y recibe los datos con `onSignal<T>(key = key)`.
-Un error del listener, incluido un tipo incompatible, se reporta a `UncaughtIntentErrors` y la escucha sigue.
+`onSignal` ejecuta en `viewModelScope` la función que recibe la señal. La suscripción empieza
+cuando arranca la corrutina, así que puede perderse una señal que envíes justo después de llamar
+a `onSignal`. Al liberar el ViewModel, se cancela la suscripción.
 
-Para comprobar una reacción asíncrona, consulta [Pruebas unitarias, de UI y de integración](/kore/es/guides/testing/).
+Para enviar datos, llama a `send` con `key` y `data`. Usa el mismo tipo al recibirlos con
+`onSignal<T>(key = key)`. Si la función lanza una excepción, por ejemplo porque los tipos no
+coinciden, Kore informa del error a `UncaughtIntentErrors` y sigue escuchando.
+
+Para probar la respuesta a una señal, consulta [Pruebas unitarias, de UI y de integración](/kore/es/guides/testing/).

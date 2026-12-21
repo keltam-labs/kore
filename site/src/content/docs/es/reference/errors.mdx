@@ -1,17 +1,18 @@
 ---
 title: Errores del procesador
-description: 'Busca los mensajes de compilación de Kore y qué corregir en cada caso.'
+description: 'Busca un mensaje de compilación de Kore y consulta cómo corregir el problema.'
 ---
 
 import DiagnosticsExplorer from '../../../../components/DiagnosticsExplorer.astro';
 
-Kore antepone `[Kore]` a los diagnósticos. Los valores entre ángulos, como `<X>`, representan datos que el
-procesador incorpora al mensaje. Si KSP encuentra errores, los reporta y omite la generación.
+El procesador de Kore antepone `[Kore]` a los mensajes de error. En este catálogo, los marcadores
+entre signos de menor y mayor que, como `<X>`, representan valores de tu código. Si el procesador
+encuentra errores, los informa y omite la generación de código para ese módulo.
 
 El catálogo incluye los errores y avisos de [E3 y de compatibilidad de Kotlin](/kore/es/reference/plugin/#argumentos-nombrados-y-formato).
 
-Busca por anotación, por ejemplo `@QueueKey`, `@RemoteDS` o `@DtoMapper`, o pega una línea del build.
-KSP emite los mensajes en inglés. El buscador también reconoce los mensajes anteriores en español.
+Busca por anotación, por ejemplo `@QueueKey`, `@RemoteDS` o `@DtoMapper`, o pega una línea del registro de compilación.
+KSP emite los mensajes en inglés. El buscador también reconoce mensajes en español.
 
 En `@Single`, `@Factory`, `@HttpClientInstance` y `@Named`, un nombre formado solo por espacios produce
 un error de compilación. Para usar el registro sin nombre, omite `name` en el proveedor y `@Named`
@@ -26,42 +27,43 @@ Al construir el registro, Kore comprueba las claves declaradas directamente en l
 
 | Diagnóstico | Qué hacer |
 |---|---|
-| Falta la implementación de Shell o transición, o una ruta o grafo requiere un guard sin implementación. | Incluye en la app el módulo que registra la clave con `@KoreShell`, `@KoreTransition` o `@KoreGuard`. |
-| Hay implementaciones duplicadas de Shell, transición o guard. | Conserva una implementación por clave. Las claves de transición incorporadas ya tienen implementación. |
+| Falta la implementación de una shell, de una transición o de un guard que exige una ruta o un grafo. | Incluye en la app el módulo que registra la clave con `@KoreShell`, `@KoreTransition` o `@KoreGuard`. |
+| Hay implementaciones duplicadas de shell, transición o guard. | Conserva una implementación por clave. Kore incluye las implementaciones de las transiciones integradas. |
 | Hay rutas o nombres seriales de ruta duplicados. | Registra cada clase de ruta una vez y usa un nombre serial único para cada una. |
-| El destino inicial no pertenece al host. | Usa un destino registrado cuyo grafo apunte al host y que esté en la selección de `graphs`, si se indica. |
-| Ya hay un controlador montado para el host en este ámbito. | Asigna claves distintas a los hosts hermanos o sepáralos en ámbitos. |
+| El destino inicial no pertenece al host. | Elige un destino registrado cuyo grafo apunte al host. Si defines `graphs`, incluye ese grafo. |
+| El host tiene un controlador activo en este ámbito. | Asigna claves distintas a los hosts hermanos o sepáralos en ámbitos. |
 
-Si el guard del destino inicial lanza una excepción, Kore la reporta a
-`UncaughtIntentErrors` y monta el inicio solicitado. Los ciclos de redirects y los redirects
-que exceden el límite también se reportan como fallos.
+Si un guard lanza una excepción durante el arranque, Kore la comunica a `UncaughtIntentErrors`
+y abre el destino inicial que pediste. Si la excepción es `CancellationException`, Kore la propaga
+a quien hizo la llamada. También informa de ciclos de redirección, redirecciones a destinos sin
+registrar y cadenas que recorren más de 32 rutas, incluida la inicial.
 
 Si una acción usa una ruta o un tipo de resultado fuera de su contrato, `Navigator` lanza
 `UndeclaredNavigationException` e identifica la acción y el parámetro de la anotación.
 
 ## Plugin de Gradle
 
-| Mensaje | Qué hacer |
+| Mensaje o fragmento | Qué hacer |
 |---|---|
-| Kore (`<project>`) requires Gradle 9.6.0 or later. | Actualizar el wrapper. |
-| Kore (`<project>`): the application plugin does not match layer `<layer>`. Declare `kore { app() }` or move the module to `:apps:<name>`. | Declarar `app()` o usar la ruta de una app. |
-| Kore (`<project>`): feature(...) requires layer(...) if the path does not identify a layer. | Declarar `layer(...)` o usar una ruta reconocida. |
-| Kore (`<project>`): the design system requires KSP. Apply the com.google.devtools.ksp plugin. | Dejar KSP disponible para el launcher Android. |
-| The Kore feature name cannot be blank. | Pasar un nombre a `feature(...)`. |
+| Kore (`<project>`) requires Gradle 9.6.0 or later. | Actualiza el wrapper de Gradle. |
+| Kore (`<project>`): the application plugin does not match layer `<layer>`. Declare `kore { app() }` or move the module to `:apps:<name>`. | Declara `app()` o usa la ruta de una app. |
+| Kore (`<project>`): feature(...) requires layer(...) if the path does not identify a layer. | Declara `layer(...)` o usa una ruta reconocida. Este aviso indica que Kore omite la comprobación de módulos en ese proyecto. |
+| Kore (`<project>`): the design system requires KSP. Apply the com.google.devtools.ksp plugin. | Aplica KSP en el módulo de inicio de Android. |
+| The Kore feature name cannot be blank. | Pasa un nombre a `feature(...)`. |
 
 Los diagnósticos de `koreCheckModules` comienzan con `Kore (<project>): <configuration> → <dependency>.`
 y añaden una regla y su corrección.
 
 | Regla | Qué hacer |
 |---|---|
-| fixture is only allowed in test configurations. | Mover la dependencia a un source set de test. |
-| core cannot depend on feature modules. / navigation cannot depend on feature modules. | Mover el contrato compartido a `core`. |
-| fixture can only depend on its own feature's domain. | Usar el contrato de su propio `domain`. |
-| A feature cannot depend on ui or data from another feature. | Depender de su `domain`. |
-| domain can only depend on the domain of other features. | Extraer el contrato a un `domain`. |
-| data can only depend on domain and core. | Usar un contrato en `domain` o un módulo de `core`. |
-| ui can only depend on domain, core, navigation and design. | Declarar el contrato en `domain` y conectarlo en `app`. |
-| design can only depend on core and design. | Mover el contrato a `core` o declarar la capa del destino. |
-| `<layer>` cannot depend on design. | Usar `design` desde `ui`, `app` o `navigation`. |
+| fixture is only allowed in test configurations. | Mueve la dependencia a un conjunto de fuentes de prueba. |
+| core cannot depend on feature modules. / navigation cannot depend on feature modules. | Mueve el contrato compartido a `core`. |
+| fixture can only depend on its own feature's domain. | Usa el contrato de `domain` de la misma feature. |
+| A feature cannot depend on ui or data from another feature. | Usa el módulo `domain` de la otra feature como dependencia. |
+| domain can only depend on the domain of other features. | Extrae el contrato a un módulo `domain`. |
+| data can only depend on domain and core. | Usa un contrato en `domain` o un módulo de `core`. |
+| ui can only depend on domain, core, navigation and design. | Declara el contrato en `domain` y conéctalo en `app`. |
+| design can only depend on core and design. | Mueve el contrato a `core` o declara la capa del módulo de destino. |
+| `<layer>` cannot depend on design. | Usa `design` desde `ui`, `app` o `navigation`. |
 
 Consulta el [grafo de capas](/kore/es/guides/organization/#dependencias-de-proyecto).

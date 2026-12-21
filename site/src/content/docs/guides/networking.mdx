@@ -9,10 +9,11 @@ serialization plugin wherever you declare DTOs with `@Serializable`.
 
 ## HTTP clients and contracts
 
-`@HttpClientInstance` registers a top-level function that returns `HttpClient`.
-Without a name, Koin uses the default client. With `@HttpClientInstance(name = "status")`, Koin uses
-`named(name = "status")` and the interface requests it with `@RemoteDS(client = "status")`. The app checks
-that each interface finds its client among loaded modules and each registration is unique.
+Annotate a top-level function that returns `HttpClient` with `@HttpClientInstance` to register
+the default client in Koin. To register a named client, use `@HttpClientInstance(name = "status")`.
+Kore uses the Koin qualifier `named(name = "status")`. Select that client with `@RemoteDS(client = "status")`.
+When compiling the app, Kore checks that each requested client exists and that registrations are unique
+across the modules the app loads.
 
 ```kotlin
 @HttpClientInstance
@@ -22,11 +23,13 @@ fun notesClient(): HttpClient = HttpClient {
 }
 ```
 
-Declare abstract `suspend` functions that return `NetworkOutput<T>` or
-`Output<T, NetworkError>`. The result must be non-nullable. Each function has an HTTP method.
-Paths are relative to the base URL and parameters use the annotations in the
-[reference](/kore/reference/annotations/#networking). Kore generates `NotesRemoteDSImpl` and
-registers a `NotesRemoteDS` factory in Koin.
+Name the interface `<Base>RemoteDS`. Declare abstract `suspend` functions that return
+`NetworkOutput<T>` or `Output<T, NetworkError>`. The wrapper must be non-nullable, but `T` can be
+nullable. Give each function exactly one HTTP method annotation and each parameter exactly one
+[HTTP parameter annotation](/kore/reference/annotations/#networking). Write paths relative to the base
+URL without a leading slash. For a dynamic URL, leave the path empty and use `@Url`.
+
+For this interface, Kore generates `NotesRemoteDSImpl` and registers a `NotesRemoteDS` factory in Koin.
 
 ```kotlin
 @RemoteDS
@@ -101,15 +104,15 @@ produces `Success`. Errors produce `Failure`.
 | `NetworkError.Serialization` | Cause of a decoding or DTO mapper failure. |
 | `NetworkError.Unexpected` | Another exception. |
 
-Cancellation propagates. If the chain of causes contains an `Error`, the original exception
-propagates, even on transport or serialization failures. On Web, Kore treats a wrapped
-`fetch` rejection as a connectivity failure.
-Translate the error with `mapFailure` in the repository or register a `NetworkErrorMapper`
-in Koin to transform each failure from the generated source. If that mapper throws an exception,
-it propagates.
+Kore propagates cancellation. If the chain of causes contains an `Error`, Kore rethrows the original
+exception, even for transport or serialization failures. The Web engine’s wrapper for a rejected
+`fetch` is an exception to this rule. Kore treats it as a connectivity failure.
 
-For manual calls, use `safeApiCall` and validate the response with `requireSuccess()`
-before decoding, even with `expectSuccess = false`.
+Use `mapFailure` in the repository to translate errors, or register a `NetworkErrorMapper` in Koin.
+The generated data source calls that mapper once per failure. Exceptions from the mapper propagate.
+
+For manual calls, use `safeApiCall` and check the status with `requireSuccess()` before decoding
+the response. With `expectSuccess = false`, Ktor can return a non-2xx response without throwing.
 
 ```kotlin
 suspend fun notes(client: HttpClient): NetworkOutput<List<NoteDto>> = safeApiCall {
@@ -121,7 +124,7 @@ suspend fun notes(client: HttpClient): NetworkOutput<List<NoteDto>> = safeApiCal
 
 Enable `testing()` and use `fakeHttpClient` from `kore-test`. The client configures JSON and
 handles the request without network access. Pass it to the generated implementation from tests
-in the same module. The second argument takes the optional error mapper.
+in the same module. Pass the error mapper as the second argument, or pass `null`.
 
 ```kotlin
 @Test

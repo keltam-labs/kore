@@ -1,6 +1,6 @@
 ---
 title: Pruebas
-description: Prueba efectos y temporizadores con tiempo virtual y comprueba la navegación en Compose.
+description: Usa un reloj virtual para probar efectos y temporizadores, y verifica la navegación en Compose.
 ---
 
 import Checkpoint from '../../../../components/Checkpoint.astro';
@@ -13,31 +13,40 @@ import TutorialCode from '../../../../components/TutorialCode.astro';
 
 export const step = '09-tests';
 
-Prueba el efecto de foco y el tiempo de vida del snackbar.
+Verifica que al agregar una tarea el ViewModel emita `FocusDraft` y que el subestado `Notice`
+siga activo durante tres segundos de tiempo virtual.
 
 ## Controla el reloj
 
-`runKoreTest` instala un dispatcher de prueba. El test conecta el despacho generado,
-envía los intents y observa `FocusDraft` y `Notice`.
+`runKoreTest` configura un dispatcher de prueba para Kore. Crea `TasksViewModel` dentro del bloque
+para que use el reloj de la prueba. Como `SnackbarTest` crea el ViewModel directamente, llama
+a `bindKoreIntents` para conectarlo con la función que genera Kore, `dispatchTasksViewModelIntent`.
+
+Llama a `collectUiEffects` para empezar a registrar los efectos antes de despachar los intents.
+Después de despachar `Add`, busca `FocusDraft` entre los efectos y consulta el subestado `Notice`
+con `getUiSubstate`.
 
 <TutorialCode step={step} file="app/src/test/kotlin/SnackbarTest.kt" lines={[19, 56]} />
 
-`advanceTimeBy` mueve el reloj virtual. A los 2 999 ms el aviso sigue abierto.
-`runCurrent()` ejecuta el vencimiento al llegar a los 3 000 ms.
+Con `advanceTimeBy` adelantas el reloj virtual. A los 2999 ms, `Notice` sigue activo. Avanza un
+milisegundo más y llama a `runCurrent()` para ejecutar la tarea que cierra el aviso justo a los 3000 ms.
 
-La prueba del escenario de señales también recoge las órdenes del ViewModel.
-`assertNavigated(route = RefreshRoute)` comprueba la apertura y `assertBack()` comprueba la vuelta.
-Consulta [Pruebas unitarias, de UI y de integración](/kore/es/guides/testing/#navegación).
+La prueba de señales recoge las órdenes de navegación de ambos ViewModels. Con
+`assertNavigated(route = RefreshRoute)` comprueba que `TasksViewModel` pidió abrir Sincronización y
+con `assertBack()`, que `RefreshViewModel` pidió volver. La prueba de Compose de la siguiente
+sección comprueba qué aparece en pantalla. Consulta [Pruebas unitarias, de UI y de
+integración](/kore/es/guides/testing/#navegación).
 
-Este ViewModel guarda las tareas en su estado. En [Capas](/kore/es/tutorial/10-layers/) aparece
-la interfaz del repositorio y el test usa Mokkery para controlar sus respuestas. El ViewModel
-y el caso de uso siguen siendo reales.
+En este paso, `TasksViewModel` guarda las tareas en su estado. En [Capas](/kore/es/tutorial/10-layers/)
+definirás la interfaz del repositorio y usarás Mokkery para controlar sus respuestas. Así podrás probar
+el ViewModel y el caso de uso reales.
 
 ## Comprueba el destino visible
 
-`TasksScreenTest` monta la app con el registro generado. El botón lleva el tag `tasks.refresh`,
-definido en `TasksTags` junto a la pantalla. Tras el clic, el test espera al destino y comprueba su texto.
-`@AfterTest` cierra Koin.
+`TasksScreenTest` inicia Kore y muestra `TasksApp` con el registro generado. Busca el botón «Open sync»
+por la etiqueta `tasks.refresh` que define `TasksTags` en el archivo de la pantalla. Tras pulsar el
+botón, espera a que aparezca «Reload tasks» y verifica que esté visible. Al terminar, la función con
+`@AfterTest` llama a `stopKoin()`.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksApp.kt" excerpt={{ from: '@Composable', through: '}' }} />
 
@@ -49,7 +58,8 @@ definido en `TasksTags` junto a la pantalla. Tras el clic, el test espera al des
 
 ## Pruébalo
 
-Compara `add`, `notice-pending` y `notice-expires`. En los dos últimos eventos el reloj avanza sin enviar otro intent.
+Compara `add`, `notice-pending` y `notice-expires`. En los dos últimos eventos, la prueba adelanta el
+reloj sin enviar otro intent.
 
 <MviTimeline step={step} />
 
@@ -60,7 +70,8 @@ Compara `add`, `notice-pending` y `notice-expires`. En los dos últimos eventos 
 ## Punto de control
 
 <Checkpoint command="./gradlew -p site/tutorial/09-tests -Pkore.ios=false :app:test">
-  La prueba comprueba el efecto de foco, el aviso antes del plazo y su cierre justo al vencer. La prueba de UI abre la sincronización.
+  `SnackbarTest` verifica el efecto de foco y comprueba que el aviso siga activo a los 2999 ms y
+  desaparezca a los 3000 ms. `TasksScreenTest` abre Sincronización y verifica que se vea «Reload tasks».
 </Checkpoint>
 
 <Quiz

@@ -1,20 +1,23 @@
 ---
 title: Archivos generados
-description: 'Identifica el dispatcher, el módulo de Koin y los archivos de entrada por nombre y paquete.'
+description: 'Localiza por nombre y paquete el código de despacho de intents, los módulos de Koin y los puntos de entrada.'
 ---
 
-El comentario inicial identifica si el archivo lo generó el procesador KSP o el plugin de Gradle.
+El primer comentario de cada archivo indica qué herramienta lo generó, `kore-compiler` (KSP) o
+`kore-gradle-plugin`. Las filas de la app suponen que usas el descubrimiento de módulos sin declarar
+un punto de entrada `@Kore`.
 
 | Archivo | Qué declara | Paquete y visibilidad |
 |---|---|---|
 | `NotesViewModelDispatch.kt` | Despacho de intents para `NotesViewModel`. | En el paquete del ViewModel, `internal`. |
-| `NotesRepositoryQueued.kt` | Envoltorio que ordena las llamadas en cola. | En el paquete de la implementación del repositorio, `internal`. |
+| `NotesRepositoryQueued.kt` | Envoltorio que ejecuta en serie las llamadas con la misma clave de cola. Kore solo lo genera si al menos un método necesita una cola. | En el paquete de la implementación del repositorio, `internal`. |
 | `<Base>RemoteDSImpl.kt` | Implementación de `@RemoteDS`. | En el paquete de la interfaz, `internal`. |
-| `KoreModules.kt`, en la app | `val koreModules: List<Module>`: primero el módulo de la app y luego los descubiertos, ordenados por id. Con KSP configurado a mano y `kore.start` omitido o en `true`, también declara las dos sobrecargas de `startKore`. | Público, en `kore.package`. |
+| `KoreModules.kt`, en la app | `val koreModules: List<Module>` contiene primero el módulo de la app y luego los que Kore descubre, ordenados por identificador. Si configuras KSP a mano y omites `kore.start` o le asignas `true`, el archivo también declara las dos sobrecargas de `startKore`. | Público, en `kore.package`. |
 | `KoreStart.kt`, en la app con el plugin | `startKore()` y `startKore(config: KoinAppDeclaration)`, que devuelven `KoinApplication`. | Público, en el paquete configurado en Gradle. |
 
-El despacho generado para cada `@KoreModel` y la implementación remota se pueden llamar desde los tests
-del mismo módulo.
+En las pruebas del mismo módulo puedes llamar a la función que despacha los intents de cada
+`@KoreModel` e instanciar la implementación remota. Llama a la función desde una corrutina, ya que
+es `suspend`.
 
 ```kotlin
 dispatchNotesViewModelIntent(
@@ -30,29 +33,29 @@ val remote = NotesRemoteDSImpl(
 En una interfaz remota anidada, Kore une los nombres con guiones bajos, como `Outer_NotesRemoteDSImpl`.
 
 La tarea `generateKoreStart` del plugin escribe `build/generated/kore/start/kotlin/<paquete>/KoreStart.kt`.
-En Java y en Swift con un framework Kotlin/Native
-importado mediante Objective-C, llama a `KoreStartKt.startKore()`. Con KSP configurado a mano, las funciones
-generadas se declaran en `KoreModulesKt`.
+Desde Java, llama a `KoreStartKt.startKore()`. Usa la misma llamada desde Swift si importas el
+framework de Kotlin/Native por medio de Objective-C. Si configuras KSP a mano, encontrarás estas
+funciones en `KoreModulesKt`.
 
 `startKore { … }` aplica la configuración de Koin (logger, `allowOverride`, `androidContext` y propiedades)
-antes de cargar `koreModules`. Los módulos adicionales del bloque también se cargan primero. Si un módulo
-adicional y Kore registran la misma clave, gana la definición de Kore con la política predeterminada y el
-arranque falla con `allowOverride(override = false)`. Para reemplazar una definición de Kore, llama a
-`loadKoinModules(…)` después de `startKore()` o arranca manualmente con `startKoin` y carga el reemplazo al final.
+antes de cargar `koreModules`. Koin también carga primero los módulos que agregues al bloque.
+Si uno de esos módulos y Kore registran la misma clave, por defecto prevalece la definición de Kore.
+Con `allowOverride(override = false)`, el arranque falla. Para sustituir una definición, llama a
+`loadKoinModules(…)` después de `startKore()` o inicia Koin con `startKoin` y carga el reemplazo al final.
 
 ## Fábricas de Koin
 
-Koin puede resolver instancias de los casos de uso, repositorios y fuentes de datos registrados como fábricas.
-Para una interfaz `@RemoteDS`, pide la interfaz, por ejemplo `get<NotesRemoteDS>()`. Consulta
+Koin crea una instancia cada vez que pides un caso de uso, un repositorio o una fuente de datos
+que registraste como fábrica. Si anotaste una interfaz con `@RemoteDS`, usa el tipo de la interfaz,
+por ejemplo `get<NotesRemoteDS>()`. Consulta
 [Capas](/kore/es/guides/layers/) y [Red](/kore/es/guides/networking/).
 
 ## Registro de destinos
 
 Con `kore-navigation` en el classpath, KSP genera las entradas para los composables
 `@KoreScreen` del módulo. Cada entrada enlaza la ruta, el grafo y el tipo de destino con el
-composable y su ViewModel. El registro incluye los enlaces de Shells, transiciones y guards.
+composable y su ViewModel. El registro incluye las asociaciones de shells, transiciones y guards.
 
-La app reúne los destinos de sus dependencias transitivas.
-`KoreModules.kt` de la app expone `koreDestinationRegistry`. Con `startKore()`, Koin carga el
-registro que consume `KoreNavHost`. Un host propio también puede usarlo con
-`koreDestinations`. Consulta [Navegación](/kore/es/guides/navigation/).
+La app reúne sus destinos y los de sus dependencias transitivas en `koreDestinationRegistry`,
+que declara en `KoreModules.kt`. Cuando llamas a `startKore()`, Koin carga el registro que usa
+`KoreNavHost`. Si creas tu propio host, puedes usar el mismo registro con `koreDestinations`. Consulta [Navegación](/kore/es/guides/navigation/).

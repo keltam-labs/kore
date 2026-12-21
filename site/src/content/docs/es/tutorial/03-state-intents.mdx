@@ -1,6 +1,6 @@
 ---
 title: Estado e intents
-description: Edita el borrador y agrega tareas con dos intents.
+description: Usa un intent para actualizar el borrador y otro para agregar la tarea.
 ---
 
 import TutorialCode from '../../../../components/TutorialCode.astro';
@@ -13,24 +13,31 @@ import MviTimeline from '../../../../components/MviTimeline.astro';
 
 export const step = '03-state-intents';
 
-`Draft(title = title)` lleva el texto del campo al estado y `Add` agrega la tarea.
+En el campo de texto, `onValueChange` envía `TasksIntent.Draft(title = it)` cada vez que escribes.
+Al pulsar «Add», la pantalla envía `Add` sin el título porque la acción lo lee del estado.
 
 ## Actualiza el estado
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[16, 30]} />
 
-`Draft` actualiza `TasksState.draft`.
+La acción de `Draft` copia el texto en `TasksState.draft` sin modificar la lista.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[62, 65]} />
 
-En `Add`, la lista y el borrador cambian juntos. La tarea ya tiene un identificador al entrar
-en `setUiState`, cuyo reductor debe ser puro porque puede volver a ejecutarse.
+La acción de `Add` quita los espacios al inicio y al final del título. Si queda vacío, la acción
+termina sin modificar el borrador. Si el título es válido, asigna un identificador a la tarea y
+llama una sola vez a `setUiState` para agregarla a la lista y vaciar el borrador.
+
+El reductor de `setUiState` debe ser puro porque Kore puede volver a ejecutarlo si el estado cambia al
+mismo tiempo. Al incrementar `nextId` fuera del reductor, evitas consumir varios identificadores para
+una misma tarea.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[71, 80]} />
 
 ## Pruébalo
 
-Abre `draft` para ver el texto nuevo con la lista intacta. En `add` aparece la tercera tarea y se vacía el borrador.
+Selecciona `draft` para ver cómo cambia el texto sin que cambie la lista. En `add` verás la tercera
+tarea y el borrador vacío.
 
 <MviTimeline step={step} />
 
@@ -41,7 +48,8 @@ Abre `draft` para ver el texto nuevo con la lista intacta. En `add` aparece la t
 ## Punto de control
 
 <Checkpoint command="./gradlew -p site/tutorial/03-state-intents -Pkore.ios=false :app:test">
-  La prueba comprueba que escribir conserva la lista y que agregar guarda una tarea y limpia el borrador.
+  La prueba verifica que la lista se mantiene intacta mientras escribes y que `Add` agrega la tarea y
+  vacía el borrador.
 </Checkpoint>
 
 <Quiz

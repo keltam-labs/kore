@@ -5,19 +5,24 @@ description: 'Consulta el inventario que genera Kore y los esquemas de entrada d
 
 ## Qué describe
 
-Usa `@Description(value = "…")` en la clase de la ruta para describir la pantalla y en cada clase
-concreta de intent para describir lo que pide. El texto se publica en `description` y en el
-`inputSchema` correspondiente. La misma anotación documenta propiedades y objetos anidados.
-El ViewModel usa la primera descripción no vacía en orden por nombre calificado de ruta.
-Sin descripción, `screens[].description` y `viewModels[].description` valen `""`.
+Describe la pantalla con `@Description(value = "…")` en la clase de la ruta. En cada variante
+concreta de un intent, usa la misma anotación para explicar qué hace. Kore incluye el texto en
+`description` y en el `inputSchema` correspondiente. También puedes describir propiedades y objetos anidados.
 
-KSP genera un spec por módulo. La app reúne los specs descubiertos, incluidos los módulos
-indirectos, y expone `koreSpec` y `koreSpecToJson()` en su paquete. Ambos devuelven el mismo JSON.
-El Kore spec usa `schemaVersion: 4`. La CLI también lee v2 y v3. Al migrar esas versiones, descarta
-`action.description` y conserva la descripción del intent. En v2 también cambia `ktorfit` por `client`.
+Si varias pantallas comparten un ViewModel, Kore ordena las rutas por nombre calificado y toma
+la primera descripción de pantalla que no esté vacía. Si una pantalla no tiene descripción,
+`screens[].description` vale `""`. Si ninguna la tiene, `viewModels[].description` también vale `""`.
 
-La raíz contiene `schemaVersion` y `modules`. Cada módulo identifica sus ViewModels, casos de uso,
-repositorios, fuentes de datos, APIs y substates.
+KSP genera una especificación por módulo. La app combina la suya con las de los módulos que carga,
+incluidas las dependencias transitivas. En el paquete de la app, la propiedad `koreSpec` y la función
+`koreSpecToJson()` devuelven la misma cadena JSON.
+
+El objeto raíz contiene `schemaVersion` (4) y `modules`. Cada módulo enumera sus ViewModels, casos de uso,
+repositorios, fuentes de datos, API y subestados. Cada ViewModel también enumera los subestados
+que declara en su interior.
+
+La CLI también lee las versiones 2 y 3. En ambas, ignora `action.description` y conserva la descripción
+del intent. En la versión 2, usa el valor de `ktorfit` si falta `client`.
 
 ## Fuentes remotas
 
@@ -28,33 +33,35 @@ omite la propiedad `client`. Si usa un cliente con nombre, `client` contiene ese
 
 | Campo en un módulo | Contenido |
 |---|---|
-| `screens` | Destinos con `route.name` (nombre calificado), `route.type` (nombre serial), `graph`, `kind`, `description`, `viewModel` e `inputSchema` para sus argumentos. Si declara un patrón, incluye `deepLink`. |
-| `graphs` | Grafos con `name`, `host`, `guards` y, cuando se declaran, `compactHost`, `shell` y `transition`. |
+| `screens` | Destinos con `route.name` (nombre calificado), `route.type` (nombre serial), `graph`, `kind`, `description`, `viewModel` e `inputSchema` para sus argumentos. Kore incluye `deepLink` si el destino declara un patrón. |
+| `graphs` | Cada grafo tiene un `name`. Con `kore-navigation`, Kore agrega `host`, `guards` y, si corresponde, `compactHost`, `shell` y `transition`. |
 | `shells` | Pares de clave (`key`) y composable (`function`). |
 | `guards` | Pares de clave (`key`) e implementación (`implementation`). |
 
-En una pantalla, `guards` reúne las claves activas en orden. `shell` y `transition` indican
-sobrescrituras cuando corresponden. Un `shell: null` indica que la pantalla omite la Shell del grafo.
+Con `kore-navigation`, `guards` enumera primero los guards del grafo y luego los de la pantalla, sin
+repetir claves. Los campos `shell` y `transition` indican qué valores del grafo sustituye la pantalla.
+Si el grafo tiene una shell y la pantalla la omite con `@NoShell`, Kore escribe `shell: null`.
+Las pantallas y acciones que excluyen el acceso del driver llevan `driver: false`.
 Usa `route.type` e `inputSchema` con la [navegación por texto](/kore/es/guides/advanced-navigation/#navega-por-texto).
 
-Dentro de cada `action`, `navigatesTo` lista objetos con `name` y `type` de las rutas declaradas.
-`returnsResult` lista los nombres calificados de los tipos de resultado. `navigates: true` indica
+En cada `action`, `navigatesTo` contiene un objeto con `name` y `type` por cada ruta declarada.
+`returnsResult` enumera los nombres calificados de los tipos de resultado. `navigates: true` indica
 que la acción recibe un `Navigator`.
 
 ## Esquema de entrada de un intent
 
-Este es el objeto del intent `Edit` en `modules[].viewModels[].intents[]` del ejemplo de notas
-de `kore init Notas --package com.ejemplo.notas`:
+En la app que genera `kore init Notas --package com.ejemplo.notas`, encontrarás el intent `Edit`
+en `modules[].viewModels[].intents[]`.
 
 ```json
 {
   "name": "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
   "type": "com.ejemplo.notas.features.notes.ui.notes.NotesUiIntent.Edit",
-  "description": "Actualiza el texto del borrador",
+  "description": "Updates the draft text",
   "inputSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
-    "description": "Actualiza el texto del borrador",
+    "description": "Updates the draft text",
     "properties": { "text": { "type": "string" } },
     "required": ["text"],
     "additionalProperties": false
@@ -69,10 +76,10 @@ de `kore init Notas --package com.ejemplo.notas`:
 }
 ```
 
-Cada variante tiene su propio `inputSchema` JSON Schema 2020-12. Resuelve las referencias locales
-desde ese objeto. Las claves respetan `@SerialName`, omiten propiedades `@Transient` y distinguen
-los campos obligatorios. Un campo sellado serializable usa `oneOf` y representa cada variante
-con un par `["nombreSerial", {…}]`.
+Cada variante tiene su propio `inputSchema` en formato JSON Schema 2020-12. Resuelve las referencias
+locales a partir de ese objeto. El esquema usa `@SerialName` para las claves, omite las propiedades
+`@Transient` y enumera los campos obligatorios en `required`. Para un campo de tipo sellado serializable,
+el esquema usa `oneOf` y representa cada variante con un par `["nombreSerial", {…}]`.
 
 | Anotación | Equivalente en JSON Schema |
 |---|---|
@@ -80,9 +87,9 @@ con un par `["nombreSerial", {…}]`.
 | `@Min` y `@Max` | `minimum` y `maximum` inclusivos para enteros con signo. |
 | `@DecimalMin` y `@DecimalMax` | `minimum` y `maximum` inclusivos y finitos para `Float` y `Double`. |
 | `@Length` | `minLength` y `maxLength` en puntos de código Unicode. |
-| `@Size` | `minItems` y `maxItems` para listas y sets. |
+| `@Size` | `minItems` y `maxItems` para listas y conjuntos. |
 | `@Pattern` | `pattern` normalizado para buscar una coincidencia. Requiere `@Length(max = …)` y una expresión del subconjunto común de Kotlin Regex y ECMA-262. |
-| `@NotBlank` | `minLength: 1` y un `pattern` que exige un carácter fuera de los espacios de `Char.isWhitespace()`. |
+| `@NotBlank` | `minLength: 1` y un `pattern` que exige al menos un carácter para el que `Char.isWhitespace()` devuelva `false`. |
 
 Cuando un campo combina `@Pattern` y `@NotBlank`, el esquema agrupa los patrones en `allOf`.
 
@@ -90,8 +97,9 @@ Cuando un campo combina `@Pattern` y `@NotBlank`, el esquema agrupa los patrones
 
 Para habilitar el despacho externo, anota la raíz sellada de los intents y sus variantes concretas
 con `@Serializable`, aplica el plugin de serialización de Kotlin e incluye
-`kotlinx-serialization-json`. Consulta `dispatchable` en el ViewModel del spec. Llama a `dispatch` con el `type` del intent, que es su `@SerialName` o su
-nombre calificado, y un objeto JSON con los argumentos.
+`kotlinx-serialization-json`. Comprueba el valor de `dispatchable` en la especificación del ViewModel.
+Pasa a `dispatch` el `type` del intent (su `@SerialName` o su nombre calificado) y un objeto JSON
+con los argumentos.
 
 ```kotlin
 viewModel.dispatch(
@@ -100,13 +108,13 @@ viewModel.dispatch(
 )
 ```
 
-Dentro de la misma cola de intents, Kore decodifica el JSON y valida sus campos presentes antes de
-ejecutar la acción. Los valores omitidos toman el valor por defecto de Kotlin y los nulos permitidos
-omiten las restricciones. Usa las claves publicadas en el spec. El decodificador rechaza claves
-desconocidas y alias de `@JsonNames`.
+Kore decodifica el JSON y valida los campos presentes en el mismo turno de la cola de intents,
+antes de ejecutar la acción. Si omites un campo opcional, Kore usa el valor predeterminado de Kotlin.
+Si el campo admite `null` y recibe ese valor, Kore omite las restricciones. Usa las claves de la
+especificación. El decodificador rechaza claves desconocidas y alias de `@JsonNames`.
 
 `UncaughtIntentErrors` recibe `KoreIntentDecodingException` si el tipo es desconocido, falta el
 decodificador o el JSON no se puede decodificar. Si el JSON incumple restricciones, recibe
-`KoreIntentValidationException` con el tipo y las violaciones (`field`, `rule` y `message`).
-`field` es un JSON Pointer, por ejemplo `/text`. El despacho tipado con `exec` o
-`execUiIntent` recibe los valores Kotlin directamente.
+`KoreIntentValidationException` con el tipo y los detalles de cada infracción (`field`, `rule` y `message`).
+`field` es un JSON Pointer, por ejemplo `/text`. Si llamas a `exec` o `execUiIntent` con valores de Kotlin,
+Kore omite la decodificación del JSON y la validación del esquema.

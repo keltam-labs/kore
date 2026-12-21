@@ -2,15 +2,17 @@
 
 [English](style.md)
 
-Reglas del código de Kore y del que genera la CLI. Spotless aplica el formato con ktlint y `.editorconfig`.
-El compilador comprueba E3 en Kore. Las reglas que requieren revisión se indican como «manual».
+Estas reglas se aplican al código de Kore y al que genera la CLI. Spotless usa ktlint y
+`.editorconfig` para dar formato al código. El compilador comprueba E3. En cada regla
+indicamos qué debes revisar a mano.
 
 ## Reglas
 
 ### E1 · Argumentos nombrados: uno por línea desde dos
 
-Una llamada o anotación con un solo argumento nombrado lo deja en la misma línea. Con dos o más, pone cada argumento
-en su propia línea y el último lleva coma final; así, agregar un argumento solo agrega líneas en el diff.
+Si una llamada o anotación tiene un solo argumento nombrado, déjalo en la misma línea si cabe.
+Si tiene dos o más argumentos y al menos uno tiene nombre, escribe uno por línea. Termina el último
+con una coma para poder agregar otro argumento sin modificar la línea anterior.
 
 ```kotlin
 copy(draft = intent.text)
@@ -23,21 +25,24 @@ errorResource(
 )
 ```
 
-Si una llamada de un solo argumento no entra en la línea, se parte como en el caso de varios. Si cabe, el
-formateador vuelve a unirlo y quita la coma final. Si la firma de una función es larga y el cuerpo de expresión
-cabe en la línea siguiente, puede partir después de `=` para mantener la llamada en una línea.
+Si la llamada con un solo argumento supera el límite de la línea, divídela igual que una llamada
+con varios argumentos. Si cabe, el formateador la vuelve a unir y quita la coma final. Cuando
+la firma de una función es larga, puede insertar un salto después de `=` para que el cuerpo de
+expresión quepa en la línea siguiente.
 
-`kore:short-expression` también une condiciones de `if` y operandos cortos. Cuenta la sangría y el resto de la
-línea. Conserva los comentarios y los bloques de contenido de E13. En una lambda final fuera de un composable
-puede unir el bloque si su única llamada se partió por el argumento nombrado. Si la llamada es a `content`
-o su nombre empieza con mayúscula, conserva el bloque también fuera de funciones `@Composable`.
+La regla `kore:named-argument-wrapping` solo cuenta los argumentos dentro de los paréntesis.
+Si la lambda final va fuera, no cuenta. Consulta la excepción para cadenas de `Modifier` en E12.
 
-Formateador: regla propia `kore:named-argument-wrapping`. Se activa si al menos un argumento es nombrado.
+Para decidir si cabe una expresión, `kore:short-expression` cuenta la sangría y el resto de la
+línea. También une condiciones de `if` y operandos cortos. Respeta los comentarios y los bloques
+de contenido de E13. Fuera de un composable, puede unir las líneas de una lambda final si su única
+llamada ocupa varias líneas por un argumento nombrado. Si la llamada es a `content` o su nombre
+empieza con mayúscula, conserva el bloque también fuera de las funciones `@Composable`.
 
 ### E2 · Parámetros de una función: uno por línea desde dos
 
-Una función con un solo parámetro lo deja en la misma línea. Con dos o más, cada parámetro va en su propia línea,
-con coma final.
+Si la función tiene un solo parámetro, escríbelo en la misma línea. Si tiene dos o más,
+escribe uno por línea y agrega una coma al final del último.
 
 ```kotlin
 fun updateDraft(intent: NotesUiIntent.UpdateDraft) {
@@ -53,12 +58,12 @@ fun NoteRow(
 }
 ```
 
-Formateador: ktlint `function-signature` con
+ktlint aplica la regla `function-signature` con
 `ktlint_function_signature_rule_force_multiline_when_parameter_count_greater_or_equal_than = 2`.
 
 ### E3 · Los argumentos siempre van nombrados
 
-Toda llamada nombra sus argumentos, aunque tenga uno solo, y aplica E1.
+Nombra los argumentos de cada llamada, aunque solo haya uno, y sigue la regla E1.
 
 ```kotlin
 ScreenPreview(uiState = NotesUiState()) {
@@ -68,31 +73,38 @@ ScreenPreview(uiState = NotesUiState()) {
 ErrorNotice(message = "Could not delete the note").enable()
 ```
 
-Quedan exentos la lambda final fuera de los paréntesis (`Column(…) { }`), los argumentos de un
-parámetro `vararg` (`listOf("a", "b")`) y lo que Kotlin no permite nombrar. Esto incluye las funciones de Java,
-las firmas sin nombres de parámetro estables y las llamadas a valores de tipo función como `onDelete(note)`.
-Si hay un `vararg`, los demás parámetros siguen la regla. Importa la sobrecarga elegida. Por ejemplo,
-`listOf(element = 1)` recibe un parámetro ordinario y `listOf(1, 2)` recibe un `vararg`. Una lambda dentro de
-los paréntesis también se nombra.
+Estas tres excepciones se aplican en todas las plataformas.
 
-En los source sets comunes (`commonMain`, `commonTest` y los intermedios compartidos), E3 y el modo fix
-eximen las llamadas a declaraciones `expect` o `actual` y a constructores y miembros de clases `expect` o
-`actual`. FIR identifica el módulo del archivo que hace la llamada. Los nombres pueden cambiar entre targets
-y un `actual typealias` puede apuntar a Java en JVM. Por ejemplo, usa `IllegalStateException("failed")` y
-`append(char)` en un `StringBuilder`. Si la biblioteca compilada pierde la marca `actual`, el checker reconoce
-por nombre completo los alias a Java enumerados en `platformAliases`. En fuentes de plataforma se mantiene E3.
+- La lambda final va fuera de los paréntesis, como en `Column(…) { }`. Dentro de los paréntesis,
+  nombra también las lambdas.
+- El argumento corresponde a un parámetro `vararg`, como en `listOf("a", "b")`. Nombra los demás
+  argumentos. Fíjate en la sobrecarga que elige Kotlin. `listOf(element = 1)` recibe un parámetro
+  ordinario y `listOf(1, 2)` recibe un `vararg`.
+- Kotlin no admite nombres, como en las llamadas a funciones de Java, a funciones sin nombres de
+  parámetro estables o a valores de tipo función como `onDelete(note)`.
 
-Se comprueban las demás llamadas a la biblioteca estándar (`error(message = "…")`, `require(value = …)`), los
-constructores, las anotaciones (`@Description(value = "…")`), los argumentos del supertipo, las delegaciones
-`this(…)` y `super(…)` y las entradas de enum. El checker FIR de Kotlin 2.5.0 usa el parámetro resuelto por K2.
-Cada infracción falla la compilación con un error como este.
+En los conjuntos de fuentes comunes (`commonMain`, `commonTest` y los intermedios compartidos)
+hay otra excepción. Tanto al revisar como al corregir, E3 omite las llamadas a declaraciones `expect`
+o `actual`, incluidos los constructores y miembros de clases `expect` o `actual`. Para aplicar esta
+excepción, FIR identifica el módulo del archivo que contiene la llamada.
+Los nombres pueden variar entre plataformas y un `actual typealias` puede
+apuntar a una clase Java en la JVM. Por ejemplo, usa `IllegalStateException("failed")` y
+`append(char)` en un `StringBuilder`. Si la biblioteca compilada pierde la marca `actual`, el
+verificador reconoce por su nombre calificado los alias de Java que figuran en `platformAliases`.
+En las fuentes propias de cada plataforma sí se aplica E3.
+
+E3 comprueba las demás llamadas a la biblioteca estándar (`error(message = "…")`, `require(value = …)`),
+los constructores, las anotaciones (`@Description(value = "…")`), los argumentos del supertipo,
+las delegaciones `this(…)` y `super(…)` y las entradas de enumeraciones. El verificador FIR usa el
+parámetro que K2 identifica para cada argumento. Cada infracción detiene la compilación con un error
+como el siguiente.
 
 ```text
 [Kore] E3: name the argument: `message = …`
 ```
 
-Si FIR no conserva la marca y el nombre no es portable, suprime E3 solo en esa llamada y explica la
-diferencia entre plataformas. Por ejemplo, en `commonMain`:
+Si FIR pierde la marca y el nombre varía según la plataforma, desactiva E3 solo en esa llamada
+y explica la diferencia en un comentario. Este ejemplo corresponde a `commonMain`.
 
 ```kotlin
 // Navigation llama al parámetro destinationId en Android y route en los demás targets.
@@ -103,30 +115,33 @@ controller.popBackStack(
 )
 ```
 
-Con Kotlin 2.5.x, cada módulo JVM, KMP o Android que aplica `com.keltam.kore` activa E3 en producción y tests. Declarar el plugin
-en la raíz con `apply false` o en `pluginManagement` solo lo deja disponible para los módulos.
-Si AGP integra una versión anterior de Kotlin, agrega `id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false`
-al bloque `plugins` de la raíz. Así AGP usa el plugin de Kotlin 2.5 sin aplicar el plugin JVM a la app.
+Con Kotlin 2.5.x, los módulos JVM, KMP y Android que aplican `com.keltam.kore` activan E3 por
+defecto tanto en producción como en las pruebas. Declarar el complemento en la raíz con `apply false`
+o en `pluginManagement` solo lo deja disponible. Si AGP incluye una versión anterior de Kotlin, agrega
+`id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false` al bloque `plugins` de la raíz.
+Así AGP usa Kotlin 2.5 sin aplicar el complemento de JVM a la app.
 
-Se omiten las fuentes bajo
-`build/` del módulo, incluidas las de KSP. Un paquete llamado `build` dentro de `src/` sí se comprueba.
-Los fragmentos de Kotlin dentro de cadenas de texto no son llamadas del módulo.
+El verificador omite los archivos del directorio de compilación del módulo, incluido el código que
+genera KSP. Sí revisa los paquetes que se llaman `build` dentro de `src/`. Los fragmentos de Kotlin
+dentro de cadenas de texto no cuentan como llamadas del módulo.
 
-El [checker FIR](../kore-gradle-plugin/kore-named-arguments) se publica como
-`com.keltam.kore:kore-named-arguments`. Requiere Kotlin 2.5.x. Con otra versión, Kore omite E3 y avisa una vez por build.
-La migración sí falla si la solicitas. Para silenciar el aviso o migrar por etapas, usa
-`kore { namedArguments = false }` en cada módulo pendiente. El formateador sigue disponible.
+El [verificador FIR](../kore-gradle-plugin/kore-named-arguments) forma parte del artefacto
+`com.keltam.kore:kore-named-arguments`. Si usas una versión distinta de Kotlin 2.5.x, Kore omite E3
+y emite un aviso por compilación. En ese caso, la tarea `koreNameArguments` falla si la ejecutas.
+Para silenciar el aviso o corregir el código por etapas, usa `kore { namedArguments = false }`
+en los módulos pendientes. Puedes seguir usando el formateador.
 
-En el repo, las librerías, el procesador, las fixtures y las rutas de la demo aplican directamente
-`NamedArgumentsPlugin`. El resto de la demo y los módulos del tutorial reciben E3 por el plugin de Kore.
-Los builds de convenciones y de herramientas quedan fuera.
-El build incluido del plugin aloja los dos JAR de estilo como proyectos independientes y usa `kore.publish`.
-Gradle sustituye sus coordenadas sin publicar y compila el checker sin aplicárselo a sí mismo.
+En este repositorio, las bibliotecas, el procesador, los módulos de prueba de `fixtures` y las rutas
+de la demo aplican `NamedArgumentsPlugin` directamente. El resto de la demo y los módulos del tutorial
+activan E3 con el complemento de Kore. Los proyectos de convenciones y herramientas omiten E3.
+El complemento de Gradle incluye dos proyectos de estilo, uno por JAR. Ambos usan `kore.publish`.
+Gradle resuelve las dependencias con los proyectos locales, así que no hace falta publicar los JAR.
+Al compilar el propio verificador, Gradle omite E3.
 
 #### Migrar argumentos con E3
 
-Con los [requisitos de desarrollo](../README.es.md#desarrollo), corre desde la raíz cada comando por separado.
-En macOS deja iOS activo para cubrir sus fuentes.
+Instala los [requisitos de desarrollo](../README.es.md#desarrollo) y ejecuta cada comando por separado
+desde la raíz del repositorio. En macOS, deja iOS activo para incluir sus fuentes.
 
 ```bash
 ./gradlew :kore-gradle-plugin:kore-named-arguments:test
@@ -135,20 +150,29 @@ En macOS deja iOS activo para cubrir sus fuentes.
 ./gradlew build spotlessCheck
 ```
 
-Usa el nombre completo de la tarea, por ejemplo `:kore:koreNameArguments` para un solo módulo.
-La migración activa E3 en modo de corrección incluso si está desactivado en el DSL. Compila los targets
-disponibles y los tests, fuerza la ejecución sin reutilizar resultados y prepara un informe nuevo en
-`build/kore/named-arguments.tsv` por módulo. Los demás errores de compilación siguen activos.
+Para corregir un solo módulo, indica la ruta completa de la tarea, por ejemplo `:kore:koreNameArguments`.
+Usa siempre el nombre completo de la tarea, sin abreviarlo. La tarea activa E3 en modo de corrección
+aunque lo hayas desactivado en el DSL. Compila el código de producción y de prueba de las plataformas
+disponibles sin reutilizar resultados y genera un informe por módulo en `build/kore/named-arguments.tsv`.
+Los demás errores de compilación pueden impedir que termine.
 
-Cada fila contiene ruta, offset UTF-16 y texto que insertar (`name = `). La tarea reúne los informes de los módulos
-seleccionados antes de escribir. Solo acepta archivos de sus source sets, incluidas las fuentes compartidas,
-y excluye los directorios de compilación de todos los proyectos. Descarta duplicados y falla si dos módulos
-o targets proponen nombres distintos en una posición. Inserta desde el final, preserva el BOM y los saltos LF o CRLF.
-No edites las fuentes durante la ejecución. Revisa el diff, quita la desactivación temporal y comprueba que el proyecto compila.
+Cada fila indica la ruta del archivo, la posición en unidades de código UTF-16 y el texto que se
+insertará (`name = `). Al calcular la posición, FIR omite la marca de orden de bytes (BOM) y cuenta
+cada par CRLF como un solo salto de línea.
+
+La tarea revisa todos los informes antes de editar los archivos. Solo acepta archivos `.kt` de los
+conjuntos de fuentes de los módulos seleccionados, incluidas las fuentes compartidas. Excluye los
+directorios de compilación de todos los proyectos. Descarta los cambios duplicados y falla si dos
+módulos o plataformas proponen nombres distintos en la misma posición. También rechaza un archivo
+si mezcla tipos de salto de línea o si su fecha de modificación es posterior a la del informe.
+
+Evita editar las fuentes mientras se ejecuta la tarea. Kore inserta los nombres desde el final de
+cada archivo hacia el principio y conserva el BOM y los saltos de línea LF o CRLF. Revisa los cambios,
+vuelve a activar E3 si lo desactivaste y comprueba que el proyecto compile.
 
 ### E5 · Constructores de clase: siempre un parámetro por línea
 
-El constructor primario de una clase declara cada parámetro en su propia línea, aunque sea uno solo, con coma final.
+Escribe cada parámetro del constructor primario en su propia línea y agrega una coma al final, aunque solo haya uno.
 
 ```kotlin
 data class UpdateFilter(
@@ -156,7 +180,7 @@ data class UpdateFilter(
 ) : NotesUiIntent
 ```
 
-Formateador: ktlint `class-signature` con
+ktlint aplica la regla `class-signature` con
 `ktlint_class_signature_rule_force_multiline_when_parameter_count_greater_or_equal_than = 1`.
 
 ### E6 · Anotaciones una por línea, antes de lo que anotan
@@ -172,13 +196,13 @@ data class Add(
 ) : NotesUiIntent
 ```
 
-Formateador: ktlint `annotation`.
+ktlint aplica la regla `annotation`.
 
 ### E7 · Línea en blanco entre declaraciones de una clase
 
-Las clases, objetos y funciones dentro de una clase o interfaz se separan con una línea en blanco.
+Dentro de una clase o interfaz, deja una línea en blanco entre las declaraciones de clases, objetos y funciones.
 
-Formateador: ktlint `blank-line-before-declaration`.
+ktlint aplica la regla `blank-line-before-declaration`.
 
 ### E8 · Llaves siempre en un `if` que es sentencia
 
@@ -188,14 +212,14 @@ if (loadId == latestLoad) {
 }
 ```
 
-Un `if`-`else` usado como expresión de una línea queda sin llaves: `draft = if (draft == text) "" else draft`.
+Omite las llaves en expresiones `if`-`else` de una sola línea, como `draft = if (draft == text) "" else draft`.
 
-Formateador: ktlint `multiline-if-else` y la regla propia `kore:if-statement-braces` para las sentencias.
+ktlint aplica la regla `multiline-if-else` y la regla propia `kore:if-statement-braces` para las sentencias.
 
 ### E9 · Un `when` no va como argumento
 
-Un `when` usado como argumento de una llamada pasa a un `val` antes de ella. Lo mismo un sujeto de `when` que es una
-llamada partida en varias líneas.
+Si necesitas pasar el resultado de un `when` a una función, asígnalo a un `val` y pasa esa variable.
+Haz lo mismo si la expresión que evalúa el `when` es una llamada que ocupa varias líneas.
 
 ```kotlin
 val loadedNotes = when (loaded) {
@@ -208,28 +232,30 @@ val loadedNotes = when (loaded) {
 setUiState { copy(notes = loadedNotes) }
 ```
 
-Formateador: manual.
+Revisa esta regla a mano.
 
 ### E10 · `public` y `: Unit` explícitos solo en los módulos KMP publicados
 
 Los módulos KMP publicados de Kore usan *explicit API mode*. `kore-compiler` y `build-logic` no lo usan.
-En los samples y en el código que genera la CLI no se escriben `public` ni `: Unit`.
+En los ejemplos y en el código que genera la CLI, omite `public` y `: Unit`.
 
-Formateador: el compilador en los módulos KMP publicados; en el resto, manual.
+El compilador exige la API explícita en los módulos KMP publicados. Revisa los demás módulos a mano.
 
 ### E4 · Imports ordenados y sin nombres calificados
 
-Los imports van en orden lexicográfico (ASCII: mayúsculas antes que minúsculas; `java`, `javax` y `kotlin` al final)
-y el código no usa nombres calificados: se importa la clase.
+Ordena los imports según el código ASCII, con las mayúsculas primero. Ordena también por paquete
+los imports con alias. Deja para el final los grupos `java`, `javax` y `kotlin`, en ese orden.
+Importa cada clase y usa su nombre corto.
 
-Formateador: ktlint `import-ordering`; los nombres calificados en el código requieren revisión (manual).
+ktlint aplica `import-ordering`. Revisa a mano que el código no use nombres calificados.
 
 ### E11 · El contrato de la pantalla se importa con alias
 
-El contrato de una pantalla (las clases que implementan `UiState`, `UiIntent`, `UiEffect` y `UiSubstate`) vive en
-`<X>Contract.kt`. El ViewModel y la Screen lo importan con el nombre de la interfaz de Kore como alias, para que todas
-las pantallas se lean igual y sin chocar con `State` de Compose ni con `Intent` de Android. Son los únicos alias
-permitidos; fuera de ellos, un alias solo resuelve un choque de nombres.
+Define en `<X>Contract.kt` los tipos de la pantalla que implementan `UiState`, `UiIntent`,
+`UiEffect` y `UiSubstate`. En el ViewModel y en la pantalla, importa cada tipo con el nombre
+de la interfaz de Kore como alias. Así puedes usar los mismos nombres en todas las pantallas
+sin confundirlos con `State` de Compose ni con `Intent` de Android. Usa otros alias solo para
+resolver conflictos de nombres.
 
 ```kotlin
 import com.example.notes.NotesUiEffect as UiEffect
@@ -243,16 +269,19 @@ class NotesViewModel(…) : KoreViewModel<UiState, UiIntent, UiEffect>(…) {
 }
 ```
 
-Si la pantalla no declara una de esas clases (por ejemplo, no tiene efectos), se importa la interfaz de Kore sin alias
-(`import com.keltam.kore.UiEffect`). El archivo del contrato no usa alias: importa las interfaces de Kore.
+Si la pantalla no tiene efectos, usa `import com.keltam.kore.UiEffect` sin alias. Para los intents,
+declara siempre un tipo sellado, aunque no tenga variantes. La interfaz `UiIntent` de Kore no es
+sellada, así que no puedes usarla como tipo de intent de un ViewModel con `@KoreModel`.
+En el archivo del contrato, importa las interfaces de Kore sin alias.
 
-Formateador: manual (o regla propia).
+Revisa los alias a mano o escribe una regla personalizada. El formateador de Kore solo comprueba
+el orden de los imports.
 
 ### E12 · Cadenas de `Modifier`: una llamada por línea
 
 Si la cadena parte de `Modifier` o del parámetro `modifier` y tiene dos o más llamadas, cada llamada va en su
-propia línea, debajo del receptor. El argumento que recibe la cadena se parte como en E1 aunque sea el único
-de la llamada. Con una sola llamada queda en línea.
+propia línea, debajo del receptor. Aplica E1 al argumento que contiene la cadena, aunque sea el único.
+Si la cadena tiene una sola llamada, déjala en la misma línea.
 
 ```kotlin
 Column(
@@ -268,15 +297,16 @@ Snackbar(modifier = Modifier.padding(all = 16.dp)) {
 }
 ```
 
-Formateador: `kore:modifier-chain-argument` separa las llamadas de `Modifier` y `modifier` y parte la lista de
-argumentos que recibe la cadena. Las demás cadenas conservan el umbral predeterminado de ktlint.
+La regla `kore:modifier-chain-argument` coloca cada llamada de `Modifier` o `modifier` en su propia
+línea. Si pasas la cadena como argumento, también distribuye los argumentos de esa llamada en varias
+líneas. Para las demás cadenas, ktlint usa su límite predeterminado.
 
 ### E13 · El contenido de un composable siempre en su propio bloque
 
-La lambda de contenido de un composable (la final y los slots como `title` o `label`) abre un bloque, aunque tenga
-una sola llamada como `content()`. Si hay varias llamadas de contenido, cada una va en su propia línea, sin
-separarlas con `;`. Las lambdas de eventos (`onClick`, `onValueChange`) pueden quedar en línea si caben.
-El formateador conserva los bloques que el autor escribió en varias líneas.
+Escribe cada lambda de contenido en su propio bloque, aunque solo llame a `content()`. Esto incluye
+la lambda final y los parámetros como `title` o `label`. Escribe una llamada por línea, sin separarlas
+con `;`. Las lambdas de eventos (`onClick`, `onValueChange`) pueden ir en una sola línea si caben.
+El formateador conserva los bloques que escribas en varias líneas.
 
 ```kotlin
 TextButton(onClick = { execUiIntent(intent = UiIntent.Reload) }) {
@@ -284,34 +314,36 @@ TextButton(onClick = { execUiIntent(intent = UiIntent.Reload) }) {
 }
 ```
 
-Formateador: `kore:composable-content-block` reconoce una o más llamadas a `content` o a nombres en PascalCase
-cuando son las únicas sentencias de una lambda final o nombrada dentro del cuerpo de una función anotada con
-`@Composable`, incluso en lambdas anidadas. La convención de nombres también puede coincidir con un constructor.
+Dentro de una función `@Composable`, la regla `kore:composable-content-block` revisa las lambdas
+finales o nombradas, incluidas las anidadas. Les da formato si todas sus sentencias llaman a
+`content` o a un nombre que empieza con mayúscula. Esto también puede incluir constructores.
 
 ### E14 · Los argumentos nombrados siguen el orden de la declaración
 
-Una llamada pasa sus argumentos en el orden en que la función los declara. Un composable declara sus parámetros como
-pide la guía de Compose: obligatorios, `modifier: Modifier = Modifier`, opcionales y el contenido al final.
+Pasa los argumentos en el orden en que la función declara los parámetros. En los composables, sigue
+el orden que recomienda Compose. Empieza por los parámetros obligatorios, sigue con
+`modifier: Modifier = Modifier` y los opcionales, y deja el contenido para el final.
 
-Formateador: manual.
+Revisa esta regla a mano.
 
 ### E15 · Cuerpo de expresión solo en la Screen y en la Preview
 
-La Screen es `fun <X>Screen() = Stateful<<X>ViewModel> { … }` y la Preview, `fun <X>ScreenPreview() = <Theme> { … }`.
-Los demás composables usan cuerpo de bloque.
+Para la pantalla, usa `fun <X>Screen() = Stateful<<X>ViewModel> { … }`. Para la vista previa,
+usa `fun <X>ScreenPreview() = <Theme> { … }`.
+En los demás composables, usa un bloque entre llaves.
 
-Formateador: manual.
+Revisa esta regla a mano.
 
 ### E16 · Una pantalla por archivo
 
-`<X>Screen`, `<X>ViewModel` y `<X>Contract` viven cada uno en su archivo, con su nombre. Los composables privados de
-una pantalla quedan en el archivo de la Screen.
+Separa la pantalla, el ViewModel y el contrato en `<X>Screen.kt`, `<X>ViewModel.kt` y `<X>Contract.kt`.
+Guarda los composables privados de la pantalla en `<X>Screen.kt`.
 
-Formateador: manual.
+Revisa esta regla a mano.
 
 ## Configuración
 
-Con los [requisitos de desarrollo](../README.es.md#desarrollo) instalados, corre estos comandos desde la raíz.
+Instala los [requisitos de desarrollo](../README.es.md#desarrollo) y ejecuta estos comandos desde la raíz.
 
 ```bash
 ./gradlew :kore-gradle-plugin:kore-ktlint-rules:test   # prueba las reglas propias y su combinación con las estándar
@@ -319,24 +351,27 @@ Con los [requisitos de desarrollo](../README.es.md#desarrollo) instalados, corre
 ./gradlew spotlessCheck                    # comprueba el resultado sin editarlo
 ```
 
-El test de referencia formatea en memoria los seis archivos de pantalla, ViewModel y contrato de Notes y NotesHelp
-del sample de escritorio con el `.editorconfig` del repo. Deben quedar idénticos y sin avisos.
+La prueba de referencia usa el `.editorconfig` del repositorio para dar formato en memoria a seis
+archivos del ejemplo de escritorio. Revisa la pantalla, el ViewModel y el contrato de Notes y
+de NotesHelp. El formateador debe dejarlos intactos y no emitir avisos.
 
-Revisa el diff después de aplicar el formato. Los avisos que ktlint no corrige, por ejemplo una línea demasiado
-larga que no sabe partir, se resuelven a mano. El job `build` de CI comprueba el formato antes de compilar Kore.
+Revisa el diff después de aplicar el formato. Corrige a mano los problemas que ktlint no pueda
+resolver, como una línea demasiado larga que no sepa dividir. En CI, la tarea `build` del flujo
+de trabajo comprueba el formato antes de compilar Kore.
 
-Spotless toma los `.kt` y `.kts` de los módulos, los builds incluidos y el tutorial. Excluye los directorios de
-compilación, las fuentes generadas por KSP, las copias generadas para el sitio y la CLI con sus plantillas.
-Las versiones están en [el catálogo](../gradle/libs.versions.toml) y el estilo en
-[.editorconfig](../.editorconfig).
+Spotless revisa los archivos `.kt` y `.kts` de los módulos, las compilaciones incluidas y el tutorial.
+Excluye los directorios de compilación, el código que genera KSP, las copias que se generan para el
+sitio y la CLI con sus plantillas. Consulta las versiones en [el catálogo](../gradle/libs.versions.toml)
+y las reglas de estilo en [.editorconfig](../.editorconfig).
 
-En los módulos que aplican `com.keltam.kore`, el formato Kotlin de Kore se exige por defecto en `check`
-y, por tanto, en `build`, incluso si Spotless solo tenía otros formatos como Java o `misc`. Para aplazarlo,
-usa `kore { formatting = false }`. Esta opción conserva los formatos propios y no cambia E3. Para migrar,
-quita la opción, ejecuta `./gradlew spotlessApply` y revisa los cambios.
+Por defecto, el complemento `com.keltam.kore` agrega el formato de Kotlin a Spotless si el módulo
+y la raíz carecen de un formato para Kotlin. Esto también se aplica cuando Spotless solo cubre Java
+o `misc`. Tanto `check` como `build` comprueban el formato. Si quieres configurarlo más adelante,
+usa `kore { formatting = false }`. Esta opción conserva tus formatos y no cambia E3. Para activar el
+formato de Kore, quita la opción, ejecuta `./gradlew spotlessApply` y revisa los cambios.
 
-En proyectos de usuario, el JAR del plugin de Gradle incluye ese mismo `.editorconfig`. Kore pasa la sección
-`[*.{kt,kts}]` a ktlint para los archivos `src/**/*.kt`. Las excepciones de rutas propias del repo no se exportan.
+El JAR del complemento de Gradle incluye ese mismo `.editorconfig`. Kore pasa la sección
+`[*.{kt,kts}]` a ktlint para los archivos `src/**/*.kt`. Las excepciones por ruta solo se aplican en este repositorio.
 ktlint aplica sobre esa base las claves del `.editorconfig` que correspondan a cada archivo. Kore mantiene
 desactivadas las reglas estándar `indent`, `string-template-indent` y `chain-method-continuation`.
 
@@ -346,8 +381,8 @@ por ruta y los archivos de subdirectorios se aplican al pasar ktlint.
 
 Si el módulo o la raíz ya declara un formato Kotlin en Spotless, Kore conserva ese formato sin añadir otro.
 Fija `target("src/**/*.kt")` en el módulo o `target("**/src/**/*.kt")` en la raíz. Si usas directorios propios,
-inclúyelos también. El objetivo implícito de Spotless puede incluir las fuentes generadas por Kore y KSP en
-`build/generated` porque están registradas como fuentes de Kotlin.
+inclúyelos también. Si no defines `target`, Spotless puede incluir el código que Kore y KSP generan en
+`build/generated` porque Gradle registra ese directorio como fuente de Kotlin.
 
 - **ktlint estándar** aplica las firmas de E2 y E5, el orden de imports de E4, las anotaciones de E6, la separación
   de declaraciones de E7 y los `if` multilínea de E8. También controla las comas finales y el límite de línea
@@ -358,7 +393,7 @@ inclúyelos también. El objetivo implícito de Spotless puede incluir las fuent
   de la declaración y el paréntesis de cierre se alinea con ella.
   Se publican como [com.keltam.kore:kore-ktlint-rules](../kore-gradle-plugin/kore-ktlint-rules). Gradle sustituye
   la dependencia de Spotless por el JAR local. No hace falta publicarlo ni instalar ktlint.
-- **El compilador** comprueba E3 en los módulos indicados [arriba](#migrar-argumentos-con-e3).
+- **El compilador** comprueba E3 en los módulos que [aplican E3](#e3--los-argumentos-siempre-van-nombrados).
 - **Revisión manual** para los nombres calificados de E4, E9, E11 y E14 a E16. En E10 el compilador exige la
   API explícita en los módulos KMP publicados. Revisa el resto a mano. En E6 revisa también las
   anotaciones sin argumentos que ktlint permite dejar junto a la declaración. En E8 el formateador conserva el

@@ -11,16 +11,15 @@
 
 **Guía interactiva con un tutorial paso a paso** · <https://docs.keltam.com/kore/es/>
 
-Framework MVI para Kotlin Multiplatform y Compose Multiplatform (Android, iOS, Desktop y Web), con generación de registros para
-dominio y datos. Consulta la [hoja de ruta](doc/roadmap.es.md).
+Kore es un framework MVI para Kotlin Multiplatform y Compose Multiplatform en Android, iOS,
+Desktop y Web. En el ViewModel, marca con `@Action` la función que atiende cada intent.
+El procesador KSP de Kore comprueba que cada intent tenga una sola acción y genera el código
+que lo despacha.
 
-El ViewModel declara con `@Action` qué función atiende cada intent y el procesador KSP genera
-el código repetitivo de la capa de presentación, el despacho de cada intent a su `@Action` y el registro en Koin de
-los ViewModels, los casos de uso, los repositorios, las fuentes de datos y las definiciones
-sin capa.
-
-Kore conecta rutas tipadas con pantallas y permite navegar desde las acciones del ViewModel.
-Consulta la [guía de Navegación](https://docs.keltam.com/kore/es/guides/navigation/).
+Kore también genera los registros de Koin para los ViewModels, los casos de uso, los repositorios,
+las fuentes de datos y las definiciones sin capa. Además, conecta las rutas tipadas con las pantallas
+para que puedas navegar desde las acciones del ViewModel. Consulta la
+[guía de navegación](https://docs.keltam.com/kore/es/guides/navigation/) y la [hoja de ruta](doc/roadmap.es.md).
 
 ## Estado
 
@@ -28,59 +27,62 @@ Esta documentación corresponde a **Kore 0.3.0**. Consulta el [CHANGELOG](CHANGE
 
 ### Documentación
 
-El inglés es la fuente de estos documentos del repositorio. Cada traducción al español usa el mismo
-nombre con el sufijo `.es.md`. Consulta el [glosario](doc/glossary.md) para ver los términos en ambos idiomas.
+La versión de referencia está en inglés. En la raíz del repositorio y en `doc/`, busca los archivos
+con el sufijo `.es.md` para leerlos en español. En el sitio, las páginas en español están en `es/`.
+El [glosario](doc/glossary.md) reúne los términos en ambos idiomas.
 
-- [Usar Kore](doc/guide.es.md): una pantalla de punta a punta, del contrato MVI al registro en Koin.
-- [El procesador](doc/processor.es.md): qué genera y cada error `[Kore]` de compilación.
-- [Deep links](site/src/content/docs/es/guides/deep-links.md) para abrir pantallas desde URLs en Android, iOS, Desktop y Web.
-- [MCP de desarrollo](site/src/content/docs/es/guides/mcp.md) para consultar el proyecto y operar una app depurable.
-- [Usar el driver](site/src/content/docs/es/guides/driver.md) para consultar y operar la app en proceso.
-- [Integrar el agente](site/src/content/docs/es/guides/agent.md) para operar la app con un asistente embebido.
-- [Montar el chat del agente](site/src/content/docs/es/guides/kore-agent-ui.md) con burbuja, panel o una UI propia.
-- [Integrar voz](site/src/content/docs/es/guides/kore-speech.md) con el navegador o Whisper.
-- [Pruebas unitarias, de UI y de integración](doc/testing.es.md), con `kore-test`.
-- [La app de ejemplo](samples/desktop/README.es.md), de escritorio, que usa todo Kore y corre en el CI.
-- [La hoja de ruta](doc/roadmap.es.md): la comprobación de la estructura y la CLI.
+- [Usa Kore](doc/guide.es.md) para crear una pantalla, desde el contrato MVI hasta el registro en Koin.
+- [El procesador](doc/processor.es.md) explica qué código genera Kore y cómo corregir los errores de compilación `[Kore]`.
+- [Abre pantallas con enlaces profundos](site/src/content/docs/es/guides/deep-links.md) desde una URL en Android, iOS, Desktop y Web.
+- [Usa MCP durante el desarrollo](site/src/content/docs/es/guides/mcp.md) para consultar el proyecto y controlar una app depurable.
+- [Usa el driver](site/src/content/docs/es/guides/driver.md) para inspeccionar y controlar la app desde su propio proceso.
+- [Integra el agente](site/src/content/docs/es/guides/agent.md) para controlar la app con un asistente embebido.
+- [Configura el chat del agente](site/src/content/docs/es/guides/kore-agent-ui.md) con una burbuja, un panel o tu propia interfaz.
+- [Agrega reconocimiento de voz](site/src/content/docs/es/guides/kore-speech.md) con el navegador o Whisper.
+- [Escribe pruebas unitarias, de interfaz y de integración](doc/testing.es.md) con `kore-test`.
+- [La app de escritorio de ejemplo](samples/desktop/README.es.md) muestra cómo trabajan juntas las capas de Kore. CI la compila y la prueba.
+- [La hoja de ruta](doc/roadmap.es.md) cubre la verificación de la estructura y la CLI.
 
-| Artefacto | Estado | Qué trae |
+| Artefacto | Estado | Contenido |
 |---|---|---|
-| `com.keltam.kore:kore-annotations` | Con tests | `@Action`, `UiIntent` y las anotaciones de capa, de registro en Koin, de navegación, de campos del Kore spec y del design system (`@KoreTheme` y `@OutsideTheme`) |
-| `com.keltam.kore:kore-spec` | Con tests | Modelo tipado y serialización JSON del spec de Kore |
-| `com.keltam.kore:kore` | Con tests | `@KoreModel`, `@Kore`, `@KoreModule`, `@KoreManifest`, la API de `kore-annotations` y el runtime MVI: `KoreViewModel`, `UiState`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
-| `com.keltam.kore:kore-output` | Con tests | Resultados tipados con `Output<T, E>` para datos y errores de la app |
-| `com.keltam.kore:kore-sync` | Con tests | Colas por clave para el código generado y su registro en Koin |
-| `com.keltam.kore:kore-test` | Con tests | El soporte para testear un `KoreViewModel` en `commonTest`: `runKoreTest { }`, `awaitIdle`, `awaitCondition`, `collectUiEffects`. Incluye `fakeHttpClient` para pruebas HTTP sin red. Trae `kotlinx-coroutines-test` como `api`. Se agrega en `commonTest`, no en `commonMain` |
-| `com.keltam.kore:kore-compiler` | Con tests | El procesador KSP: genera el despacho de cada intent a su `@Action` y el registro en Koin de los ViewModels, las capas y las definiciones sin capa, y comprueba sus reglas al compilar |
-| `com.keltam.kore:kore-compose` | Con tests | La capa de Compose: `Stateful<VM> { }` con sus interactores, `OnInit { }`, los componentes de cada substate (diálogo, bottom sheet, modal flexible, snackbars), los substates globales y `ScreenPreview` |
-| `com.keltam.kore:kore-navigation` | Con tests | Los destinos de `@KoreScreen`, los grafos y los hosts sobre Navigation Compose. |
-| `com.keltam.kore:kore-driver` | Con tests | Consulta pantallas activas, despacha intents y opera la navegación de la app en proceso. Es opcional |
-| `com.keltam.kore:kore-mcp` | Con tests | Puente de desarrollo entre la app depurable y `kore mcp` por WebSocket local. Es opcional |
-| `com.keltam.kore:kore-agent` | Con tests | Agente embebido con permisos por herramienta y cliente de Claude. Es opcional |
-| `com.keltam.kore:kore-agent-ui` | Con tests | ViewModel y componentes del chat en burbuja, panel o embebido, con confirmación por herramienta, dictado y modo voz. Es opcional |
-| `com.keltam.kore:kore-speech` | Con tests | Dictado y turnos de voz multiplataforma. Reconocimiento integrado en Web con `KoreSpeech.recognizer()`. Para Android, iOS y Desktop, usa `kore-speech-whisper` |
-| `com.keltam.kore:kore-speech-whisper` | Con tests | Backend opcional de reconocimiento local para Android, iOS y Desktop |
-| `com.keltam.kore:kore-networking` | Con tests | Resultados tipados de red, llamadas HTTP y registro de clientes Ktor en Koin. Es opcional |
-| `com.keltam.kore:kore-gradle-plugin` | Con tests | El plugin `com.keltam.kore` configura el runtime, KSP, el formato y E3. Agrega Mokkery a los tests de Kotlin Multiplatform, JVM y Android |
-| `com.keltam.kore:kore-ktlint-rules` | Con tests | Reglas de formato de Kore para ktlint |
-| `com.keltam.kore:kore-named-arguments` | Con tests | Plugin FIR para comprobar y migrar los argumentos nombrados (E3) |
+| `com.keltam.kore:kore-annotations` | Con pruebas | `@Action`, `UiIntent` y las anotaciones de capa, de registro en Koin, de navegación, de campos de la especificación de Kore y del sistema de diseño (`@KoreTheme` y `@OutsideTheme`) |
+| `com.keltam.kore:kore-spec` | Con pruebas | Modelo tipado y serialización JSON de la especificación de Kore |
+| `com.keltam.kore:kore` | Con pruebas | `@KoreModel`, `@Kore`, `@KoreModule`, `@KoreManifest`, la API de `kore-annotations` y el entorno de ejecución MVI con `KoreViewModel`, `UiState`, `UiEffect`, `UiSubstate`, `AppSignal`, `ResourceState` |
+| `com.keltam.kore:kore-output` | Con pruebas | Resultados tipados con `Output<T, E>` para datos y errores de la app |
+| `com.keltam.kore:kore-sync` | Con pruebas | Colas por clave para el código generado y su registro en Koin |
+| `com.keltam.kore:kore-test` | Con pruebas | `runKoreTest { }`, `awaitIdle`, `awaitCondition` y `collectUiEffects` para probar un `KoreViewModel`. Incluye `fakeHttpClient` para pruebas HTTP sin red y expone `kotlinx-coroutines-test` como `api`. Agrégalo solo a `commonTest` y déjalo fuera de `commonMain` |
+| `com.keltam.kore:kore-compiler` | Con pruebas | Procesador KSP que comprueba las reglas al compilar y genera el código que despacha cada intent a su `@Action` y registra en Koin los ViewModels, las capas y las definiciones sin capa |
+| `com.keltam.kore:kore-compose` | Con pruebas | `Stateful<VM> { }` con sus interactores, `OnInit { }`, componentes para subestados (diálogo, hoja inferior, modal flexible y snackbars), subestados globales y `ScreenPreview` |
+| `com.keltam.kore:kore-navigation` | Con pruebas | Destinos con `@KoreScreen`, grafos y hosts de navegación basados en Navigation Compose |
+| `com.keltam.kore:kore-driver` | Con pruebas | Driver opcional que se ejecuta dentro de la app, consulta las pantallas activas, despacha intents y controla la navegación |
+| `com.keltam.kore:kore-mcp` | Con pruebas | Puente de desarrollo entre la app depurable y `kore mcp` por WebSocket local. Es opcional |
+| `com.keltam.kore:kore-agent` | Con pruebas | Agente embebido con permisos por herramienta y cliente de Claude. Es opcional |
+| `com.keltam.kore:kore-agent-ui` | Con pruebas | ViewModel y componentes opcionales para mostrar el chat en una burbuja, en un panel o dentro de otra interfaz. Incluyen confirmación por herramienta, dictado y modo de voz |
+| `com.keltam.kore:kore-speech` | Con pruebas | Dictado y turnos de voz multiplataforma. Reconocimiento integrado en Web con `KoreSpeech.recognizer()`. Para Android, iOS y Desktop, usa `kore-speech-whisper` |
+| `com.keltam.kore:kore-speech-whisper` | Con pruebas | Backend opcional de reconocimiento local para Android, iOS y Desktop |
+| `com.keltam.kore:kore-networking` | Con pruebas | Resultados tipados de red, llamadas HTTP y registro de clientes Ktor en Koin. Es opcional |
+| `com.keltam.kore:kore-gradle-plugin` | Con pruebas | El complemento `com.keltam.kore` configura las dependencias de ejecución, KSP, el formato y E3. Agrega Mokkery a las pruebas de Kotlin Multiplatform, JVM y Android |
+| `com.keltam.kore:kore-ktlint-rules` | Con pruebas | Reglas de formato de Kore para ktlint |
+| `com.keltam.kore:kore-named-arguments` | Con pruebas | Complemento FIR para comprobar las llamadas y agregar los nombres de los argumentos (E3) |
 
 ## CLI
 
-Con la suscripción tienes acceso de lectura al repositorio privado `keltam-labs/kore`, necesario
-también para descargar los binarios de la CLI desde Releases. Para instalar con Go 1.26 o posterior,
-marca primero el módulo como privado.
+Tu suscripción te da acceso de lectura al repositorio privado `keltam-labs/kore`. También necesitas
+ese acceso para descargar los binarios de GitHub Releases. Para instalar la CLI con Go 1.26 o posterior,
+marca el módulo como privado. Si tienes otros patrones en `GOPRIVATE`, agrega `github.com/keltam-labs/kore`
+al final de la lista, separado por una coma. Usa este comando solo si la lista está vacía.
 
 ```sh
 go env -w GOPRIVATE=github.com/keltam-labs/kore
 ```
 
-Si ya tienes otros patrones en `GOPRIVATE`, consérvalos y agrega `github.com/keltam-labs/kore`
-separado por comas. Puedes usar `github.com/keltam-labs/*` si también consumes otros módulos privados
-de la misma organización.
+Si usas otros módulos privados de la misma organización, puedes usar el patrón `github.com/keltam-labs/*`.
+Para autenticarte en GitHub, configura Git para que reescriba las URL HTTPS de GitHub como URL SSH
+o guarda un token con acceso de lectura en `~/.netrc`.
 
-Configura Git para autenticar en `github.com` por SSH, redirigiendo las URL HTTPS de GitHub a SSH,
-o agrega un token con acceso de lectura a `~/.netrc`.
+Antes de compilar, configura las credenciales de GitHub Packages como se explica en [Usarlo](#usarlo).
+El ejemplo incluye los destinos web, así que necesitas Chrome o Chromium para las pruebas en el navegador.
+Si no usas macOS, agrega `-Pkore.ios=false` al comando de Gradle.
 
 ```sh
 go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.0
@@ -89,43 +91,45 @@ cd Notes
 ./gradlew spotlessCheck build
 ```
 
-Usa `@Description` en la clase de la ruta para describir la pantalla, en la clase del intent
-para indicar qué solicita y en sus propiedades para explicar los argumentos.
-`kore docs` genera documentación y diagramas desde el Kore spec. `kore docs --check` comprueba
-la salida en CI. `kore mcp` sirve el spec y el índice a un cliente MCP y se conecta a la app
-depurable si habilitas el puente.
+Con `@Description` puedes describir la pantalla en la clase de la ruta, explicar qué hace cada intent
+en su clase y documentar los argumentos en sus propiedades. Ejecuta `kore docs` para generar documentación
+y diagramas a partir de la especificación de Kore. En CI, usa `kore docs --check` para detectar archivos
+desactualizados. Con `kore mcp`, un cliente MCP puede consultar la especificación y el índice del proyecto.
+Activa el puente en la app depurable para que el cliente pueda inspeccionarla y controlarla.
 
 Consulta la [referencia de la CLI](https://docs.keltam.com/kore/es/reference/cli/).
 
 ## Requisitos
 
-- **Kotlin** 2.5 o más nuevo para las bibliotecas. El comprobador E3 y su migración requieren Kotlin 2.5.x.
-  Con otra versión, incluida la integrada en AGP, Kore omite E3 y avisa una vez por build.
-  Si solicitas `koreNameArguments` con esa versión, la tarea falla.
-- **Targets:** Android (`minSdk` 24), iOS (`iosArm64` e `iosSimulatorArm64`; no hay target para los simuladores en
-  Mac con Intel), Desktop (JVM) y Web (`js` y `wasmJs`, solo navegador).
-- **JDK 17** o más nuevo en JVM y Android para los artefactos base. El backend opcional
+- **Gradle 9.6.0 o posterior** para aplicar el complemento `com.keltam.kore`.
+- **Kotlin 2.5 o posterior** para las bibliotecas. La regla E3 y la tarea `koreNameArguments` requieren
+  Kotlin 2.5.x. Si usas otra versión, incluida la que integra AGP, Kore omite E3 y te avisa una vez
+  por compilación. Si ejecutas `koreNameArguments` con una versión incompatible, la tarea falla.
+- **Plataformas compatibles.** Android (`minSdk` 24), iOS (`iosArm64` e `iosSimulatorArm64`, sin simuladores
+  para Mac con Intel), Desktop (JVM) y Web (`js` y `wasmJs`, solo en el navegador).
+- **JDK 17 o posterior** para los artefactos base en JVM y Android. El backend opcional
   `kore-speech-whisper` requiere Android API 26 y JVM 21.
-- **Dependencias que trae como `api`**, así que fijan la versión mínima en quien lo usa: `kotlinx-coroutines-core`
-  1.11.0, `lifecycle-viewmodel` y `lifecycle-viewmodel-savedstate` 2.11.0 (los de JetBrains, KMP) y Koin 4.2.2
-  (`koin-core` y `koin-core-viewmodel`). `kore-compose` suma Compose Multiplatform 1.13.0 (`runtime` y `ui`) y
-  `koin-compose-viewmodel` 4.2.2. `kore-networking` suma `ktor-client-core` 3.6.2 y
+- **Dependencias de la API.** Las dependencias que Kore expone como `api` fijan las versiones mínimas
+  de tu proyecto. El módulo `kore` expone `kotlinx-coroutines-core` 1.11.0, `lifecycle-viewmodel` y
+  `lifecycle-viewmodel-savedstate` 2.11.0 de JetBrains para KMP y Koin 4.2.2 (`koin-core` y
+  `koin-core-viewmodel`). El módulo `kore-compose` agrega Compose Multiplatform 1.13.0 (`runtime` y `ui`)
+  y `koin-compose-viewmodel` 4.2.2. El módulo `kore-networking` agrega `ktor-client-core` 3.6.2 y
   `kotlinx-serialization-json` 1.11.0.
 
 | Herramienta de pruebas | Versión | Compilaciones |
 |---|---|---|
-| Mokkery (`dev.mokkery`) | 3.7.0 con Kotlin 2.5.x | Tests de KMP (incluido `androidHostTest`), JVM y apps Android. |
+| Mokkery (`dev.mokkery`) | 3.7.0 con Kotlin 2.5.x | Pruebas de KMP (incluido `androidHostTest`), JVM y apps Android. |
 | Compose UI Test | 1.13.0 | Pantallas y raíz de la app en `desktopTest` y pruebas JVM de escritorio. |
 | Robolectric | 4.17 | Arranque de la app Android en `androidHostTest`, sobre la JVM. |
 
 ## Usarlo
 
 La suscripción comercial incluye acceso de lectura al repositorio privado `keltam-labs/kore`.
-Para descargar el plugin y los artefactos Maven, usa un *personal access token (classic)* con
+Para descargar el complemento y los artefactos Maven, usa un *personal access token (classic)* con
 `read:packages`, emitido por un usuario con acceso de lectura al repositorio. GitHub Packages
 para Maven requiere un token clásico y rechaza los tokens *fine-grained*.
 
-En local, guarda las credenciales en `~/.gradle/gradle.properties`.
+En tu equipo, guarda las credenciales en `~/.gradle/gradle.properties`.
 
 ```properties
 keltam.gpr.user=<tu usuario de GitHub>
@@ -180,9 +184,9 @@ dependencyResolutionManagement {
 
 ### Configurar CI
 
-En el repositorio de tu app, crea la variable `KORE_PACKAGES_USER` con el usuario de GitHub
-y el secreto `KORE_PACKAGES_TOKEN` con su token clásico con `read:packages`. Pasa el par en el
-paso de Gradle del workflow del cliente.
+En el repositorio de tu app, guarda el nombre de usuario de GitHub en la variable `KORE_PACKAGES_USER`
+y su token clásico con el permiso `read:packages` en el secreto `KORE_PACKAGES_TOKEN`.
+Pasa ambos valores al paso que ejecuta Gradle en GitHub Actions.
 
 ```yaml
 - run: ./gradlew spotlessCheck build
@@ -191,15 +195,16 @@ paso de Gradle del workflow del cliente.
     KORE_PACKAGES_TOKEN: ${{ secrets.KORE_PACKAGES_TOKEN }}
 ```
 
-Gradle usa ambas variables cuando `GITHUB_ACTIONS` vale `true`. Fuera de Actions, toma
-ambas credenciales de `~/.gradle/gradle.properties`. Para leer los paquetes privados de Kore
-desde el repositorio de tu app se requiere el token clásico.
+Cuando `GITHUB_ACTIONS` vale `true`, Gradle lee ambas variables del entorno. En tu equipo,
+lee las credenciales de `~/.gradle/gradle.properties`. Para acceder a los paquetes privados de Kore
+desde el repositorio de tu app, necesitas el token clásico.
 
 Para probar cambios locales de Kore, ejecuta `./gradlew publishToMavenLocal`, agrega
-`mavenLocal()` en ambos bloques y usa la versión de desarrollo `0.0.0-local`.
+`mavenLocal()` a ambos bloques de repositorios y usa la versión de desarrollo `0.0.0-local`.
 
-Aplica Kore en cada módulo que declare registros. Este ejemplo configura una app JVM. Para un módulo
-multiplataforma, aplica `org.jetbrains.kotlin.multiplatform` y configura sus targets.
+Aplica el complemento de Kore en cada módulo que declare registros. Este ejemplo configura una app
+para JVM. Para un módulo multiplataforma, aplica `org.jetbrains.kotlin.multiplatform` y configura
+las plataformas de destino.
 
 ```kotlin
 // build.gradle.kts de la app
@@ -219,21 +224,26 @@ kore {
 }
 ```
 
-Con Kotlin 2.5.x, el plugin exige [argumentos nombrados](doc/style.es.md#e3--los-argumentos-siempre-van-nombrados) por defecto.
-Para migrar por módulo, usa `kore { namedArguments = false }` en los que aún no estén listos.
-Con Kotlin 2.5.x, corre `./gradlew koreNameArguments`, luego `./gradlew spotlessApply`, revisa los cambios
-y vuelve a activar E3. Consulta la [referencia del plugin](site/src/content/docs/es/reference/plugin.mdx).
+Con Kotlin 2.5.x, el complemento exige [argumentos nombrados](doc/style.es.md#e3--los-argumentos-siempre-van-nombrados)
+por defecto. Puedes desactivar E3 en cada módulo con `kore { namedArguments = false }`.
+Para agregar los nombres de los argumentos de forma automática, ejecuta `./gradlew koreNameArguments`
+y luego `./gradlew spotlessApply`. Revisa los cambios y vuelve a activar E3 donde lo hayas desactivado.
+Consulta la [referencia del complemento](site/src/content/docs/es/reference/plugin.mdx).
 
-Kore aplica la versión de KSP que declares, y agrega `kore` y `kore-compiler` con la versión del plugin.
-También agrega `kore-output` en todas las capas salvo Navigation y `kore-sync` donde configura KSP.
-El plugin admite Kotlin JVM, Kotlin Multiplatform y apps Android con Kotlin integrado de AGP 9.
-Si el módulo aplica `application` o `com.android.application`, Kore infiere `app()`. El paquete se toma de
-`packageName`, del `namespace` de Android o del `group` de Gradle, en ese orden.
+Kore usa la versión de KSP que declares. En los módulos donde configura KSP, el complemento agrega
+`kore-compiler` y `kore-sync` con su misma versión. En las capas de dominio y navegación agrega
+`kore-annotations` y `koin-core`. En las demás, agrega `kore`. Todas las capas salvo la de navegación
+también incluyen `kore-output`.
 
-El plugin genera `KoreStart.kt` al sincronizar en multiplataforma y Android. En JVM, la importación genera
-el archivo si el IDE ejecuta `prepareKotlinIdeaImport`. También puedes ejecutar `generateKoreStart` directamente.
-KSP genera `koreModules` al compilar. Hasta entonces, el IDE puede marcar esa referencia dentro de
-`KoreStart.kt` y aun así resolver tu llamada a `startKore()`.
+El complemento admite Kotlin JVM, Kotlin Multiplatform y apps Android con Kotlin integrado en AGP 9.
+Kore reconoce la capa de aplicación por rutas como `:apps:main`. Si el módulo no tiene una capa asignada,
+también infiere `app()` cuando aplicas `application` o `com.android.application`. Para determinar el paquete,
+busca primero `packageName`, luego el `namespace` de Android y finalmente el `group` de Gradle.
+
+En apps multiplataforma y Android, el complemento genera `KoreStart.kt` al sincronizar el proyecto.
+En JVM, el IDE debe ejecutar `prepareKotlinIdeaImport` al importar el proyecto. También puedes ejecutar
+`generateKoreStart` directamente. El IDE puede reconocer `startKore()` aunque marque un error en
+`koreModules` dentro de `KoreStart.kt`. KSP genera `koreModules` al compilar.
 
 ```kotlin
 import com.example.notes.startKore
@@ -260,14 +270,16 @@ class App : Application() {
 ```
 
 La [guía de proyectos multimódulo](doc/guide.es.md#proyectos-multimódulo) muestra las dependencias indirectas y cómo
-excluir módulos. Consulta [El design system](doc/guide.es.md#el-design-system) para integrar y validar el tema.
+excluir módulos. Consulta [Sistema de diseño](doc/guide.es.md#el-design-system) para integrar y validar el tema.
 
 ### Resultados tipados
 
-En dominio, un contrato de repositorio puede declarar sus datos y los errores de la app con `Output<T, E>`.
-En la implementación con `@Repository`, sus funciones `suspend` corren en cola por defecto, salvo las
-que devuelven `Flow` o un subtipo. Las anotaciones `@Concurrent`, `@QueueKey` y `@SharedQueue` ajustan esas colas.
-[Reglas de los repositorios en cola](doc/processor.es.md#las-colas-de-los-repositorios).
+En la capa de dominio, usa `Output<T, E>` en el contrato del repositorio para indicar qué datos devuelve
+cada llamada y qué errores maneja la app. Cuando obtienes la interfaz de un repositorio con `@Repository`
+por medio de Koin, Kore pone en cola las llamadas a las funciones `suspend` por defecto. Las funciones
+que devuelven `Flow` o un subtipo y las llamadas directas a la implementación evitan la cola.
+Usa `@Concurrent`, `@QueueKey` y `@SharedQueue` para configurar las
+[colas de los repositorios](doc/processor.es.md#las-colas-de-los-repositorios).
 
 ```kotlin
 import com.keltam.kore.output.Output
@@ -287,36 +299,37 @@ Agrega `com.keltam.kore:kore-agent-ui` a la app y registra tu `LlmClient` en Koi
 `kore { app() }`, Kore descubre el módulo del chat al compilar y `startKore { … }` lo carga
 junto con los módulos de la app. Puedes registrar también un `AgentChatConfig`.
 
-Si la app controla su propio arranque de Koin, importa
-`com.keltam.kore.agent.ui.koinModule` y carga `modules(modules = AgentChatKore().koinModule)`
-en su bloque `startKoin`. Si ese bloque carga también `koreModules` para conservar
-los registros generados de la app, agrega
-`kore { exclude("com.keltam.kore.agent.ui.AgentChatKore") }` para cargar el chat una sola vez.
+Si tu app inicia Koin directamente, importa `AgentChatKore` y `koinModule` de
+`com.keltam.kore.agent.ui` y agrega `modules(modules = AgentChatKore().koinModule)` al bloque
+`startKoin`. Si también cargas `koreModules` para conservar los registros que genera Kore,
+usa `kore { exclude("com.keltam.kore.agent.ui.AgentChatKore") }` para cargar el chat una sola vez.
 
-En una composición que permanezca montada junto a `KoreNavHost`, llama a
-`rememberAgentChatOwner()` y pasa el resultado a `agentChatViewModel(owner = owner)`.
-El chat conserva su sesión en memoria al cambiar de destino y al recrear la composición
-con el mismo `LocalViewModelStoreOwner`, como al rotar la Activity en Android. Al
-limpiarse el store de ese dueño se libera el ViewModel y se cancela el turno activo.
-Al recrear el proceso se restaura el estado guardado disponible y comienza una sesión nueva.
-Ambas funciones están en `com.keltam.kore.agent.ui`.
+Llama a `rememberAgentChatOwner()` junto a `KoreNavHost`, fuera de los destinos, y pasa el resultado
+a `agentChatViewModel(owner = owner)`. Ambas funciones están en `com.keltam.kore.agent.ui`.
+
+Puedes cambiar de destino o recrear la composición sin perder la sesión mientras el componente padre
+conserve su `ViewModelStore`, como ocurre al girar la pantalla en Android. Cuando el sistema limpia
+ese almacén, libera el ViewModel y cancela el turno activo. Si no hay un `LocalViewModelStoreOwner`
+padre, la sesión dura lo mismo que la composición. Si el sistema recrea el proceso, el chat recupera
+el estado guardado que haya disponible e inicia otra sesión.
 
 ### Voz en el chat
 
-El chat ofrece dictado y modo voz si el motor está disponible. Desactiva ambos con
-`AgentChatConfig(voiceEnabled = false)` y configura el idioma con `voiceLanguageTag`
-(BCP 47, `en` por defecto). Registra `single<SpeechRecognizer> { recognizer }` en Koin
-para usar un backend propio como Whisper. Si falta ese registro, el chat usa
-`KoreSpeech.recognizer()`, que incorpora el motor web cuando el navegador lo admite.
+Si el motor de voz está disponible, puedes dictar texto o usar el modo de voz. Para desactivar ambos,
+usa `AgentChatConfig(voiceEnabled = false)`. Configura el idioma con `voiceLanguageTag` (una etiqueta
+BCP 47, `en` por defecto). Para elegir otro motor, como Whisper, registra
+`single<SpeechRecognizer> { recognizer }` en Koin. Si no registras ninguno, el chat usa
+`KoreSpeech.recognizer()`, que incluye el motor web en los navegadores compatibles.
 
-El dictado añade al final del borrador y conserva las ediciones de teclado.
-El modo voz envía cada frase al terminar de hablar, conserva el borrador y queda en pausa
-durante el turno, incluida la confirmación manual de herramientas. Cancelar, limpiar,
-minimizar o cerrar el chat apaga la captura. Si montas tu propia interfaz, llama a
-`AgentChatViewModel.onChatHidden()` desde el hilo de UI al ocultarla o desmontarla.
+El dictado agrega el texto al final del borrador y respeta lo que escribas con el teclado.
+En el modo de voz, el chat envía cada frase cuando terminas de hablar y conserva el borrador.
+El micrófono queda en pausa durante todo el turno, incluso mientras confirmas el uso de herramientas.
+La captura se detiene cuando cancelas el turno, borras la conversación, minimizas el chat o lo cierras.
+Si usas tu propia interfaz, llama a `AgentChatViewModel.onChatHidden()` desde el hilo de la interfaz
+al ocultarla o retirarla de la composición.
 
-- **Android.** Declara `android.permission.RECORD_AUDIO` en el manifest de la app o
-  comprueba que el manifest combinado lo incluya desde el backend. Con Whisper, crea
+- **Android.** Declara `android.permission.RECORD_AUDIO` en el manifiesto de la app o
+  comprueba que el manifiesto combinado incluya el permiso que declara el backend. Con Whisper, crea
   `AndroidMicrophonePermission(activity = activity)` en `onCreate` y llama a `request()` desde una
   acción del usuario antes de enviar `StartDictation` o `EnableVoiceMode`.
 - **iOS.** Incluye `NSMicrophoneUsageDescription` en `Info.plist` y usa
@@ -324,13 +337,12 @@ minimizar o cerrar el chat apaga la captura. Si montas tu propia interfaz, llama
   `NSSpeechRecognitionUsageDescription` y pide autorización de reconocimiento si el motor
   usa el framework Speech de Apple. Whisper usa el micrófono mediante AVFoundation.
 - **Web.** El navegador solicita permiso al iniciar el reconocimiento y puede usar un
-  servicio remoto. La entrada de texto sigue disponible si el motor o el permiso fallan.
+  servicio remoto. Si falla el motor o el usuario deniega el permiso, puede seguir escribiendo.
 
-Para solicitar el permiso desde el chat puedes sustituir el slot `input` de
-`AgentChatScaffold` e interceptar los dos intents de inicio, o pedirlo desde un control de
-la app antes de abrir el chat. Si la app delega el permiso a un motor propio, este debe
-solicitarlo al abrir `SpeechRecognizer.listen` y emitir `SpeechError.PermissionDenied`
-si se deniega.
+Para pedir permiso desde el chat, personaliza el parámetro `input` de `AgentChatScaffold` e intercepta
+`StartDictation` y `EnableVoiceMode`. También puedes pedirlo desde un control de la app antes de abrir
+el chat. Si tu propio motor gestiona el permiso, debe pedirlo al iniciar `SpeechRecognizer.listen`
+y emitir `SpeechError.PermissionDenied` si el usuario lo deniega.
 
 ### Configuración manual
 
@@ -345,63 +357,81 @@ que las compilaciones Kotlin y las demás tareas KSP dependan de `kspCommonMainK
 Pasa `kore.moduleId` en cada módulo y `kore.app=true` y `kore.package` en la app para que KSP genere `koreModules` y `startKore` al compilar.
 Consulta las [opciones de KSP](doc/processor.es.md#opciones-de-ksp).
 
-Lo que conviene saber del runtime:
+Ten en cuenta estas reglas al ejecutar la app.
 
-- **Escritorio.** En Desktop (JVM), `kore` trae `kotlinx-coroutines-swing` en tiempo de ejecución, así que
-  `Dispatchers.Main` es el hilo de eventos de Swing, el de Compose Desktop, y la app no tiene que agregarlo. Una app
-  JVM que quiera otro `Dispatchers.Main` tiene que excluir esa dependencia.
-- **Hilos.** El ViewModel vive en el `main` de su `DispatcherProvider` (el hilo principal, en la app). Los intents se
-  pueden enviar y el estado leer desde cualquier hilo; cambiar el estado o los substates va en `main`. La regla
-  completa está en el KDoc de `KoreViewModel`.
-- **`setUiState { }`.** El reductor puede correr más de una vez: debe ser puro y no puede suspender. Lo que hay que
-  esperar se calcula antes: `val items = repository.load(); setUiState { copy(items = items) }`.
-- **Errores no atrapados.** Un error que se escapa de una `@Action` no tumba la app: el runtime lo atrapa y, por
-  defecto, imprime su traza. `UncaughtIntentErrors.install { }` es opcional: sirve para mandarlos a un reporte de
-  fallos o a un log propio. Una `CancellationException` que no viene de cancelar el intent (la de un `withTimeout`
-  que vence dentro de la acción) también se reporta; la cancelación del intent, no. Para mostrarlos en la UI,
-  `UncaughtIntentErrors.collect { }` se llama en un solo lugar, la raíz de la UI: cada error llega a un solo
-  colector.
-- **Efectos.** Se atienden de a uno y en el orden en que se enviaron: un manejador que suspende (una navegación)
-  demora al siguiente, pero no lo cancela. Lo que se reemplaza al llegar algo nuevo (un diálogo, un snackbar) es un
-  `UiSubstate`. Se guardan hasta 64 efectos sin recibir; con más, el nuevo se descarta y el descarte llega a
-  `UncaughtIntentErrors`.
+- **Escritorio.** En Desktop (JVM), `kore` incluye `kotlinx-coroutines-swing` en tiempo de ejecución.
+  Así, `Dispatchers.Main` usa el hilo de eventos de Swing que usa Compose Desktop. No tienes que agregar
+  otra dependencia. Si tu app JVM necesita otro `Dispatchers.Main`, excluye `kotlinx-coroutines-swing`.
+- **Hilos.** El ViewModel usa el dispatcher `main` de su `DispatcherProvider`, que corresponde al
+  hilo principal de la app. Puedes enviar intents y leer el estado desde cualquier hilo. Modifica el estado
+  y los subestados en `main`. Consulta las reglas completas en el KDoc de `KoreViewModel`.
+- **`setUiState { }`.** Kore puede ejecutar el reductor varias veces. Usa una función pura, sin llamadas
+  que puedan suspenderse. Espera el resultado fuera del bloque, como en
+  `val items = repository.load(); setUiState { copy(items = items) }`.
+- **Errores sin capturar.** Si una `@Action` deja escapar un error, Kore lo captura y, por defecto, imprime
+  la traza. Usa `UncaughtIntentErrors.install { }` para enviar los errores a un servicio de informes
+  de fallos o a tu propio registro. Kore omite la cancelación del intent, pero informa de otras
+  excepciones de tipo `CancellationException`, por ejemplo cuando vence un `withTimeout` dentro de la acción.
+  Para mostrar los errores, llama a `UncaughtIntentErrors.collect { }` una sola vez en la raíz de la interfaz.
+  Kore conserva solo el último error pendiente y lo entrega a un único colector.
+- **Efectos.** El manejador procesa los efectos uno por uno, en el orden de envío. Si se suspende, por ejemplo
+  al navegar, retrasa el siguiente efecto sin cancelarlo. Usa un `UiSubstate` para mostrar contenido que
+  cambia al llegar otro valor, como un diálogo o un snackbar. Kore guarda hasta 64 efectos pendientes.
+  Si el búfer está lleno, descarta el efecto entrante y avisa a `UncaughtIntentErrors`.
 
-Kore aplica Mokkery por defecto con Kotlin 2.5.x. Con otra versión avisa una vez por build y lo omite.
-Para los tests unitarios de apps con Kotlin integrado de AGP 9, declara
+Con Kotlin 2.5.x, Kore activa Mokkery por defecto. Con otras versiones, lo omite y te avisa una vez
+por compilación. Para las pruebas unitarias de apps con Kotlin integrado en AGP 9, declara
 `id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false` en el bloque `plugins` de la raíz.
-El módulo `fixture` reúne los builders de modelos que comparten los tests de `data` y `ui`.
-Los builders de `Params` y `Result` de cada caso de uso viven junto a su test en `commonTest` de `domain`.
-Los tests usan ViewModels y casos de uso reales con mocks de las interfaces externas.
 
-Para probar los ViewModels está `com.keltam.kore:kore-test`. `runKoreTest { }` instala en
-`KoreDispatchers.provider` un dispatcher de test en `main`, y con él Kore no toca `Dispatchers.Main`, así que no hace
-falta `Dispatchers.setMain`. El test conecta el despacho con `bindKoreIntents` y la función que genera Kore para
-cada `@KoreModel` (`dispatch<ViewModel>Intent`): sin él, los intents esperan sin atenderse. Kore avisa una vez en
-`UncaughtIntentErrors` a los 5 segundos del primer intent y el mensaje de `awaitIdle` sugiere esa causa.
+En los proyectos que genera la CLI, `new repository` coloca en `fixture` los constructores de modelos
+que comparten las pruebas de `data` y `ui`. El comando `new usecase` genera los de `Params` y `Result`
+junto a la prueba del caso de uso, en `commonTest` del módulo `domain`. Las pruebas usan ViewModels
+y casos de uso reales y simulan las interfaces externas.
 
-En los proyectos de la CLI, `./gradlew desktopTest testAndroidHostTest` corre las pruebas comunes,
-las pantallas reales con Compose y Mokkery, y la raíz Android con Robolectric. Las pruebas
-`*RepositoryIntegrationTest` conectan el repositorio con el almacén real en memoria. Cuando no hay
-repositorio, `*RemoteDSIntegrationTest` prueba la fuente generada y su mapper con `fakeHttpClient`.
+Para probar ViewModels, usa `com.keltam.kore:kore-test`. Crea el modelo dentro de
+`runKoreTest { }` para que use el dispatcher de prueba que instala en `KoreDispatchers.provider`.
+Kore deja intacto `Dispatchers.Main`. Solo necesitas `Dispatchers.setMain` si tu código usa
+`Dispatchers.Main` directamente.
 
-La guía está en [Pruebas unitarias, de UI y de integración](doc/testing.es.md).
+Si creas el ViewModel a mano, llama a `bindKoreIntents` con la función que genera KSP para cada
+clase con `@KoreModel` (`dispatch<ViewModel>Intent`). Sin esa conexión, los intents quedan en espera
+indefinidamente. A los cinco segundos del primer intent, Kore envía un único aviso a `UncaughtIntentErrors`.
+El mensaje de `awaitIdle` también sugiere revisar esa conexión si se agota el tiempo de espera.
+
+En los proyectos que genera la CLI, `./gradlew desktopTest testAndroidHostTest` ejecuta las pruebas
+comunes, prueba las pantallas reales con Compose y Mokkery y comprueba el arranque de Android con Robolectric.
+El comando `new repository` genera `*RepositoryIntegrationTest` para probar el repositorio con el almacén
+real en memoria. El comando `new api` genera `*RemoteDSIntegrationTest` para probar la fuente de datos
+remota y el mapeador con `fakeHttpClient`, aunque la feature también tenga un repositorio.
+
+Consulta la guía de [pruebas unitarias, de interfaz y de integración](doc/testing.es.md).
 
 ### La capa de Compose
 
-Para cada `@KoreScreen`, KSP busca en el mismo paquete la clase `<X>ViewModel` con `@KoreModel`.
-La función se llama `<X>Screen` también en diálogos y hojas, y usa `Stateful<XViewModel> { … }` sin recibir el ViewModel.
+Para cada función con `@KoreScreen`, KSP busca en el mismo paquete la clase `<X>ViewModel` con
+`@KoreModel`. Llama a la función `<X>Screen`, también para diálogos y hojas inferiores. Usa
+`Stateful<XViewModel> { … }` en el cuerpo. Cada parámetro debe tener un valor predeterminado.
+La función no admite el ViewModel como parámetro.
 
-El `Stateful` de la pantalla usa el ViewModel de su entrada si coinciden el `ViewModelStoreOwner` y el tipo
-solicitado, y cualquier otro `Stateful` pide el suyo a Koin.
+`Stateful` reutiliza el ViewModel de la entrada de la pila de navegación si coinciden el
+`ViewModelStoreOwner` y la clase exacta que pediste. En los demás casos, lo busca en Koin,
+salvo en las vistas previas.
 
-Dentro están los interactores `uiState()`, `execUiIntent(intent = intent)`, `OnUiEffect { }`, `isLoading()`, los de los substates
-(`uiSubstate<T>()`, `uiSubstateIsEnabled<T>()`, `UiSubstateIsEnabled<T> { }`, `enableUiSubstate`,
-`disableUiSubstate<T>()`, `disableAllUiSubstates()`) y `OnInit { }`, que corre una sola vez por ViewModel:
+Dentro del bloque puedes usar `uiState()`, `execUiIntent(intent = intent)`, `OnUiEffect { }` e `isLoading()`.
+Para trabajar con subestados tienes `uiSubstate<T>()`, `uiSubstateIsEnabled<T>()`, `UiSubstateIsEnabled<T> { }`,
+`enableUiSubstate`, `disableUiSubstate<T>()` y `disableAllUiSubstates()`. El bloque `OnInit { }` se ejecuta
+una vez por ViewModel. Si la pantalla sale de la composición antes de que termine el bloque,
+Kore vuelve a intentarlo en la siguiente visita.
+
+Este ejemplo usa la instancia de `KoreNavigation` que Kore registra en Koin cuando la app incluye
+`kore-navigation` y `kore-driver`. El manejador del efecto llama a `back()` en el host predeterminado.
 
 ```kotlin
 import com.example.session.SessionUiEffect as UiEffect
 import com.example.session.SessionUiIntent as UiIntent
 import com.example.session.SessionUiSubstate as UiSubstate
+import com.keltam.kore.navigation.KoreNavigation
+import org.koin.mp.KoinPlatform
 
 @KoreScreen(
     route = SessionRoute::class,
@@ -413,6 +443,7 @@ fun SessionScreen() = Stateful<SessionViewModel> {
     OnInit { execUiIntent(intent = UiIntent.Initialization) }
     OnUiEffect { effect ->
         if (effect is UiEffect.Closed) {
+            val navigator = KoinPlatform.getKoin().get<KoreNavigation>()
             navigator.back()
         }
     }
@@ -426,25 +457,29 @@ fun SessionScreen() = Stateful<SessionViewModel> {
 }
 ```
 
-- **Substates.** `DialogUiSubstate`, `BottomSheetUiSubstate` y `FlexModalUiSubstate` (diálogo en una ventana ancha,
-  bottom sheet en una angosta) abren su contenido mientras el substate está habilitado y lo cierran con `dismiss()`;
-  `ModalUiSubstate` es la base, y dibuja donde se declara. `SnackbarHostUiSubstate` va en el `snackbarHost` de un
-  `Scaffold`: encola los snackbars y los muestra de a uno. Kore no trae tema ni componentes visuales: el contenido de
-  cada uno, el snackbar incluido, lo pone la app.
-- **Substates globales.** `GlobalUiSubstate(substates = { … }) { … }` en la raíz de la UI declara una vez cómo se
-  dibujan los substates que puede mostrar cualquier pantalla (un error, una sesión vencida). Cada `Stateful` los
-  dibuja con su ViewModel, que los habilita sobre sí mismo como cualquier otro: `ErrorDialog(message = message).enable()`.
-- **Previews.** `ScreenPreview(uiState = uiState) { SessionScreen() }` dibuja la pantalla
-  sin ViewModel ni Koin: el estado y los substates salen de la preview, y cada intent hace lo que la preview declara
-  para su clase. No aplica tema, `OnInit` no corre y `OnUiEffect` no recibe nada.
-- **`OnInit` tras recrear el proceso.** La marca de «inicializado» vive en memoria, igual que el estado: si el sistema
-  recrea el proceso, la inicialización vuelve a correr con el ViewModel nuevo.
+- **Subestados.** `DialogUiSubstate`, `BottomSheetUiSubstate` y `FlexModalUiSubstate` muestran su contenido
+  mientras el subestado está activo. El modal flexible muestra un diálogo en ventanas anchas y una hoja
+  inferior en ventanas estrechas. Llama a `dismiss()` para cerrarlo. El componente base `ModalUiSubstate`
+  muestra el contenido donde lo declaras. Coloca `SnackbarHostUiSubstate` en el parámetro `snackbarHost`
+  de un `Scaffold` para poner los snackbars en cola y mostrarlos uno por uno. Tu app define el tema,
+  los componentes visuales y el contenido de cada uno, incluido el snackbar.
+- **Subestados globales.** Usa `GlobalUiSubstate(substates = { … }) { … }` en la raíz de la interfaz
+  para definir una sola vez cómo mostrar un error, una sesión vencida u otro subestado común a varias
+  pantallas. Cada `Stateful` los muestra con su propio ViewModel, que los activa igual que cualquier
+  otro subestado, por ejemplo con `ErrorDialog(message = message).enable()`.
+- **Vistas previas.** `ScreenPreview(uiState = uiState) { SessionScreen() }` muestra la pantalla sin
+  ViewModel ni Koin. La vista previa aporta el estado y los subestados y define qué hacer con cada
+  tipo de intent. Omite el tema y `OnInit`, y no envía efectos a `OnUiEffect`.
+- **`OnInit` al recrear el proceso.** Kore guarda en memoria tanto el estado como la marca de inicialización.
+  Si el sistema recrea el proceso, el ViewModel vuelve a inicializarse.
 
 ### Fuentes de datos remotas
 
 Activa `kore { networking() }` en los módulos que declaran interfaces `@RemoteDS` o funciones
 `@HttpClientInstance`. Con configuración manual, agrega `kore-networking` de la misma versión que
-`kore-compiler`. Configura un motor Ktor por plataforma y la conversión JSON en el cliente.
+`kore-compiler`. Configura un motor de Ktor por plataforma. Para usar JSON en el ejemplo, aplica el complemento
+de serialización de Kotlin en el módulo del DTO y agrega `ktor-client-content-negotiation` y
+`ktor-serialization-kotlinx-json` al módulo del cliente.
 
 ```kotlin
 // Módulo de red
@@ -482,40 +517,41 @@ fun NoteDto.toNote(): Note = Note(
 Kore genera la implementación y registra una fábrica de `NotesRemoteDS` en Koin. Las llamadas
 devuelven `Output.Success` con los datos o `Output.Failure` con un `NetworkError`. Para elegir
 un cliente con nombre, usa el mismo nombre en `@HttpClientInstance(name = "status")` y
-`@RemoteDS(client = "status")`. La app valida los clientes en todos los módulos que carga.
+`@RemoteDS(client = "status")`. Al compilar, KSP comprueba los registros de clientes en todos los módulos que carga la app.
 
-El comando `kore new api profile Profile` genera la interfaz `@RemoteDS`, el modelo, el DTO y el mapper.
+El comando `kore new api profile Profile` genera la interfaz `@RemoteDS`, el modelo, el DTO y el mapeador.
 `<X>RemoteDSIntegrationTest` prueba el GET, el mapeo y un error HTTP con `fakeHttpClient`.
 Consulta la [guía de clientes HTTP](doc/guide.es.md#6-clientes-http).
 
-Los tests de `js` y `wasmJs` en el navegador de un módulo que trae Ktor necesitan un ajuste de Karma.
-Kotlinx-io, que llega con Ktor, deja un `import.meta` que el navegador rechaza en el bundle de los tests.
-Aplica el [ajuste de la guía de pruebas](https://docs.keltam.com/kore/es/guides/testing/#karma-y-ktor-en-web).
+Si tu módulo incluye Ktor y ejecutas pruebas de `js` y `wasmJs` en el navegador, ajusta la configuración
+de Karma. La biblioteca kotlinx-io, una dependencia de Ktor, deja una expresión `import.meta` en el
+paquete de pruebas que el navegador rechaza. Aplica el
+[ajuste de la guía de pruebas](https://docs.keltam.com/kore/es/guides/testing/#karma-y-ktor-en-web).
 
 ### Voz en Web
 
-El navegador puede usar un servicio remoto para reconocer la voz. La app mantiene disponible la entrada de texto
-cuando el reconocimiento de voz no está disponible.
+El navegador puede usar un servicio remoto para reconocer la voz. Si el reconocimiento no está
+disponible, puedes seguir escribiendo en el chat.
 
 ### Dictado local con Whisper
 
-Agrega `com.keltam.kore:kore-speech-whisper` en los source sets Android, iOS o Desktop.
-Crea un reconocedor en el punto de entrada de cada plataforma e inyéctalo como `SpeechRecognizer`
-en tu código compartido. Usa `KoreSpeechWhisper.recognizer(config = config)` en iOS y Desktop y
-`KoreSpeechWhisper.recognizer` con los argumentos `context` y `config` en Android.
+Agrega `com.keltam.kore:kore-speech-whisper` a los conjuntos de fuentes de Android, iOS o Desktop.
+Crea un reconocedor en el punto de entrada de cada plataforma e inyéctalo en el código compartido
+como `SpeechRecognizer`. En iOS y Desktop usa `KoreSpeechWhisper.recognizer(config = config)`.
+En Android, pasa `context` y `config` a `KoreSpeechWhisper.recognizer`.
 
-Conserva una instancia por app. Puedes llamar a `prepare { progress -> … }` al habilitar voz,
-o dejar que `listen(languageTag = "en-US")` inicie la preparación y emita `SpeechEvent.Preparing`. El motor
-usa el idioma base de cada etiqueta BCP 47. Cancelar la colección libera el micrófono y permite
-que la descarga continúe. Usa `cancelPreparation()` para cancelar la descarga. La próxima
-preparación reutiliza el archivo si coincide con el tamaño y el SHA-256.
+Usa una sola instancia por app. Al activar la voz, puedes llamar a `prepare { progress -> … }`
+en el reconocedor de Whisper. También puedes dejar que `listen(languageTag = "en-US")` inicie
+la preparación y emita `SpeechEvent.Preparing`. El motor usa el idioma base de la etiqueta BCP 47.
+Si cancelas la recolección del flujo, el motor libera el micrófono y la descarga continúa. Para detenerla, llama a `cancelPreparation()`. En la siguiente preparación,
+Whisper reutiliza el archivo si el tamaño y el SHA-256 coinciden con los del modelo.
 
-`WhisperConfig` permite indicar un `WhisperModel` multilingüe con URL, tamaño y SHA-256,
-y elegir un directorio privado de caché. Por defecto se descarga Small Q5_1 en Android e iOS
-y Large V3 Turbo Q5_0 en Desktop. La caché usa el directorio de la app en los móviles
-y el directorio de caché del usuario en Desktop. El audio se procesa localmente.
+Con `WhisperConfig` puedes elegir un directorio privado de caché e indicar la URL, el tamaño y el SHA-256
+de un `WhisperModel` multilingüe. Por defecto, Whisper descarga Small Q5_1 en Android e iOS y Large V3
+Turbo Q5_0 en Desktop. En móviles, guarda el modelo en el directorio de la app. En Desktop, usa la caché
+del usuario. Whisper procesa el audio en el dispositivo.
 
-- **Android.** El manifest del backend declara `RECORD_AUDIO`. Crea
+- **Android.** El manifiesto del backend declara `RECORD_AUDIO`. Crea
   `AndroidMicrophonePermission(activity = activity)` durante `onCreate` y llama a `request()` desde una
   acción del usuario antes de escuchar.
 - **iOS.** Incluye `NSMicrophoneUsageDescription` en el `Info.plist` de la app y pide acceso
@@ -527,10 +563,11 @@ y el directorio de caché del usuario en Desktop. El audio se procesa localmente
 
 ## Desarrollo
 
-Consulta el [estilo de Kotlin](doc/style.es.md#configuración). Antes de enviar cambios, aplica el formato con
-`./gradlew spotlessApply` y compruébalo con `./gradlew spotlessCheck`. Si cambias las reglas, corre también
-`./gradlew :kore-gradle-plugin:kore-ktlint-rules:test`. El compilador comprueba los argumentos nombrados en producción y tests.
-Para probar el checker o migrar llamadas, sigue el [procedimiento de E3](doc/style.es.md#migrar-argumentos-con-e3).
+Consulta la [guía de estilo de Kotlin](doc/style.es.md#configuración). Antes de enviar cambios, aplica
+el formato con `./gradlew spotlessApply` y compruébalo con `./gradlew spotlessCheck`. Si cambias las reglas,
+ejecuta también `./gradlew :kore-gradle-plugin:kore-ktlint-rules:test`. El compilador comprueba los argumentos
+nombrados tanto en el código de producción como en las pruebas. Para probar la regla o agregar nombres
+a los argumentos, sigue el [procedimiento de E3](doc/style.es.md#migrar-argumentos-con-e3).
 
 ```bash
 ./gradlew build                    # todos los targets (iOS solo en macOS)
@@ -538,86 +575,92 @@ Para probar el checker o migrar llamadas, sigue el [procedimiento de E3](doc/sty
 ./gradlew publishToMavenLocal      # para probar en otro proyecto con mavenLocal() (versión 0.0.0-local)
 ```
 
-`kore.ios` solo acepta `true` (o sin definir) y `false`: cualquier otro valor (`ture`, `1`) hace fallar el build al
-configurar, para que no apague iOS en silencio.
+`kore.ios` solo acepta `true` (el valor predeterminado) y `false`. Para evitar que un error de escritura
+desactive iOS sin que lo notes, Gradle detiene la configuración si recibe otro valor, como `ture` o `1`.
 
-Lo que hace falta en la máquina:
+Instala estas herramientas en tu equipo.
 
-- **Un JDK 21 o más nuevo** para arrancar `gradlew` (por ejemplo Temurin, o el JBR que trae Android Studio): lint de
-  Android lo exige porque `kore-speech-whisper` apunta a Java 21. Los JDK 17 y 21 de las toolchains los baja Gradle si
-  faltan. La versión de Java vive en `KORE_JVM_TOOLCHAIN`, en `build-logic`, y
-  se repite en `ci.yml` y `release.yml`.
-- **El Android SDK** con la plataforma de compilación `platforms;android-37.1`, indicado con `ANDROID_HOME` o con `sdk.dir` en
-  `local.properties` (que no se versiona).
-- **Chrome o Chromium** para los tests de `js` y `wasmJs`, que corren en el navegador (con `CHROME_BIN` si no está
-  en la ruta por defecto).
-- **Xcode**, solo en macOS, para los targets de iOS.
+- **JDK 21 o posterior** para ejecutar `gradlew`. Puedes usar Temurin o el JBR de Android Studio.
+  Android Lint necesita Java 21 porque `kore-speech-whisper` usa esa versión. Gradle descarga los JDK
+  17 y 21 si faltan. La constante `KORE_JVM_TOOLCHAIN` de `build-logic` fija la versión predeterminada
+  en 17. Tanto `ci.yml` como `release.yml` instalan los JDK 17 y 21.
+- **Android SDK** con la plataforma de compilación `platforms;android-37.1`. Indica la ruta en
+  `ANDROID_HOME` o en `sdk.dir` dentro de `local.properties`. Mantén ese archivo fuera del control de versiones.
+- **Chrome o Chromium** para las pruebas de `js` y `wasmJs` en el navegador. Si el navegador está en otra
+  ruta, indícala con `CHROME_BIN`.
+- **Xcode** en macOS para compilar para iOS.
 
-Los tests de `commonTest` corren en Desktop (JVM), en los tests de host de Android (`testAndroidHostTest`: en la
-JVM, sin Robolectric, contra la variante Android de Kore), en `js` y `wasmJs` y, en macOS, en iOS. Los de host de
-Android no ejercitan el `Looper` ni el `Dispatchers.Main` de Android. Los tests de `kore-compose` que dibujan Compose
-(`runComposeUiTest`) están en `desktopTest` y corren solo en Desktop.
+Las pruebas de `commonTest` se ejecutan en Desktop (JVM), Android, `js`, `wasmJs` y, en macOS, también en iOS.
+En Android, `testAndroidHostTest` prueba la variante Android de Kore en la JVM sin Robolectric.
+Estas pruebas no usan el `Looper` ni el `Dispatchers.Main` de Android. Las pruebas de `kore-compose` que
+muestran la interfaz con `runComposeUiTest` están en `desktopTest` y solo se ejecutan en Desktop.
 
-Al subir Kotlin, Compose o cualquier dependencia con parte npm, los `yarn.lock` de `kotlin-js-store/` dejan de
-coincidir y el build de `js` y `wasmJs` falla hasta regenerarlos:
-`./gradlew kotlinUpgradeYarnLock kotlinWasmUpgradeYarnLock`, y se versiona lo que cambie en `kotlin-js-store/`.
+Si actualizas Kotlin, Compose u otra dependencia que use npm, los archivos `yarn.lock` de `kotlin-js-store/`
+pueden quedar desactualizados. En ese caso, las compilaciones de `js` y `wasmJs` fallan hasta que regeneres
+los archivos. Ejecuta `./gradlew kotlinUpgradeYarnLock kotlinWasmUpgradeYarnLock` e incluye los cambios
+de `kotlin-js-store/` en el control de versiones.
 
-El [CI](.github/workflows/ci.yml) ejecuta `build` en Linux y sin iOS en cada PR, en cada push a
-`main` y a mano. También corre `publishToMavenLocal` y comprueba los POM, los archivos `.module` y el
-marcador del plugin. Cada módulo publicado necesita su propia descripción en `build.gradle.kts`.
-El job `build-macos` corre solo por ejecución manual e incluye iOS. El release también prueba iOS.
-El [workflow del sitio](.github/workflows/pages.yml) publica la guía desde `main` en el repositorio
-público `keltam-labs/docs`, bajo `kore/`.
+El [flujo de CI](.github/workflows/ci.yml) usa una Mac del proyecto para ejecutar `build` sin iOS
+en cada PR, en cada push a `main` y cuando inicias el flujo a mano. También ejecuta `publishToMavenLocal` y comprueba los POM,
+los archivos `.module` y el marcador del complemento. Cada módulo publicado necesita su propia descripción
+en `build.gradle.kts`. El trabajo `build-macos` solo se ejecuta cuando inicias el flujo a mano e incluye iOS.
+El flujo de publicación también prueba iOS. El [flujo del sitio](.github/workflows/pages.yml) publica la guía
+desde `main` en el directorio `kore/` del repositorio público `keltam-labs/docs`.
 
-Si un job falla, los reportes de tests quedan como artefacto `test-reports-<job>` durante 7 días, en la pestaña
-*Summary* del run; el release hace lo mismo.
+Si falla una tarea de compilación de Gradle, puedes descargar los informes de pruebas durante siete días
+desde la pestaña *Summary* de la ejecución. Busca el artefacto `test-reports-<job>` tanto en CI como
+en el flujo de publicación.
 
-[Dependabot](.github/dependabot.yml) propone las subidas una vez al mes: las acciones de los workflows en un PR, y
-las dependencias de Gradle con Kotlin, KSP, Compose Multiplatform, AGP, el wrapper de Gradle y foojay juntos en otro.
-El PR que sube Kotlin va a fallar en el CI hasta regenerar los `yarn.lock` (ver arriba), en su misma rama.
-Mantén `gradle/actions/setup-gradle` fijado en la v5. Decide cualquier cambio de versión manualmente.
+[Dependabot](.github/dependabot.yml) busca actualizaciones cada mes. Agrupa las acciones de GitHub en un PR
+y Kotlin, KSP, kctfork, Compose Multiplatform, AGP, el wrapper de Gradle y foojay en otro. Ktor tiene
+su propio grupo. Si al actualizar Kotlin cambian las dependencias de npm, regenera los archivos `yarn.lock`
+en la rama del PR como se indica arriba para que pasen las pruebas de CI.
+Mantén `gradle/actions/setup-gradle` en la versión 5 y revisa manualmente los cambios de versión mayor.
 
 ### Publicar una versión
 
-Un tag `vX.Y.Z` sobre un commit de `main` publica todos los artefactos con la versión `X.Y.Z`
-([`release.yml`](.github/workflows/release.yml), en macOS para incluir iOS). Antes de cada tag, agrega a las dos versiones del
-[CHANGELOG](CHANGELOG.es.md) la sección `## [X.Y.Z] - AAAA-MM-DD` en un PR a `main`. Mueve los cambios de «Sin publicar» (`Unreleased` en inglés) a esa sección,
-deja el apartado anterior vacío y actualiza los enlaces del final. En el mismo PR, sube `var version` en
-`cli/cli.go` a `X.Y.Z`.
-Crea el tag anotado sobre `main` al día.
+Al subir un tag `vX.Y.Z` que apunta a un commit de `main`, el
+[flujo de publicación](.github/workflows/release.yml) publica los artefactos con la versión `X.Y.Z`.
+El paso de publicación de Gradle se ejecuta en macOS para incluir iOS.
+
+Antes de crear el tag, abre un PR a `main`. Agrega la sección `## [X.Y.Z] - AAAA-MM-DD` a ambas
+versiones del [registro de cambios](CHANGELOG.es.md). Mueve a esa sección el contenido de «Sin publicar»
+(«Unreleased» en inglés), deja vacío el apartado «Sin publicar» y actualiza los enlaces del final.
+En el mismo PR, cambia `var version` en `cli/cli.go` a `X.Y.Z`.
+Cuando el PR esté en `main`, actualiza tu rama local y crea el tag anotado.
 
 ```bash
 git switch main && git pull --ff-only && git tag -a vX.Y.Z -m "Kore X.Y.Z" && git push origin vX.Y.Z
 ```
 
-El workflow falla antes de compilar si el tag no tiene exactamente la forma `vX.Y.Z` (sin sufijos como `-rc1`) o
-si su commit no está en `main` o si la versión de la CLI difiere de `X.Y.Z`. En esos casos no se
-publica nada. Borra el tag
-(`git push origin :refs/tags/vX.Y.Z && git tag -d vX.Y.Z`).
+El flujo se detiene antes de compilar si el tag no sigue el formato exacto `vX.Y.Z` (sin sufijos como
+`-rc1`), si el commit no pertenece a `main` o si la versión de la CLI difiere de `X.Y.Z`. En esos casos,
+el flujo no publica nada. Borra el tag con `git push origin :refs/tags/vX.Y.Z && git tag -d vX.Y.Z`.
 
-Cuando termina la publicación de los artefactos Gradle, el job de la CLI crea el GitHub Release si hace falta,
-adjunta los binarios y publica `cli/vX.Y.Z` para `go install`. Al crear el release usa el título
-`Kore X.Y.Z` y la sección correspondiente de `CHANGELOG.md` en inglés como notas. Si falta esa sección, el job falla
-al intentar crear el release.
+Una vez que Gradle publica los artefactos, `cli-release` crea la versión en GitHub Releases si hace falta,
+adjunta los binarios y sube el tag `cli/vX.Y.Z` para `go install`. Al crear la versión, usa el título
+`Kore X.Y.Z` y toma las notas de la sección correspondiente de `CHANGELOG.md` en inglés. Si falta esa sección,
+`cli-release` falla al intentar crear la versión.
 
-Corre un release a la vez, y el que está subiendo no se cancela. GitHub deja uno solo en espera: si se empujan dos
-tags mientras otro sube, el que esperaba se cancela y hay que relanzarlo.
+GitHub deja que termine la publicación en curso y mantiene como máximo una en espera. Si subes dos tags
+durante una publicación, GitHub cancela la primera ejecución pendiente y tienes que reiniciarla.
 
-`./gradlew publish` (las tareas `PublishToMavenRepository`) se niega a subir nada si faltan las credenciales, si
-`kore.version` no tiene la forma `X.Y.Z` o si `kore.ios=false`. Las credenciales salen de una sola fuente: en GitHub
-Actions, de `GITHUB_ACTOR` y `GITHUB_TOKEN`; fuera de él, de `keltam.gpr.user` y `keltam.gpr.token` en
-`~/.gradle/gradle.properties`. `build` y `publishToMavenLocal` no pasan por esas tareas y siguen sin pedir nada.
+Al ejecutar `./gradlew publish`, las tareas `PublishToMavenRepository` bloquean la publicación si faltan
+credenciales, si `kore.version` no sigue el formato `X.Y.Z` o si `kore.ios=false`. Gradle toma ambas credenciales
+de una sola fuente. En GitHub Actions usa `GITHUB_ACTOR` y `GITHUB_TOKEN`. En tu equipo usa `keltam.gpr.user`
+y `keltam.gpr.token` de `~/.gradle/gradle.properties`. Las tareas `build` y `publishToMavenLocal` omiten
+esos pasos de publicación y no requieren credenciales.
 
-El release compila y prueba todo antes de subir el primer artefacto, pero la subida no es atómica: si falla a
-mitad (por ejemplo, por la red), quedan unos artefactos con la versión `X.Y.Z` y otros sin ella. GitHub Packages
-no deja volver a subir una versión que ya existe, así que «Re-run failed jobs» falla en el primer artefacto que
-ya subió. Hay dos salidas:
+El flujo compila y prueba todo antes de subir el primer artefacto. La publicación no es atómica.
+Si la conexión se interrumpe a mitad del proceso, solo algunos artefactos tendrán la versión `X.Y.Z`.
+GitHub Packages rechaza las versiones duplicadas, así que *Re-run failed jobs* falla al llegar al primer
+artefacto que se publicó. Tienes dos opciones para recuperarte.
 
-- Borrar en GitHub Packages la versión `X.Y.Z` de cada paquete que alcanzó a subir (en la página del paquete,
-  *Package settings* › *Manage versions*) y volver a correr el workflow.
-- Saltar esa versión. En un nuevo commit en `main`, subir `var version` en `cli/cli.go` a la siguiente
-  versión de parche y agregar la sección correspondiente en `CHANGELOG.md` y `CHANGELOG.es.md`.
-  Después, crear el tag anotado `vX.Y.(Z+1)` sobre ese nuevo commit y subir el tag.
+- En GitHub Packages, elimina la versión `X.Y.Z` de cada paquete que se publicó. En la página del paquete,
+  abre *Package settings* › *Manage versions*. Luego vuelve a ejecutar el flujo.
+- Omite esa versión. En otro commit de `main`, cambia `var version` en `cli/cli.go` a la siguiente versión
+  de parche y agrega la sección correspondiente a `CHANGELOG.md` y `CHANGELOG.es.md`.
+  Crea el tag anotado `vX.Y.(Z+1)` en ese commit y súbelo.
 
 ## Licencia comercial
 

@@ -1,13 +1,13 @@
 ---
 title: Advanced navigation
-description: Share a shell, distribute destinations across hosts and control access and results.
+description: Share a menu across screens, route commands to different hosts and handle guards, results and deep links.
 ---
 
 ## Graphs
 
-Declare the graph and its keys as objects in `navigation/routes`. Add each screen
-with `@KoreScreen(graph = …)`. In the Notes app, both menu sections share
-`SessionGraph`. Note details use `NoteDetailGraph` to open in a side panel.
+In this example, both menu sections use `SessionGraph`. Note details have their own graph,
+`NoteDetailGraph`, so they can open in a side panel. Declare each graph and its keys as
+objects in `navigation/routes`. Assign screens to graphs with `@KoreScreen(graph = …)`.
 
 ```kotlin title="NotesRoutes.kt"
 object SessionShell : KoreShellKey
@@ -44,19 +44,19 @@ data class NoteDetailRoute(
 data object SignInRoute
 ```
 
-Register `NotesRoute` and `AboutRoute` with `graph = SessionGraph::class`, and
-`NoteDetailRoute` with `graph = NoteDetailGraph::class`. Register `SignInRoute` in the
-default graph, `Main`, which hosts sign-in on the main host.
+Use `graph = SessionGraph::class` for `NotesRoute` and `AboutRoute`, and
+`graph = NoteDetailGraph::class` for `NoteDetailRoute`. Register `SignInRoute` in the default
+graph, `Main`, so the sign-in screen opens on the main host.
 
-Kore evaluates `guards` in order. The `shell` and `transition` keys define the presentation.
-The `host` key specifies where the route opens and `compactHost` specifies where it opens in compact mode.
-Without a compact key, both modes use the same host.
+Kore checks `guards` in order. Use `shell` for the shared layout and `transition` for the
+animation. Routes open on `host` unless you specify a different `compactHost` for compact mode.
 
 ## Shell and back stacks per menu entry
 
-A shell wraps the host in shared UI. Implement its key with `@KoreShell` and call
-`content()` where the destination appears. If the menu has its own view model, connect it once
-with `NavigateWithKore()`. Generated destinations already connect their view models.
+A shell wraps the host in shared UI, such as a menu. Annotate the composable with `@KoreShell`
+to bind it to its key. Call `content()` where you want the destination to appear. If the menu
+has its own view model, call `NavigateWithKore()` once to handle its navigation commands.
+Generated destinations connect their view models automatically.
 
 ```kotlin
 @KoreShell(key = SessionShell::class)
@@ -76,14 +76,14 @@ fun SessionMenu(content: @Composable () -> Unit) {
 }
 ```
 
-`@InShell(key = OtherShell::class)` selects a screen's shell and `@NoShell` skips it.
-Floating destinations keep the shell of the screen underneath. `KoreNavHost`
-already includes `KoreShellHost`. If you use your own `NavHost`, wrap it in
-`KoreShellHost(navController = controller) { … }` to apply the shell according to the active entry.
+Use `@InShell(key = OtherShell::class)` to override the graph’s shell for a screen or `@NoShell`
+to hide it. Floating destinations keep the underlying screen’s shell. `KoreNavHost` includes
+`KoreShellHost`. If you use your own `NavHost`, wrap it in
+`KoreShellHost(navController = controller) { … }` to follow the active screen’s shell.
 
-In each menu action, navigate to the section's root route with `restoreStack()`. When you switch
-sections, the host saves the active back stack and restores the selected section's stack, including
-the top destination and saved state.
+In each menu action, navigate to the section’s root route with `restoreStack()`. When you switch
+sections, the host saves the current stack. If you’ve visited the selected section, the host
+restores its stack, including the top destination and its saved state.
 
 Declare menu intents in `SessionMenuIntent` and their actions in `SessionMenuViewModel`.
 
@@ -114,16 +114,15 @@ fun openAbout(nav: Navigator) {
 
 ## Transitions
 
-Select `Fade`, `SlideHorizontal`, `SlideVertical` or `None` in the graph. For a screen with
-its own transition, use `@WithTransition(key = Fade::class)`. To define a different transition,
-declare a `KoreTransitionKey` and implement `NavTransition` in an object annotated with
-`@KoreTransition(key = MyKey::class)`. The host uses its default transition when the destination
-has no assignment.
+Choose `Fade`, `SlideHorizontal`, `SlideVertical` or `None` for the graph. Override it on a screen
+with `@WithTransition(key = Fade::class)`. For a custom transition, declare a `KoreTransitionKey`
+and implement `NavTransition` in an object annotated with `@KoreTransition(key = MyKey::class)`.
+If neither the screen nor its graph specifies a transition, the host uses its default.
 
 ## Hosts and compact mode
 
-Share a `KoreNavigationScope` among sibling hosts. Provide `LocalKoreCompact` around the
-scope with the value that matches the window size.
+Wrap sibling hosts in one `KoreNavigationScope`. Set `LocalKoreCompact` outside the scope so
+both hosts use the same layout mode. Your app decides when the window is compact.
 
 ```kotlin
 @Composable
@@ -151,8 +150,8 @@ fun NotesWindow(
 }
 ```
 
-When you select a note, the list sends `NotesIntent.OpenNote(val id: Long)`. Its view model
-opens the details with this action.
+When you select a note, the list sends `NotesIntent.OpenNote` with the note’s `id` (`Long`).
+The list’s view model handles the intent by opening the detail screen.
 
 ```kotlin
 @Action(
@@ -167,16 +166,16 @@ fun openNote(
 }
 ```
 
-Commands targeting `NoteDetailGraph` use the side panel in wide mode and the main host
-in compact mode. Each host keeps its own back stack while mounted. The value of
-`graphs` lets you limit which graphs a host installs. The start route must belong to the
-installed set.
+Commands for `NoteDetailGraph` go to the side panel in wide mode and the main host in compact
+mode. Each host keeps its own stack while mounted. By default, a host installs all destinations
+that can open there in either mode. Use `graphs` to limit that set. It must include the start
+destination.
 
 ## Guards
 
-Declare the key in routes and bind it to a concrete class with `@KoreGuard`. Koin injects its
-constructor dependencies. You can apply the key to the entire graph or add it to a destination
-with `@Guarded(key = SignedIn::class)`.
+Declare the guard key in `navigation/routes`. Use `@KoreGuard` to bind the key to a concrete
+class. Koin supplies its constructor dependencies. Apply the key to the whole graph or to a
+single destination with `@Guarded(key = SignedIn::class)`.
 
 ```kotlin
 @KoreGuard(key = SignedIn::class)
@@ -191,20 +190,24 @@ class SessionGuard(
 }
 ```
 
-Kore checks the graph guards and then the screen guards in declaration order, once per key.
-A redirect starts checking the alternative destination and replaces the back stack of
-the target host. Use a sign-in route that can open without the same condition.
+Kore checks the graph’s guards first, then the screen’s, in declaration order and once per key.
+A redirect stops that sequence and starts the checks for the new destination. For a navigation
+command, the redirect replaces the target host’s back stack. Make sure the sign-in screen
+doesn’t require the session it’s meant to start.
 
-Kore also checks guards when an entry becomes active again. If a condition changes while
-the screen stays active, call `navigation.revalidate()` to check the scope's active entries
-or `navigation.requestRevalidation()` from the UI thread to queue the check.
+Return `GuardResult.Redirect` to deny access. If a guard throws during startup, Kore reports
+the error and opens the original start destination. On later commands, a guard error stops the
+command and leaves the current screen in place. Coroutine cancellation propagates.
+
+Kore reruns guards when an entry becomes active again. If a condition changes while a screen
+stays active, call `navigation.revalidate()` to check each host’s active entry. From the UI thread,
+you can queue that check with `navigation.requestRevalidation()`.
 
 ## Results
 
-In compact mode, the list and the details use the main host. When you open a note from
-`NotesRoute`, the details appear above the list. The exit action can go back and send
-`NotesIntent.NoteRead` to the list's view model. Declare the result type in
-`returnsResult`.
+In compact mode, opening a note from `NotesRoute` puts its detail screen directly above the
+list on the main host’s stack. The detail screen can go back and send `NotesIntent.NoteRead`
+to the list’s view model. Declare that intent type in `returnsResult`.
 
 ```kotlin
 @Action(
@@ -216,20 +219,23 @@ fun markRead(nav: Navigator) {
 }
 ```
 
-`NoteDetailIntent.MarkRead` is the intent for the “Mark as read” button on the detail screen.
-`NotesIntent.NoteRead(val id: Long)` is a list intent. Its view model receives it
-in an `@Action(NotesIntent.NoteRead::class)` and updates the note. Kore delivers the result
-to the entry you return to in the same back stack, if one exists.
+The “Mark as read” button sends `NoteDetailIntent.MarkRead`. The action returns
+`NotesIntent.NoteRead` with the note’s `id` (`Long`). The list’s view model handles it with
+`@Action(NotesIntent.NoteRead::class)` and updates the note. Delivery requires a successful
+return to the previous entry on the same stack. A separate side host can’t return a result
+to the main host this way. A guard redirect discards the result.
 
 ## Navigate by text
 
-Get shared access with `koinInject<KoreNavigation>()`. With `kore-driver`, KSP registers it
-in Koin. If you use text navigation without the driver, register `singleOf(constructor = ::KoreNavigation)`
-in your app's Koin module. The outer host connects it when it mounts. If you group several hosts
-with `KoreNavigationScope`, you can omit `navigation` or pass the injected instance.
+Get the shared navigation instance in Compose with `val navigation = koinInject<KoreNavigation>()`.
+With `kore-driver`, KSP generates the Koin registration. Without the driver, add
+`singleOf(constructor = ::KoreNavigation)` to your app’s Koin module. The outer navigation scope
+connects the instance when it mounts. If you group hosts with `KoreNavigationScope`, omit
+`navigation` or pass the same instance you got from Koin.
 
-From a suspending function, call `navigate` with the route's serial name and arguments.
-To open `NoteDetailRoute(id = 42)`, use the name declared by `@SerialName(value = "note-detail")`.
+Call `navigate` from a suspending function. Pass the route’s serial name and a JSON object
+with its arguments. For `NoteDetailRoute(id = 42)`, use the name from
+`@SerialName(value = "note-detail")`.
 
 ```kotlin
 val result = navigation.navigate(
@@ -238,28 +244,29 @@ val result = navigation.navigate(
 )
 ```
 
-| `KoreNavigationResult` value | Meaning |
+| Result of `navigate` | Meaning |
 |---|---|
-| `Navigated(route)` | Final route, including the destination of a redirect. |
-| `UnknownRoute` | The serial name isn't registered. |
-| `InvalidArguments(violations)` | The JSON can't be decoded or the arguments violate route constraints. |
-| `Cancelled` | Another navigation or the system invalidates the command during the check. |
-| `Failed(error)` | A host or guard operation failed, for example because of an unmounted scope or a redirect loop. |
+| `Navigated(route)` | The final route after any redirects. |
+| `UnknownRoute` | No route has that serial name. |
+| `InvalidArguments(violations)` | Kore couldn’t decode the JSON or the arguments violate route constraints. |
+| `Cancelled` | Another command or the system changed the host during a check. |
+| `Failed(error)` | A host or guard operation failed, for example because the scope wasn’t mounted or guards redirected in a loop. |
+
+These are the `KoreNavigationResult` variants that `navigate` can return. Canceling the calling
+coroutine propagates cancellation instead of returning `Cancelled`.
 
 ## Observe history
 
-`navigation.history` is a `StateFlow<List<KoreNavigationEvent>>` of actual entry changes in
-the hosts of the scope connected to the shared navigation instance.
-Each `KoreNavigation` instance keeps up to 50 events in memory, with the most recent one
-last. Each event includes the host, source and destination routes, time and cause.
+Each `KoreNavigation` instance exposes `navigation.history` as a `StateFlow<List<KoreNavigationEvent>>`.
+It records changes to the active entry across hosts in the connected scope and keeps the last
+50 events in memory, newest last. Each event includes the host, destination, time and cause.
+The source route can be `null`. When available, the event also identifies the view model and action.
 
-- `Action` and `Back` correspond to forward or back commands from a view model action.
-- `GuardRedirect` means a guard redirected navigation.
-- `SystemBack` means navigation returned to an entry in the previous back stack, as with
-  system or browser Back.
-- `External` means navigation switched to an entry outside the previous back stack, as with
-  browser Forward or a direct call to `NavController.navigate()`.
-- `Text` corresponds to `KoreNavigation.navigate()` and `DeepLink` identifies the cause reserved for links.
+- `Action` records a forward command from a view model action. `Back` records a back command.
+- `GuardRedirect` records a redirect by a guard, except when following a deep link.
+- `SystemBack` means the host returned to an entry in the previous stack, as with system or browser Back.
+- `External` means the entry wasn’t on the previous stack, as with browser Forward or a direct call to `NavController.navigate()`.
+- `Text` identifies `KoreNavigation.navigate()`. `DeepLink` identifies a link even when a guard redirects it.
 
 In Compose, observe the latest destination with `collectAsState()`.
 
@@ -270,18 +277,18 @@ history.lastOrNull()?.let { Text(text = it.to.type) }
 
 ## Web history
 
-On JS and Wasm, `KoreNavHost` connects the main host to browser history.
-Back and Forward traverse its entries and guards check the routes again on activation.
-At startup, the main host reads the initial URL and resolves the destination as a
-[deep link](#deep-links). To open another URL while the host is mounted, use `KoreNavigation.open(url = url)`.
-If the URL arrives before the host mounts, queue the link with `KoreDeepLinks.open(url = url)`. Kore ignores fragments.
+On JS and Wasm, `KoreNavHost` connects the main host to browser history. Back and Forward
+restore the corresponding stack. Kore reruns guards when an entry becomes active again.
+At startup, the main host resolves the initial URL as a [deep link](#deep-links) unless the app
+has already queued a link with `KoreDeepLinks.open(url = url)`. While the host is mounted,
+call `KoreNavigation.open(url = url)` on the shared instance. Kore ignores URL fragments.
 
 ## Deep links
 
 See the [deep links guide](/kore/guides/deep-links/) to receive URLs on each platform.
 
-Declare a pattern on each `@KoreScreen` of type `Screen`. Use `KoreScreen.NO_LINK` to exclude
-a screen. The pattern is optional for dialogs and sheets.
+For each `@KoreScreen` of kind `Screen`, set `deepLink` to a pattern or use `KoreScreen.NO_LINK`
+to exclude the screen. Patterns are optional for dialogs and bottom sheets.
 
 ```kotlin
 @KoreScreen(
@@ -293,37 +300,46 @@ a screen. The pattern is optional for dialogs and sheets.
 fun NoteDetailScreen() = Stateful<NoteDetailViewModel> { /* … */ }
 ```
 
-The pattern uses literal segments and full-segment placeholders such as `{field}`, without
-a scheme, host, query or leading slash. Use ASCII letters, digits and the characters
-`-`, `_`, `.` and `~` in literals. The registry rejects patterns that differ only in a placeholder
-name. Among matching patterns, the literal wins at the first segment where one has a literal
-and the other a placeholder. For example, `notes/new` takes priority over `notes/{id}`.
-`urlFor` publishes a URL only if resolving it yields the same destination and arguments.
-With those patterns, the detail screen with `id = "new"` has no URL.
+Write a relative path without a scheme, host, query or leading slash. Each segment is either
+a literal or a placeholder such as `{field}`. Literals can contain ASCII letters, digits,
+`-`, `_`, `.` and `~`, but can’t start with `.`. A placeholder name uses the same characters
+and must start with a letter, digit or `_`. Use each placeholder only once. The registry rejects
+patterns that differ only in placeholder names.
 
-Fields use their serial names. Every field without a default value must appear in the
-path as `{field}`. The others can come from the query if the path omits them. An incoming URL
-can include a scheme, host, leading slash and fragment. For HTTP and HTTPS, Kore takes
-the path after the host. With a custom scheme, the host counts as the first segment.
-Both `notesapp://notes/42` and `notesapp:///notes/42` point to `notes/{id}`. Kore uses
-the route serializer to interpret numbers, booleans and enums. It decodes URL escapes,
-accepts `+` as a space in the query and ignores keys outside the route. Structured values
-use JSON in the query. A parameter without `=` represents `null`. URLs that Kore generates
-omit default values from the query.
-Use the query for arguments with defaults that can be null, empty, `.` or `..`.
+If several patterns match, the first segment where a literal competes with a placeholder
+breaks the tie in favor of the literal. For example, `notes/new` wins over `notes/{id}`.
+`KoreDestinationRegistry.urlFor` returns a URL only if it resolves to the same destination
+and arguments. If `id` were a string, `id = "new"` would have no detail URL. The `Long` ID
+in this example can’t take that value.
 
-`navigation.open(url = "/notes/42")` validates the arguments and applies the guards. It returns
-`UnknownLink` if the path doesn't match and `InvalidArguments` for invalid arguments.
-The link opens above the start destination of the screen's host. If the start destination
-has left the back stack, Kore puts it back under the destination. If the platform receives the
-URL before the host mounts, call `KoreDeepLinks.open(url = url)` to queue it.
+Use each field’s serial name. Include every required field in the path as `{field}`.
+This includes constructor properties without defaults and fields marked `@Required`, even with
+a default. For optional fields, you can omit the placeholder and use a query parameter. Use the
+query for values that can be `null`, empty, `.` or `..`. Don’t repeat a field in the path
+and query or supply the same argument twice.
 
-On Web, the outer `MainHost` reads the URL at startup and updates the address bar as you navigate.
-Dialogs, sheets and screens with `NO_LINK` keep the URL of the linkable screen still underneath.
-When the back stack loses its last linkable screen, the address bar returns to the app root.
-The initial read and subsequent writes use the document base. If you publish the app under a
-subpath such as `/notes/`, declare `<base href="/notes/">` to preserve that base on direct reloads
-too. Without a `base` element, an address ending in `/` or an HTML file sets the initial directory.
-Kore reads other addresses from the site root. Back and Forward restore the corresponding
-back stack. For direct reloads to work, the web server must also serve the initial document
-at those paths.
+Incoming URLs can include a scheme, host, leading slash and fragment. For HTTP and HTTPS, Kore
+uses the path after the host. For custom schemes, it counts the host as the first segment.
+Both `notesapp://notes/42` and `notesapp:///notes/42` match `notes/{id}`.
+
+Kore decodes URL escapes and uses the route serializer to interpret numbers, booleans and enums.
+In the query, `+` means a space, a parameter without `=` means `null` and structured values use JSON.
+Kore ignores unknown query keys and omits default values from the query when generating URLs.
+
+`navigation.open(url = "/notes/42")` validates the arguments and runs the guards. It returns
+`UnknownLink` if no pattern matches and `InvalidArguments` if the arguments are invalid.
+To queue a URL before the host mounts, call `KoreDeepLinks.open(url = url)`.
+
+For a link to a different destination, Kore pops back to the host’s start destination and opens
+the linked screen above it. If the start destination is missing, Kore restores it only if its
+guards allow it. A guard redirect on the link follows the redirect rules instead.
+
+On the web, the outer `MainHost` updates the address bar as you navigate. Dialogs, bottom
+sheets and screens with `NO_LINK` keep the URL of the nearest linkable screen below them.
+If none remains, the address bar shows the app root.
+
+Kore uses the document base to read the initial URL and write subsequent URLs. If you deploy
+under `/notes/`, set `<base href="/notes/">` so direct reloads preserve that base. Without
+a `base` element, a path ending in `/`, `.html` or `.htm` sets the initial directory. For other
+paths, Kore uses the site root. Configure the server to serve the app’s initial document at
+each of those paths so users can reload a page directly.

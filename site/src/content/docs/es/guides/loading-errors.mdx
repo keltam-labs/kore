@@ -1,35 +1,60 @@
 ---
 title: Carga y errores
-description: 'Muestra el progreso, conserva datos al recargar y distingue fallos operativos de errores sin tratar.'
+description: Muestra el progreso, conserva los datos al recargar y distingue los fallos de carga de los errores sin tratar.
 ---
 
 ## La carga de la pantalla
 
-`Initialization` y `Reload` llaman a la misma acción. `isLoading` activa el indicador de Compose y
-`finally` lo apaga cuando termina la petición. La carga queda dentro del intent, así que `awaitIdle()`
-espera a que termine.
+En la demo de escritorio, tanto `Initialization` como `Reload` activan `load()`. La pantalla observa
+`isLoading` para mostrar el indicador de progreso. Si coinciden dos solicitudes, solo la más reciente
+puede actualizar las notas u ocultar el indicador en `finally`. En las pruebas, `awaitIdle(owner = viewModel)` espera
+a que termine la carga porque se ejecuta en la corrutina del intent.
 
-```kotlin
+El repositorio devuelve un [`Output`](/kore/es/guides/result/). En la demo de escritorio, `NotesError`
+incluye la propiedad opcional `cause`. Maneja las dos variantes de `Output` y comprueba
+que la corrutina siga activa antes de aplicar el resultado. Si se agota el tiempo de espera y el
+intent sigue activo, la demo muestra un error de carga. Si se cancela el intent, propaga la cancelación.
+
+```kotlin title="NotesViewModel.kt"
+private var latestLoad = 0L
+
 @Action(NotesUiIntent.Initialization::class, NotesUiIntent.Reload::class)
 suspend fun load() {
-    isLoading = true
+    val loadId = ++latestLoad
     setUiState { copy(notes = notes.toLoadMoreOrLoading()) }
+    isLoading = true
     try {
         val loaded = repository.notes()
-        setUiState { copy(notes = successResource(data = loaded)) }
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (error: Exception) {
-        setUiState {
-            copy(
-                notes = errorResource(
+        currentCoroutineContext().ensureActive()
+        if (loadId == latestLoad) {
+            val loadedNotes = when (loaded) {
+                is Output.Success -> successResource(data = loaded.data)
+                is Output.Failure -> errorResource(
                     error = "Could not load notes",
-                    cause = error,
-                ),
-            )
+                    cause = loaded.error.cause,
+                )
+            }
+            setUiState { copy(notes = loadedNotes) }
+        }
+    } catch (e: Exception) {
+        if (e is CancellationException && e !is TimeoutCancellationException) {
+            throw e
+        }
+        currentCoroutineContext().ensureActive()
+        if (loadId == latestLoad) {
+            setUiState {
+                copy(
+                    notes = errorResource(
+                        error = "Could not load notes",
+                        cause = e,
+                    ),
+                )
+            }
         }
     } finally {
-        isLoading = false
+        if (loadId == latestLoad) {
+            isLoading = false
+        }
     }
 }
 ```
@@ -38,14 +63,16 @@ suspend fun load() {
 
 | Estado | Qué puede mostrar la UI |
 |---|---|
-| `None` | El recurso aún está sin pedir. |
+| `None` | La pantalla todavía no ha pedido el recurso. |
 | `Loading` | Progreso sin datos. |
-| `LoadMore(data)` | Progreso y los datos que ya había. |
+| `LoadMore(data)` | El progreso junto con los datos disponibles. |
 | `Success(data)` | Los datos cargados, incluida una lista vacía si corresponde. |
-| `Error(data, error, cause)` | Un mensaje de fallo, con datos previos y causa opcionales. |
+| `Error(data, error, cause)` | Un mensaje de error y, si están disponibles, los datos anteriores y la causa. |
 
-`toLoadMoreOrLoading()` muestra los datos disponibles durante la carga. Cuando el recurso contiene un
-error, muestra el mensaje y ofrece el reintento dentro de `Stateful`.
+`toLoadMoreOrLoading()` devuelve `LoadMore` si puede conservar los datos y `Loading` en caso
+contrario. Si falla la carga de una página y quieres conservar las anteriores, pasa esos datos
+a `errorResource` en el argumento `data`. El ejemplo anterior lo omite. Dentro de `Stateful`,
+muestra el mensaje de error y ofrece la opción de reintentar.
 
 ```kotlin
 val state by uiState()
@@ -63,8 +90,10 @@ if (failure != null) {
 
 ## Errores que escapan de la acción
 
-Kore reporta esos errores a `UncaughtIntentErrors` y sigue atendiendo intents. Por defecto imprime su traza.
-`UncaughtIntentErrors.install { … }` instala un receptor global, y `uninstall()` lo retira.
-Una cancelación del intent se propaga sin reporte.
+Si una acción deja escapar un error, Kore lo envía a `UncaughtIntentErrors` y sigue procesando
+intents. De forma predeterminada, imprime la traza. Usa `UncaughtIntentErrors.install { … }` para
+registrar un receptor global y `UncaughtIntentErrors.uninstall()` para quitarlo. Kore propaga la
+cancelación del intent sin informar de un error, pero sí informa de una `CancellationException`
+que escapa de la acción mientras el intent sigue activo.
 
-Lee [Pruebas unitarias, de UI y de integración](/kore/es/guides/testing/) para verificar el fallo y la recuperación.
+Consulta [Pruebas unitarias, de UI y de integración](/kore/es/guides/testing/) para probar una carga fallida y un reintento exitoso.

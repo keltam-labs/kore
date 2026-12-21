@@ -11,17 +11,17 @@ Configure [GitHub Packages access](/kore/reference/versions/#resolve-from-github
 implementation("com.keltam.kore:kore-agent:0.2.0")
 ```
 
-Create a `KoreAgent` with the `KoreDriver` from the app's navigation scope.
-The agent offers the driver tools to the model and executes calls in order.
-The app supplies instructions and permissions. To build a UI with Kore components,
-see the [chat guide](/kore/guides/kore-agent-ui/).
+Pass the `KoreDriver` from your app’s navigation scope to `KoreAgent`. The agent sends the model
+the driver’s tool catalog and runs tool calls in order. Your app sets the instructions and decides
+which calls to allow. To build the interface, see the [chat guide](/kore/guides/kore-agent-ui/).
 
 The model receives tool JSON. In `kore_dispatch` it sees each effect type and, when available,
 the serialized fields in `effects[].content`.
 
 To reach a destination, the model can call `kore_route` with its serial name in `to`.
-When `direct` is `true`, `inputSchema` describes the arguments for `kore_navigate`. To follow `path`,
-read `kore_screen` before each step and use the instance ID for dispatch.
+If `direct` is `true`, `inputSchema` describes the arguments for `kore_navigate`. To follow `path`,
+look up each step’s `host` in `kore_screen` and pass its current `screen` ID to `kore_dispatch`.
+The step itself gives the route’s serial name in `screen`.
 
 If your app queries the [driver](/kore/guides/driver/) directly,
 use `KoreDriverScreen.Visible.host` for Kotlin dispatch and the `host` string from `kore_screen` for tool calls.
@@ -44,12 +44,12 @@ val agent = KoreAgent(
 )
 ```
 
-In production, the backend receives `POST /llm/v1/messages`, authenticates the app and calls Claude
-with the key it stores on the server. `headers` can suspend and runs once per call to `complete`.
-Retries reuse those headers.
-Use `ClaudeClient(apiKey = environmentKey)` with the direct API only during development. In a browser,
-requests expose the key.
-Close the client with `client.close()` when the session ends.
+In production, keep the API key on your server. With the `baseUrl` above, your backend receives
+`POST /llm/v1/messages`, authenticates the app and calls Claude. `ClaudeClient` invokes the suspending
+`headers` function once per `complete` call and reuses the headers for retries.
+
+Use `ClaudeClient(apiKey = environmentKey)` for direct API access only during development. Browser
+requests expose the key. Call `client.close()` at the end of the session.
 
 - `agent.send(text = text)` suspends until the turn ends. A second concurrent send fails with
   `IllegalStateException`.
@@ -57,15 +57,18 @@ Close the client with `client.close()` when the session ends.
   collect it to show progress.
 - `beforeCall` can suspend to request confirmation. If it returns `false`, the model receives an
   error result for that call. Driver restrictions still apply.
-- `maxSteps` limits model responses per turn, including pauses.
+- `maxSteps` must be positive. It limits the number of model responses per turn, including pauses.
+  If the agent reaches the limit without finishing, it reports an error in `messages`.
 - The history keeps the user's message and each batch of tool calls with its results.
   If the last message in the history is from the user, the next `send` appends its text to that
   message after any results it contains.
-- `agent.cancel()` cancels the active turn. If it interrupts a batch, the history keeps the available
-  results and records an error for each call without a result. Completed actions retain their effects
-  and `messages` keeps the turn's progress.
+- `agent.cancel()` requests cancellation. The agent skips calls that haven’t started. If `kore_dispatch`,
+  `kore_navigate` or `kore_back` has started, the agent waits for the result and publishes it in `messages`
+  without querying the model again. The driver’s dispatch timeout still applies. Cancellation preserves
+  completed actions and the turn’s progress. History retains the results of interrupted batches and
+  records an error for each call without a result.
 
-To connect another provider, implement `LlmClient.complete(request: LlmRequest): LlmResponse`.
-Translate the request's roles, content and tools and return the assistant blocks with their
-`LlmStopReason`. Use `LlmBlock.Opaque` to preserve provider-specific blocks and return them
-unchanged when they appear in the history.
+To connect another provider, implement the suspending method `LlmClient.complete(request: LlmRequest): LlmResponse`.
+Map the roles, content and tools to the provider’s format. Return the assistant’s content blocks and
+`LlmStopReason`. Wrap provider-specific blocks in `LlmBlock.Opaque` and send them back unchanged
+when they appear in the history.

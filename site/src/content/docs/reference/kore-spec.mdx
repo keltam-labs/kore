@@ -5,20 +5,25 @@ description: Explore the inventory Kore generates and the input schemas for inte
 
 ## What the spec describes
 
-Use `@Description(value = "…")` on the route class to describe the screen and on each concrete
-intent class to describe what it requests. Kore publishes the text in `description` and the
-corresponding `inputSchema`. The same annotation documents properties and nested objects.
-The ViewModel uses the first nonempty description in order of fully qualified route name.
-Without a description, `screens[].description` and `viewModels[].description` are both `""`.
+Annotate a route class with `@Description(value = "…")` to describe its screen. On each concrete
+intent class, use the same annotation to explain what the intent does. Kore includes this text in
+`description` and in the corresponding `inputSchema`. You can also describe properties and nested objects.
 
-KSP generates one spec per module. The app collects the specs it discovers, including those of
-indirect dependencies, and exposes `koreSpec` and `koreSpecToJson()` in its package. Both return
-the same JSON. The Kore spec uses `schemaVersion: 4`. The CLI also reads v2 and v3. When migrating
-those versions, it drops `action.description` and keeps the intent description. For v2 it also
-replaces `ktorfit` with `client`.
+If several screens share a ViewModel, Kore sorts their routes by fully qualified name and uses the
+first nonempty screen description for the ViewModel. A screen without a description has
+`screens[].description` set to `""`. If none of its screens has a description, the ViewModel also
+has `viewModels[].description` set to `""`.
 
-The root contains `schemaVersion` and `modules`. Each module identifies its ViewModels, use cases,
-repositories, data sources, APIs and substates.
+KSP generates a spec for each module. The app combines its own spec with those of the modules it
+loads, including transitive dependencies. In the app package, the `koreSpec` property and the
+`koreSpecToJson()` function return the same JSON string.
+
+The root object contains `schemaVersion` (4) and `modules`. Each module lists its ViewModels,
+use cases, repositories, data sources, APIs and substates. Each ViewModel also lists
+the substates declared inside it.
+
+The CLI also reads v2 and v3. For both versions, it ignores `action.description` and keeps the
+intent description. For v2, it uses `ktorfit` as the client name if `client` is absent.
 
 ## Remote data sources
 
@@ -30,12 +35,14 @@ omits the `client` property. If it uses a named client, `client` contains that n
 | Module field | Contents |
 |---|---|
 | `screens` | Destinations with `route.name` (fully qualified name), `route.type` (serial name), `graph`, `kind`, `description`, `viewModel` and an `inputSchema` for their arguments. Includes `deepLink` if the destination declares a pattern. |
-| `graphs` | Graphs with `name`, `host`, `guards` and, when declared, `compactHost`, `shell` and `transition`. |
+| `graphs` | Each graph has a `name`. With `kore-navigation`, Kore adds `host`, `guards` and, when present, `compactHost`, `shell` and `transition`. |
 | `shells` | Pairs of keys (`key`) and composables (`function`). |
 | `guards` | Pairs of keys (`key`) and implementations (`implementation`). |
 
-On a screen, `guards` lists the active keys in order. The `shell` and `transition` fields indicate
-overrides where applicable. A value of `shell: null` means the screen skips the graph's shell.
+With `kore-navigation`, `guards` lists graph guards first, then screen guards, without duplicates.
+The screen’s `shell` and `transition` fields record overrides. If the graph has a shell and the
+screen opts out with `@NoShell`, Kore writes `shell: null`. Kore includes `driver: false` on screens
+and actions that exclude driver access.
 Use `route.type` and `inputSchema` with [text-based navigation](/kore/guides/advanced-navigation/#navigate-by-text).
 
 In each `action`, `navigatesTo` lists objects containing the `name` and `type` of declared routes.
@@ -51,11 +58,11 @@ by `kore init Notes --package com.example.notes`.
 {
   "name": "com.example.notes.features.notes.ui.notes.NotesUiIntent.Edit",
   "type": "com.example.notes.features.notes.ui.notes.NotesUiIntent.Edit",
-  "description": "Update the draft text",
+  "description": "Updates the draft text",
   "inputSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
-    "description": "Update the draft text",
+    "description": "Updates the draft text",
     "properties": { "text": { "type": "string" } },
     "required": ["text"],
     "additionalProperties": false
@@ -71,7 +78,7 @@ by `kore init Notes --package com.example.notes`.
 ```
 
 Each variant has its own JSON Schema 2020-12 `inputSchema`. Resolve local references from that object.
-Keys respect `@SerialName`, omit `@Transient` properties and distinguish required fields.
+The schema uses `@SerialName` for keys, omits `@Transient` properties and lists required fields in `required`.
 A serializable sealed field uses `oneOf` and represents each variant as a `["serialName", {…}]` pair.
 
 | Annotation | JSON Schema equivalent |
@@ -101,11 +108,11 @@ viewModel.dispatch(
 ```
 
 Within the same intent queue, Kore decodes the JSON and validates the fields present before running
-the action. Omitted values take their Kotlin defaults. Allowed null values skip the constraints.
+the action. Kore uses Kotlin defaults for omitted optional fields and skips constraints for permitted nulls.
 Use the keys published in the spec. The decoder rejects unknown keys and `@JsonNames` aliases.
 
 `UncaughtIntentErrors` receives a `KoreIntentDecodingException` if the type is unknown, the decoder
 is missing or decoding fails. If the JSON violates constraints, it receives a
 `KoreIntentValidationException` with the type and violations (`field`, `rule` and `message`).
-The `field` value is a JSON Pointer, for example `/text`. Typed dispatch through `exec` or
-`execUiIntent` receives Kotlin values directly.
+The `field` value is a JSON Pointer, for example `/text`. When you call `exec` or `execUiIntent` with Kotlin values,
+Kore skips JSON decoding and schema validation.
