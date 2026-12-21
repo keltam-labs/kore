@@ -1821,12 +1821,92 @@ class KoreDriverDesktopTest {
     }
 
     @Test
+    fun givenHostNameRevokesVisibility_whenQueryingScreens_thenReturnsOnlyExcludedHost() = runComposeUiTest {
+        val navigation = startNavigation()
+        var visible = true
+        val host = object : KoreHostKey {
+            override val serialName: String
+                get() {
+                    visible = false
+                    return "panelHost"
+                }
+        }
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = driverSpec,
+            policy = KoreDriverPolicy { it !is KoreOperation.Screen || visible },
+        )
+        val registry = KoreDestinationRegistry(
+            destinations = listOf(
+                element = destination<PanelHome>(
+                    type = "panel",
+                    graph = object : KoreGraph(host = host) {},
+                ),
+            ),
+        )
+        setContent {
+            KoreNavHost(
+                start = PanelHome,
+                host = host,
+                registry = registry,
+            )
+        }
+        onNodeWithText(text = "panel").assertIsDisplayed()
+        visible = true
+        assertEquals(
+            expected = """{"screens":[{"host":"panelHost","excluded":true}]}""",
+            actual = driver.call(name = "kore_screen").toString(),
+        )
+    }
+
+    @Test
+    fun givenUnquotedStateLiterals_whenInspectingAndDispatching_thenPreservesExactText() = runComposeUiTest {
+        val navigation = startNavigation()
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = driverSpec,
+        )
+        val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
+        setContent {
+            KoreNavHost(
+                start = Home,
+                registry = registry,
+            )
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        val active = checkNotNull(value = navigation.activeScreen(host = MainHost))
+        val model = assertIs<Model>(value = active.viewModel)
+        val state = """{"values":[NaN,Infinity,+1,9007199254740993,1.20E+03,true,null,"NaN"]}"""
+        model.bindDriverState { state }
+        val screen = driver
+            .call(name = "kore_screen")
+            .jsonObject
+            .objects(key = "screens")
+            .single()
+        assertEquals(
+            expected = state,
+            actual = screen.getValue(key = "state").toString(),
+        )
+        val result = driver.call(
+            name = "kore_dispatch",
+            arguments = Json.parseToJsonElement(
+                string = """{"type":"open","json":{"stay":true},"screen":"${active.id}"}""",
+            ),
+        )
+        assertEquals(
+            expected = state,
+            actual = result.jsonObject.getValue(key = "state").toString(),
+        )
+    }
+
+    @Test
     fun givenUnnamedHost_whenQueryingScreensAndHistory_thenOnlyToolsOmitIt() = runComposeUiTest {
         val navigation = startNavigation()
         val driver = KoreDriver(
             navigation = navigation,
             specJson = driverSpec,
         )
+        var failOnRead = false
         val unnamed = object : KoreHostKey {}
         val graph = object : KoreGraph(host = unnamed) {}
         val registry =
@@ -1836,6 +1916,7 @@ class KoreDriverDesktopTest {
                     destination<PanelHome>(
                         type = "panel",
                         graph = graph,
+                        beforeEncode = { check(value = !failOnRead) { "Unnamed host route was read" } },
                     ),
                 ),
             )
@@ -1865,6 +1946,7 @@ class KoreDriverDesktopTest {
             expected = "[]",
             actual = driver.call(name = "kore_history").toString(),
         )
+        failOnRead = true
         val screen = driver
             .call(name = "kore_screen")
             .jsonObject

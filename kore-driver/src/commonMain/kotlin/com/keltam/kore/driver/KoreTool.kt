@@ -1,6 +1,9 @@
 package com.keltam.kore.driver
 
+import com.keltam.kore.KoreInternalApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -275,16 +278,27 @@ internal suspend fun KoreDriver.dispatchDescription(arguments: JsonObject): Stri
     )
 }
 
+@OptIn(KoreInternalApi::class)
+private suspend fun KoreDriver.screenEntries(): List<ScreenDto> = withContext(context = Dispatchers.Main.immediate) {
+    // Resolve every name before reading routes: a host getter can revoke screen access.
+    val names = buildMap {
+        for (host in navigation.activeHosts()) {
+            val name = driverName(host = host) ?: continue
+            this[host] = name
+        }
+    }
+    screensFor(hosts = names.keys).map { screen ->
+        screen.toDto(hostName = names.getValue(key = screen.host))
+    }
+}
+
 internal suspend fun KoreDriver.executeTool(
     name: String,
     value: JsonElement,
 ): JsonElement = when (name) {
     "kore_screen" -> {
         decodeInput<ScreenInput>(value = value)
-        val entries = screens().mapNotNull { screen ->
-            driverName(host = screen.host)?.let { screen.toDto(hostName = it) }
-        }
-        toolJson.encodeToJsonElement(value = ScreensOutput(screens = entries))
+        toolJson.encodeToJsonElement(value = ScreensOutput(screens = screenEntries()))
     }
     "kore_dispatch" -> {
         val input = decodeInput<DispatchInput>(value = value)

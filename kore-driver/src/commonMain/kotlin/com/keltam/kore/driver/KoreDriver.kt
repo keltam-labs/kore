@@ -214,36 +214,38 @@ public class KoreDriver(
 
     /** Returns all active screens, exposing only host identity for excluded entries. */
     public suspend fun screens(): List<KoreDriverScreen> = withContext(context = Dispatchers.Main.immediate) {
-        navigation.activeHosts().mapNotNull { host ->
-            val type = navigation.activeScreenType(host = host) ?: return@mapNotNull null
-            val excluded = KoreDriverScreen.Excluded(host = host)
-            val active = readVisibleRoute(type = type) {
-                navigation.activeScreen(host = host) ?: return@mapNotNull null
-            } ?: return@mapNotNull excluded
-            val entry = KoreDriverScreen.Visible(
-                host = host,
-                screen = active.id,
-                route = active.route,
-                description = screenDescription(type = type),
-                state = liveState(
-                    route = type,
-                    viewModel = active.viewModel,
-                ),
-                intents = if (active.viewModel == null) {
-                    emptyList()
-                } else {
-                    intents(route = type).map { intent ->
-                        KoreDriverIntent(
-                            type = intent.type,
-                            description = intent.description,
-                            inputSchema = intent.spec.inputSchema,
-                            navigatesTo = intent.targets.mapNotNull(transform = ::navigationTarget),
-                        )
-                    }
-                },
-            )
-            if (visible(type = type)) entry else excluded
-        }
+        screensFor(hosts = navigation.activeHosts())
+    }
+
+    internal suspend fun screensFor(hosts: Collection<KoreHostKey>): List<KoreDriverScreen> = hosts.mapNotNull { host ->
+        val type = navigation.activeScreenType(host = host) ?: return@mapNotNull null
+        val excluded = KoreDriverScreen.Excluded(host = host)
+        val active = readVisibleRoute(type = type) {
+            navigation.activeScreen(host = host) ?: return@mapNotNull null
+        } ?: return@mapNotNull excluded
+        val entry = KoreDriverScreen.Visible(
+            host = host,
+            screen = active.id,
+            route = active.route,
+            description = screenDescription(type = type),
+            state = liveState(
+                route = type,
+                viewModel = active.viewModel,
+            ),
+            intents = if (active.viewModel == null) {
+                emptyList()
+            } else {
+                intents(route = type).map { intent ->
+                    KoreDriverIntent(
+                        type = intent.type,
+                        description = intent.description,
+                        inputSchema = intent.spec.inputSchema,
+                        navigatesTo = intent.targets.mapNotNull(transform = ::navigationTarget),
+                    )
+                }
+            },
+        )
+        if (visible(type = type)) entry else excluded
     }
 
     /**

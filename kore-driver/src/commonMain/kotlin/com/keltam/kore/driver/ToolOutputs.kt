@@ -111,16 +111,14 @@ internal data class ErrorDto(
     val message: String,
 )
 
-// JsonPrimitive can round numbers through Double. Preserve the original spelling of JSON numbers.
-private val jsonNumber = Regex(pattern = """-?(?:0|[1-9][0-9]*)(?:[.][0-9]+)?(?:[eE][+-]?[0-9]+)?""")
-
+// JsonPrimitiveSerializer can round, normalize or reject unquoted literals from the app.
 private fun JsonObject.withExactNumbers() = JsonObject(content = mapValues { it.value.withExactNumbers() })
 
 @OptIn(ExperimentalSerializationApi::class)
 private fun JsonElement.withExactNumbers(): JsonElement = when (this) {
     is JsonObject -> withExactNumbers()
     is JsonArray -> JsonArray(content = map { it.withExactNumbers() })
-    is JsonPrimitive -> if (!isString && jsonNumber.matches(input = content)) {
+    is JsonPrimitive -> if (!isString && this !== JsonNull) {
         JsonUnquotedLiteral(value = content)
     } else {
         this
