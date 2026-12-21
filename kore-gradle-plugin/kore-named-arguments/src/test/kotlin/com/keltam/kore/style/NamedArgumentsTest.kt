@@ -135,6 +135,22 @@ class NamedArgumentsTest {
     }
 
     @Test
+    fun givenCommonCode_whenOkioExceptionIsPositional_thenIgnoresIt() {
+        val fix = root.resolve("reports/e3.tsv")
+        val result = compile(
+            code = "fun local() = require(true)",
+            fix = fix,
+            common = """
+                package okio
+                class IOException(val message: String)
+                fun shared() { IOException("io") }
+            """.trimIndent(),
+        )
+        assertEquals(ExitCode.OK, result.exitCode, result.messages)
+        assertEquals(listOf("value = "), fix.readLines().map { it.substringAfterLast('\t') })
+    }
+
+    @Test
     fun givenFunction_whenArgumentsArePositional_thenReportsBoth() {
         assertReports(
             """
