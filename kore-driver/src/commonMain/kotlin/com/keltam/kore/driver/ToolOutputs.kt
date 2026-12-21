@@ -287,20 +287,24 @@ internal data class RouteOutput(
 
 @Serializable
 internal data class StepDto(
+    val host: String,
     val screen: String,
     val intent: String,
     val to: String,
 )
 
-internal fun KoreDriverRoute.toDto(): RouteOutput = RouteOutput(
+internal suspend fun KoreDriverRoute.toDto(driver: KoreDriver): RouteOutput = RouteOutput(
     to = to,
     direct = direct,
-    path = path?.map {
-        StepDto(
-            screen = it.screen,
-            intent = it.intent,
-            to = it.to,
-        )
-    },
+    path = path?.toSteps(driver = driver),
     inputSchema = inputSchema,
 )
+
+private suspend fun List<KoreDriverStep>.toSteps(driver: KoreDriver): List<StepDto>? = map {
+    StepDto(
+        host = driver.driverName(host = it.host) ?: return null,
+        screen = it.screen,
+        intent = it.intent,
+        to = it.to,
+    )
+}

@@ -10,8 +10,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 ### Agregado
 
 - `KoreDriver.route` y `kore_route` indican si un destino admite navegación directa, su esquema de
-  argumentos en ese caso y el camino más corto por intents permitidos. `spec()` y `kore_spec` filtran
-  las pantallas y acciones según la política y las exclusiones del driver.
+  argumentos en ese caso y el camino más corto por intents permitidos con el host de cada paso.
+  `spec()` y `kore_spec` filtran las pantallas y acciones según la política y las exclusiones del driver.
 
 - `kore-spec` comparte el modelo tipado v4 entre el compilador, el runtime, la navegación y el driver. Se conserva el formato JSON.
 

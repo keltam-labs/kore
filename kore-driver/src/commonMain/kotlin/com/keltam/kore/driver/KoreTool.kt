@@ -349,7 +349,7 @@ internal suspend fun KoreDriver.executeTool(
             to = input.to,
             host = host(name = input.host),
         )
-        toolJson.encodeToJsonElement(value = result.toDto())
+        toolJson.encodeToJsonElement(value = result.toDto(driver = this))
     }
     "kore_navigate" -> {
         val input = decodeInput<NavigateInput>(value = value)

@@ -271,16 +271,7 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 				}
 				return doc.raw, nil
 			}
-			// Catalogs without a callable spec only supply the connection snapshot.
-			app.mu.Lock()
-			defer app.mu.Unlock()
-			if app.specErr != nil {
-				return nil, app.specErr
-			}
-			if len(app.spec) == 0 {
-				return nil, errors.New("the app has not published its spec yet")
-			}
-			return app.spec, nil
+			return nil, &bridgeError{"forbidden", "The app does not allow kore_spec"}
 		}
 		load, err := project.diskSpec(ctx, refresh)
 		if err != nil {

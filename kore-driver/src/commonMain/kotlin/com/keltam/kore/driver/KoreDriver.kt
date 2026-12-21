@@ -18,6 +18,7 @@ import com.keltam.kore.navigation.MainHost
 import com.keltam.kore.navigation.NavCommand
 import com.keltam.kore.navigation.NavOutcome
 import com.keltam.kore.spec.IntentSpec
+import com.keltam.kore.spec.ScreenSpec
 import com.keltam.kore.spec.ViewModelSpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -219,20 +220,31 @@ public class KoreDriver(
         other = if ("modules" in document) decodeAppSpec(spec = document).modules else emptyList(),
     )
     private val destinations = modules
-        .flatMap { (raw, module) -> raw.objects(key = "screens").zip(other = module.screens.orEmpty()) }
-        .filter { (raw, _) -> raw.obj(key = "route")?.string(key = "type") != null }
-        .associateBy { (_, screen) -> screen.route.type }
+        .flatMap { (raw, module) ->
+            val models = raw
+                .objects(key = "viewModels")
+                .zip(other = module.viewModels)
+                .associate { (source, model) ->
+                    source.string(key = "name") to DriverModel(
+                        raw = source,
+                        model = model,
+                    )
+                }
+            raw
+                .objects(key = "screens")
+                .zip(other = module.screens.orEmpty())
+                .filter { (source, _) -> source.obj(key = "route")?.string(key = "type") != null }
+                .map { (source, screen) ->
+                    DriverDestination(
+                        raw = source,
+                        screen = screen,
+                        model = source.string(key = "viewModel")?.let { models[it] },
+                    )
+                }
+        }.associateBy { it.screen.route.type }
     private val graphs = modules
         .flatMap { (raw, module) -> raw.objects(key = "graphs").zip(other = module.graphs.orEmpty()) }
         .associate { (raw, graph) -> raw.string(key = "name") to graph }
-    private val models = modules
-        .flatMap { (raw, module) -> raw.objects(key = "viewModels").zip(other = module.viewModels) }
-        .associate { (raw, model) ->
-            raw.string(key = "name") to DriverModel(
-                raw = raw,
-                model = model,
-            )
-        }
 
     /** Returns all active screens, exposing only host identity for excluded entries. */
     public suspend fun screens(): List<KoreDriverScreen> = withContext(context = Dispatchers.Main.immediate) {
@@ -606,7 +618,7 @@ public class KoreDriver(
     /**
      * Finds direct access and the shortest intent path from the active screen.
      * Ties follow intent order, then target order in the spec. A null path means
-     * no visible path exists, while an empty path means the destination is active.
+     * no usable path was found. An empty path means the destination is active.
      */
     public suspend fun route(
         to: String,
@@ -622,7 +634,7 @@ public class KoreDriver(
         KoreDriverRoute(
             to = to,
             direct = direct,
-            inputSchema = if (direct) destinations.getValue(key = to).second.inputSchema else null,
+            inputSchema = if (direct) destinations.getValue(key = to).screen.inputSchema else null,
             path = shortestPath(
                 host = host,
                 to = to,
@@ -643,12 +655,13 @@ public class KoreDriver(
         if (active.viewModel == null) {
             return null
         }
-        val queue = ArrayDeque<String>()
+        val routeGraphs = navigation.routeGraphs()
+        val queue = ArrayDeque<Pair<String, KoreHostKey>>()
         val visited = mutableSetOf(from)
         val previous = mutableMapOf<String, KoreDriverStep>()
-        queue.addLast(element = from)
+        queue.addLast(element = from to host)
         while (queue.isNotEmpty()) {
-            val screen = queue.removeFirst()
+            val (screen, sourceHost) = queue.removeFirst()
             for (intent in intents(route = screen)) {
                 for (target in intent.targets) {
                     val next = target.string(key = "type") ?: continue
@@ -656,6 +669,7 @@ public class KoreDriver(
                         continue
                     }
                     val step = KoreDriverStep(
+                        host = sourceHost,
                         screen = screen,
                         intent = intent.type,
                         to = next,
@@ -664,25 +678,32 @@ public class KoreDriver(
                     if (next == to) {
                         return generateSequence(seed = step) { previous[it.screen] }.toList().asReversed()
                     }
-                    queue.addLast(element = next)
+                    val graph = routeGraphs[next]
+                    if (graph?.compactHost != null && graph.compactHost != graph.host) {
+                        continue
+                    }
+                    // Like the router, keep the source host for a route without a registered graph.
+                    queue.addLast(element = next to (graph?.host ?: sourceHost))
                 }
             }
         }
         return null
     }
 
-    /** Original document for the development bridge's project documentation and index. */
+    /** Pair the development capture with the exact catalog that authorized it. */
     @KoreInternalApi
-    public fun specForCapture(): JsonObject {
-        if (!allow(operation = KoreOperation.Spec)) {
-            throw denied()
-        }
-        return document
+    public fun toolsWithCapture(): Pair<List<KoreTool>, JsonObject?> {
+        val catalog = tools()
+        val capture = if (catalog.any { it.name == "kore_spec" }) document else null
+        return catalog to capture
     }
 
     /** Returns the app spec restricted to visible screens and dispatchable actions. */
     public fun spec(): JsonObject {
-        val source = specForCapture()
+        if (!allow(operation = KoreOperation.Spec)) {
+            throw denied()
+        }
+        val source = document
         if ("modules" !in source) {
             // Standalone modules register no destinations or models in the driver.
             return source
@@ -694,13 +715,18 @@ public class KoreDriver(
             destination = mutableSetOf(),
             predicate = ::visible,
         )
-        val visibleGraphs = routes.mapNotNull { destinations[it]?.first?.string(key = "graph") }.toSet()
-        val owners = destinations.keys.groupBy { destinations[it]?.first?.string(key = "viewModel") }
+        val visibleGraphs = routes.mapNotNull { destinations[it]?.raw?.string(key = "graph") }.toSet()
         return source.mapObjects(key = "modules") { module ->
+            val owners = module
+                .objects(key = "screens")
+                .mapNotNull { screen ->
+                    val type = screen.obj(key = "route")?.string(key = "type")
+                    type?.takeIf { destinations[it]?.raw === screen }
+                }.groupBy { destinations[it]?.raw?.string(key = "viewModel") }
             module
                 .mapObjects(key = "screens") { screen ->
                     val type = screen.obj(key = "route")?.string(key = "type")
-                    screen.takeIf { type in routes && destinations[type]?.first === screen }
+                    screen.takeIf { type in routes && destinations[type]?.raw === screen }
                 }.mapObjects(key = "graphs") { graph ->
                     graph.takeIf { it.string(key = "name") in visibleGraphs }
                 }.mapObjects(key = "viewModels") { model ->
@@ -723,9 +749,9 @@ public class KoreDriver(
             return null
         }
         // A shared model declares each intent once, even when only one owner allows it.
-        val allowed = visibleOwners.flatMap { intents(route = it) }.map { it.raw }.toSet()
+        val allowed = visibleOwners.flatMap { intents(route = it) }.associateBy { it.type }
         return model.mapObjects(key = "intents") { intent ->
-            if (intent !in allowed) {
+            if (allowed[intent.string(key = "type")]?.raw !== intent) {
                 return@mapObjects null
             }
             val action = intent.obj(key = "action") ?: return@mapObjects intent
@@ -790,7 +816,7 @@ public class KoreDriver(
         error.toDriverJson()
     }
 
-    internal fun graphDeclaration(route: String) = graphs[destinations[route]?.first?.string(key = "graph")]
+    internal fun graphDeclaration(route: String) = graphs[destinations[route]?.raw?.string(key = "graph")]
 
     // Reading arguments can run application code and change the policy.
     private suspend inline fun <T> readVisibleRoute(
@@ -831,10 +857,10 @@ public class KoreDriver(
 
     private fun allow(operation: KoreOperation): Boolean = policy?.allow(operation = operation) ?: true
 
-    private fun model(route: String): DriverModel? = models[destinations[route]?.first?.string(key = "viewModel")]
+    private fun model(route: String): DriverModel? = destinations[route]?.model
 
     private fun visible(type: String): Boolean = destinations[type]?.let {
-        it.second.driver != false && allow(operation = KoreOperation.Screen(type = type))
+        it.screen.driver != false && allow(operation = KoreOperation.Screen(type = type))
     } == true
 
     private fun navigable(type: String): Boolean =
@@ -849,7 +875,7 @@ public class KoreDriver(
         )
     }
 
-    private fun screenDescription(type: String): String? = destinations[type]?.second?.description?.takeIf {
+    private fun screenDescription(type: String): String? = destinations[type]?.screen?.description?.takeIf {
         it.isNotBlank()
     }
 
@@ -1018,6 +1044,12 @@ internal fun Throwable.driverError(code: KoreDriverErrorCode = driverCode()) = K
 
 // Model defaults hide whether the producer supplied a key.
 // Keep the original object for fragments returned verbatim.
+private class DriverDestination(
+    val raw: JsonObject,
+    val screen: ScreenSpec,
+    val model: DriverModel?,
+)
+
 private class DriverModel(
     raw: JsonObject,
     model: ViewModelSpec,
@@ -1028,6 +1060,7 @@ private class DriverModel(
         .objects(key = "intents")
         .zip(other = model.intents)
         .filter { (source, _) -> source.string(key = "type") != null }
+        .distinctBy { (_, intent) -> intent.type }
         .map { (source, intent) ->
             DriverIntent(
                 raw = source,

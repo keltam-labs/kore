@@ -153,7 +153,7 @@ class KoreDriverDesktopTest {
             expected = null,
             actual = driver.route(to = "isolated").path,
         )
-        val shortcut = """{"screen":"main","intent":"shortcut","to":"end"}"""
+        val shortcut = """{"host":"${MainHost.serialName}","screen":"main","intent":"shortcut","to":"end"}"""
         checkRoute(
             to = "end",
             expected = """{"to":"end","direct":true,"inputSchema":{"type":"object"},"path":[$shortcut]}""",
@@ -166,8 +166,8 @@ class KoreDriverDesktopTest {
                 type = "shortcut",
             ),
         )
-        val first = """{"screen":"main","intent":"choose","to":"b"}"""
-        val last = """{"screen":"b","intent":"finish","to":"end"}"""
+        val first = """{"host":"${MainHost.serialName}","screen":"main","intent":"choose","to":"b"}"""
+        val last = """{"host":"${MainHost.serialName}","screen":"b","intent":"finish","to":"end"}"""
         checkRoute(
             to = "end",
             expected = """{"to":"end","direct":false,"path":[$first,$last]}""",
@@ -187,6 +187,241 @@ class KoreDriverDesktopTest {
         checkRoute(
             to = "end",
             expected = """{"to":"end","direct":true,"inputSchema":{"type":"object"},"path":null}""",
+        )
+    }
+
+    @Test
+    fun givenMultipleGraphs_whenPlanning_thenTracksTheHostOfEachDispatch() = runComposeUiTest {
+        val navigation = startNavigation()
+        val unnamed = object : KoreHostKey {}
+        val adaptive = object : KoreGraph(
+            host = Panel,
+            compactHost = MainHost,
+        ) {}
+        val registry = KoreDestinationRegistry(
+            destinations = listOf(
+                destination<Home>(type = "main"),
+                destination<PanelHome>(
+                    type = "panel",
+                    graph = PanelGraph,
+                ),
+                destination<OtherHome>(
+                    type = "adaptive",
+                    graph = adaptive,
+                ),
+                destination<Hidden>(
+                    type = "unnamed",
+                    graph = object : KoreGraph(host = unnamed) {},
+                ),
+            ),
+        )
+        setContent {
+            KoreNavigationScope(registry = registry) { KoreNavHost(start = Home) }
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+
+        fun driverVia(middle: String) = KoreDriver(
+            navigation = navigation,
+            specJson = """
+                {"schemaVersion":4,"modules":[{
+                  "screens":[{"route":{"type":"main"},"viewModel":"Start"},
+                    {"route":{"type":"$middle"},"viewModel":"Middle"},{"route":{"type":"end"}}],
+                  "viewModels":[
+                    {"name":"Start","dispatchable":true,"intents":[
+                      {"type":"open","action":{"navigatesTo":[{"type":"$middle"}]}}]},
+                    {"name":"Middle","dispatchable":true,"intents":[
+                      {"type":"finish","action":{"navigatesTo":[{"type":"end"}]}}]}
+                  ]
+                }]}
+            """.trimIndent(),
+        )
+
+        suspend fun KoreDriver.toolPath() = call(
+            name = "kore_route",
+            arguments = Json.parseToJsonElement(string = """{"to":"end"}"""),
+        ).jsonObject["path"]
+
+        val panel = driverVia(middle = "panel")
+        assertEquals(
+            expected = listOf(MainHost, Panel),
+            actual = panel.route(to = "end").path?.map { it.host },
+        )
+        assertEquals(
+            expected = listOf(MainHost.serialName, Panel::class.qualifiedName),
+            actual = panel.toolPath()?.jsonArray?.map { it.jsonObject.string(key = "host") },
+        )
+        val ambiguous = driverVia(middle = "adaptive")
+        assertNull(actual = ambiguous.route(to = "end").path)
+        assertEquals(
+            expected = 1,
+            actual = ambiguous.route(to = "adaptive").path?.size,
+        )
+        val anonymous = driverVia(middle = "unnamed")
+        assertSame(
+            expected = unnamed,
+            actual = anonymous
+                .route(to = "end")
+                .path
+                ?.last()
+                ?.host,
+        )
+        assertEquals(
+            expected = JsonNull,
+            actual = anonymous.toolPath(),
+        )
+    }
+
+    @Test
+    fun givenSameModelNameInTwoModules_whenResolvingIntents_thenUsesTheScreenModule() = runComposeUiTest {
+        val navigation = startNavigation()
+        val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
+        setContent {
+            KoreNavigationScope(registry = registry) { KoreNavHost(start = Home) }
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+
+        fun moduleFor(
+            route: String,
+            intent: String,
+        ) = """
+            {"screens":[{"route":{"type":"$route"},"viewModel":"Model"},{"route":{"type":"$intent"}}],
+             "viewModels":[{"name":"Model","dispatchable":true,"intents":[
+               {"type":"$intent","action":{"navigatesTo":[{"type":"$intent"}]}}]}]}
+            """.trimIndent()
+
+        val home = moduleFor(
+            route = "main",
+            intent = "open",
+        )
+        val other = moduleFor(
+            route = "other",
+            intent = "secret",
+        )
+        for (modules in listOf("$home,$other", "$other,$home")) {
+            var hideOther = false
+            val source = """{"schemaVersion":4,"modules":[$modules]}"""
+            val driver = KoreDriver(
+                navigation = navigation,
+                specJson = source,
+            ) {
+                !hideOther || it != KoreOperation.Screen(type = "other")
+            }
+            assertEquals(
+                expected = Json.parseToJsonElement(string = source),
+                actual = driver.spec(),
+            )
+            hideOther = true
+            val filtered = driver.call(name = "kore_spec").jsonObject.objects(key = "modules")
+            val model = filtered.flatMap { it.objects(key = "viewModels") }.single()
+            assertEquals(
+                expected = "open",
+                actual = model.objects(key = "intents").single().string(key = "type"),
+            )
+            val screen = driver
+                .call(name = "kore_screen")
+                .jsonObject
+                .objects(key = "screens")
+                .single()
+            assertEquals(
+                expected = "open",
+                actual = screen.objects(key = "intents").single().string(key = "type"),
+            )
+            assertEquals(
+                expected = "open",
+                actual = driver
+                    .route(to = "open")
+                    .path
+                    ?.single()
+                    ?.intent,
+            )
+            assertNull(actual = driver.route(to = "secret").path)
+            assertEquals(
+                expected = KoreDriverErrorCode.UnknownIntent,
+                actual = driver
+                    .dispatch(
+                        type = "secret",
+                        json = "{}",
+                    ).error
+                    ?.code,
+            )
+            assertNull(
+                actual = driver
+                    .dispatch(
+                        type = "open",
+                        json = """{"stay":true}""",
+                    ).error,
+            )
+        }
+    }
+
+    @Test
+    fun givenDuplicateIntents_whenCheckingAccess_thenOnlyTheFirstDeclarationCounts() = runComposeUiTest {
+        val navigation = startNavigation()
+        val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
+        setContent {
+            KoreNavigationScope(registry = registry) { KoreNavHost(start = Home) }
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        val first = """{"type":"open","action":{"navigatesTo":[{"type":"a"}]}}"""
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = """
+                {"schemaVersion":4,"modules":[{
+                  "screens":[{"route":{"type":"main"},"viewModel":"Model"},
+                    {"route":{"type":"a"}},{"route":{"type":"b"}}],
+                  "viewModels":[{"name":"Model","dispatchable":true,"intents":[
+                    {"type":"blocked","action":{"driver":false}},
+                    {"type":"blocked","action":{"navigatesTo":[{"type":"b"}]}},
+                    $first,$first,{"type":"open","action":{"navigatesTo":[{"type":"b"}]}}
+                  ]}]
+                }]}
+            """.trimIndent(),
+        )
+        val screen = driver
+            .call(name = "kore_screen")
+            .jsonObject
+            .objects(key = "screens")
+            .single()
+        val intent = screen.objects(key = "intents").single()
+        assertEquals(
+            expected = "open",
+            actual = intent.string(key = "type"),
+        )
+        assertEquals(
+            expected = "a",
+            actual = intent.objects(key = "navigatesTo").single().string(key = "type"),
+        )
+        assertEquals(
+            expected = KoreDriverErrorCode.Forbidden,
+            actual = driver
+                .dispatch(
+                    type = "blocked",
+                    json = "{}",
+                ).error
+                ?.code,
+        )
+        assertEquals(
+            expected = "open",
+            actual = driver
+                .route(to = "a")
+                .path
+                ?.single()
+                ?.intent,
+        )
+        assertNull(actual = driver.route(to = "b").path)
+        val module = driver
+            .call(name = "kore_spec")
+            .jsonObject
+            .objects(key = "modules")
+            .single()
+        assertEquals(
+            expected = first,
+            actual = module
+                .objects(key = "viewModels")
+                .single()
+                .objects(key = "intents")
+                .single()
+                .toString(),
         )
     }
 

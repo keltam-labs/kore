@@ -322,6 +322,25 @@ class KoreMcpTest {
     }
 
     @Test
+    fun changingSpecPolicyIsReadOncePerCatalog() {
+        var reads = 0
+        val driver = KoreDriver(
+            navigation = KoreNavigation(),
+            specJson = """{"schemaVersion":4,"modules":[]}""",
+        ) { it != KoreOperation.Spec || ++reads % 2 == 0 }
+        val denied = driver.bridgeCatalog()
+        assertNull(actual = denied.spec)
+        assertFalse(actual = denied.tools.orEmpty().any { it.name == "kore_spec" })
+        val allowed = driver.bridgeCatalog()
+        assertTrue(actual = allowed.spec != null)
+        assertTrue(actual = allowed.tools.orEmpty().any { it.name == "kore_spec" })
+        assertEquals(
+            expected = 2,
+            actual = reads,
+        )
+    }
+
+    @Test
     fun catalogCapturesFullSpecWhileToolFiltersOnEachCall() = runTest {
         val hidden = """{"route":{"type":"hidden"},"driver":false}"""
         val visible = """{"route":{"type":"note"}}"""

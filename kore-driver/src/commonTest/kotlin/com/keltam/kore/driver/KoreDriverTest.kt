@@ -139,8 +139,8 @@ class KoreDriverTest {
             {"schemaVersion":4,"modules":[
               {"screens":[$visible,$second,$disabled,
                 {"route":{"type":"private"},"graph":"Secret","viewModel":"Private"},
-                {"route":{"type":"hidden"},"driver":false,"viewModel":"Private"}]},
-              {"graphs":[{"name":"Secret"},{"name":"Public"}],"extension":1.00,"substates":[],
+                {"route":{"type":"hidden"},"driver":false,"viewModel":"Private"}],
+              "graphs":[{"name":"Secret"},{"name":"Public"}],"extension":1.00,"substates":[],
                "viewModels":[{"name":"Private"},
                 {"name":"Shared",$metadata,"dispatchable":true,"intents":[
                   {"type":"go","action":{"name":"go","navigatesTo":[
@@ -162,8 +162,8 @@ class KoreDriverTest {
             }
         }
         val expected = """
-            {"schemaVersion":4,"modules":[{"screens":[$visible,$second,$disabled]},
-             {"graphs":[{"name":"Public"}],"extension":1.00,"substates":[],
+            {"schemaVersion":4,"modules":[{"screens":[$visible,$second,$disabled],
+             "graphs":[{"name":"Public"}],"extension":1.00,"substates":[],
               "viewModels":[{"name":"Shared",$metadata,"dispatchable":true,"intents":[$kept]},
                {"name":"Disabled","dispatchable":false,"intents":[]}]}]}
         """.trimIndent()

@@ -10,8 +10,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 ### Added
 
 - `KoreDriver.route` and `kore_route` report direct access, the destination argument schema when
-  direct access is available, and the shortest allowed intent path. `spec()` and `kore_spec` filter
-  screens and actions according to driver exclusions and policy.
+  direct access is available, and the shortest allowed intent path with the host for each step.
+  `spec()` and `kore_spec` filter screens and actions according to driver exclusions and policy.
 
 - `kore-spec` shares the typed v4 model across the compiler, runtime, navigation and driver. The JSON format stays the same.
 

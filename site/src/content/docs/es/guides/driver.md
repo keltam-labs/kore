@@ -95,9 +95,12 @@ Un nombre de host desconocido o ambiguo devuelve `unknown_host`.
   Vale `[]` si ya estás en el destino. En otro caso, vale `null` si no hay una pantalla activa visible
   con un ViewModel disponible o si no hay camino.
   En caso de empate se usa el orden de los intents del spec y después el de `navigatesTo`.
-- En cada paso, por ejemplo `{"screen":"home","intent":"open","to":"note"}`, `screen` es el nombre serial.
-  Consulta `kore_screen` para obtener el ID de instancia y los argumentos del intent antes de llamar a
-  `kore_dispatch`. Comprueba dónde llegaste antes de continuar. Una acción puede tomar otro camino.
+- Cada paso indica en qué host debes despachar el intent. Por ejemplo, en
+  `{"host":"app.Panel","screen":"home","intent":"open","to":"note"}`, `screen` es el nombre serial de la ruta.
+  Busca ese host en `kore_screen` para obtener el ID de instancia y los argumentos del intent. Pasa el host
+  y el ID a `kore_dispatch`. Comprueba la pantalla activa antes de continuar. El próximo paso puede usar otro host.
+- La búsqueda se detiene en las pantallas intermedias cuyo host depende del tamaño de la ventana. Si el host
+  de algún paso no tiene nombre, `kore_route` devuelve `path: null`. En Kotlin, cada paso expone la clave del host.
 
 `spec()` y `kore_spec` requieren el permiso `Spec`. Conservan la versión y el orden del documento.
 Solo incluyen pantallas visibles, sus grafos y destinos visibles en `navigatesTo`. Omiten los ViewModels

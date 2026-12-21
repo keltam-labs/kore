@@ -416,7 +416,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 		return tool != nil
 	})
 	got, failed = callTestMCP(t, session, "kore_spec", map[string]any{"app": other.ID})
-	if !failed || !strings.Contains(got, `"code":"invalid_spec"`) {
+	if !failed || !strings.Contains(got, `"code":"forbidden"`) {
 		t.Fatal(got)
 	}
 	if msg := <-rejections; !strings.Contains(msg, "invalid spec") {
@@ -494,7 +494,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	}
 }
 
-func TestMCPBridgeCapturesV3AndServesV4(t *testing.T) {
+func TestMCPBridgeCapturesV3WithoutExposingItAsATool(t *testing.T) {
 	bridge := testBridge(t)
 	session := connectTestMCP(t, newKoreMCP(bridge, ":koreSpec"))
 	connect := testWebSocket(t, bridge, 0)
@@ -521,8 +521,8 @@ func TestMCPBridgeCapturesV3AndServesV4(t *testing.T) {
 		t.Error("capture must preserve the v3 spec with action.description")
 	}
 	got, failed := callTestMCP(t, session, "kore_spec", nil)
-	if failed || !strings.Contains(got, `"schemaVersion":4`) || strings.Contains(got, "Opens the note details.") {
-		t.Error("kore_spec must serve v4 without action.description")
+	if !failed || !strings.Contains(got, `"code":"forbidden"`) || strings.Contains(got, "schemaVersion") {
+		t.Fatalf("a capture must never substitute for a missing kore_spec tool: %s", got)
 	}
 }
 
@@ -691,7 +691,7 @@ func TestMCPProjectSpecTransition(t *testing.T) {
 	}
 	check("kore_spec", nil, "CapturedRoute")
 
-	app := &bridgeApp{ID: "app-1", spec: json.RawMessage(`{"schemaVersion":4,"modules":[]}`)}
+	app := &bridgeApp{ID: "app-1"}
 	bridge.mu.Lock()
 	bridge.apps[app.ID] = app
 	bridge.mu.Unlock()
@@ -790,7 +790,8 @@ func TestMCPPublishedSchemas(t *testing.T) {
 		t.Run(strconv.Itoa(count), func(t *testing.T) {
 			if count > 0 {
 				id := strconv.Itoa(count)
-				app := &bridgeApp{ID: id, spec: testSpec(t)}
+				app := &bridgeApp{ID: id}
+				bridge.setAppCatalog(app, &bridgeMessage{Spec: testSpec(t)})
 				for _, tool := range appTools {
 					raw := json.RawMessage(`{"type":"object","allOf":[{}]}`)
 					if tool.name == "kore_navigate" {
@@ -848,7 +849,7 @@ func TestMCPPublishedSchemas(t *testing.T) {
 			}
 			if count > 0 {
 				got, failed := callTestMCP(t, session, "kore_spec", map[string]any{"app": "1", "refresh": true})
-				if failed || !strings.Contains(got, "schemaVersion") {
+				if !failed || !strings.Contains(got, `"code":"forbidden"`) || strings.Contains(got, "schemaVersion") {
 					t.Fatal(got)
 				}
 			}
