@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -161,10 +162,48 @@ class KoreDriverTest {
         )
         hide = true
         assertEquals(
-            expected = Json.parseToJsonElement(string = """{"name":"Shared","description":""}"""),
+            expected = Json.parseToJsonElement(string = """{"name":"Shared","description":"Public"}"""),
             actual = models().single(),
         )
         assertFalse(actual = "SENTINEL" in driver.spec().toString())
+    }
+
+    @Test
+    fun givenSameNamedModels_whenFilteringAppSpec_thenUsesVisibleOwnersInDocumentOrder() = runTest {
+        val source = koreAppSpec(
+            moduleSpecs = mapOf(
+                "first" to """
+                    {"viewModels":[{"name":"Model","description":""}],"screens":[
+                      {"route":{"name":"A","type":"hidden"},"viewModel":"Model","description":"SENTINEL"},
+                      {"route":{"name":"B","type":"empty"},"viewModel":"Model","description":""}]}
+                """.trimIndent(),
+                "second" to """
+                    {"viewModels":[{"name":"Model","description":""}],"screens":[
+                      {"route":{"name":"C","type":"start"},"viewModel":"Model","description":""},
+                      {"route":{"name":"Z","type":"first"},"viewModel":"Model","description":"First"},
+                      {"route":{"name":"D","type":"later"},"viewModel":"Model","description":"Later"}]}
+                """.trimIndent(),
+            ),
+        )
+
+        fun descriptions(spec: JsonObject) = spec.objects(key = "modules").map {
+            it.objects(key = "viewModels").single().string(key = "description")
+        }
+
+        assertEquals(
+            expected = listOf("SENTINEL", "SENTINEL"),
+            actual = descriptions(spec = Json.parseToJsonElement(string = source).jsonObject),
+        )
+        val driver = KoreDriver(
+            navigation = KoreNavigation(),
+            specJson = source,
+        ) { it != KoreOperation.Screen(type = "hidden") }
+        val filtered = driver.call(name = "kore_spec").jsonObject
+        assertEquals(
+            expected = listOf("", "First"),
+            actual = descriptions(spec = filtered),
+        )
+        assertFalse(actual = "SENTINEL" in filtered.toString())
     }
 
     @Test
@@ -203,8 +242,8 @@ class KoreDriverTest {
         val expected = """
             {"schemaVersion":4,"modules":[{"screens":[$visible,$second,$disabled],
              "graphs":[{"name":"Public"}],"extension":1.00,"substates":[],
-              "viewModels":[{"name":"Shared",$metadata,"dispatchable":true,"intents":[$kept]},
-               {"name":"Disabled","dispatchable":false,"intents":[]}]}]}
+              "viewModels":[{"name":"Shared",$metadata,"dispatchable":true,"intents":[$kept],"description":""},
+               {"name":"Disabled","dispatchable":false,"intents":[],"description":""}]}]}
         """.trimIndent()
         assertEquals(
             expected = Json.parseToJsonElement(string = expected).toString(),

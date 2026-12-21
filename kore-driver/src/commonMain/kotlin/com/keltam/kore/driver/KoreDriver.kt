@@ -760,12 +760,12 @@ public class KoreDriver(
         }
         // A shared model declares each intent once, even when only one owner allows it.
         val allowed = visibleOwners.flatMap { intents(route = it) }.associateBy { it.type }
-        // Assembly may have copied a hidden screen's description onto the shared model.
-        val filteredModel = if (visibleOwners.size < owners.size) {
-            JsonObject(content = model + ("description" to JsonPrimitive(value = "")))
-        } else {
-            model
-        }
+        // App assembly copies descriptions by name, even across unrelated modules.
+        val description = visibleOwners
+            .firstNotNullOfOrNull { route ->
+                destinations[route]?.screen?.description?.takeIf { it.isNotEmpty() }
+            }.orEmpty()
+        val filteredModel = JsonObject(content = model + ("description" to JsonPrimitive(value = description)))
         return filteredModel.mapObjects(key = "intents") { intent ->
             if (allowed[intent.string(key = "type")]?.raw !== intent) {
                 return@mapObjects null

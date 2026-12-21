@@ -234,7 +234,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	}
 	_, reply := connect(func(challenge bridgeMessage) bridgeMessage {
 		bad := hello(challenge)
-		bad.Protocol = 1
+		bad.Protocol = 3
 		return bad
 	})
 	if reply.Error == nil || reply.Error.Code != "unsupported_protocol" {
@@ -274,7 +274,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	if replay.Error == nil || replay.Error.Code != "unauthorized" {
 		t.Fatal("accepted a hello from a previous session")
 	}
-	for _, reason := range []string{"expected hello with protocol 3", "invalid MCP proof", "invalid MCP proof", "invalid MCP proof"} {
+	for _, reason := range []string{"expected hello with protocol 4", "invalid MCP proof", "invalid MCP proof", "invalid MCP proof"} {
 		select {
 		case message := <-rejections:
 			if message != "MCP: handshake rejected: "+reason {
@@ -767,7 +767,7 @@ func TestMCPBridgeProof(t *testing.T) {
 	}
 	proof := bridgeProof(key, "app", strings.Repeat("01", 32), strings.Repeat("02", 32))
 	if proof != "99b4c10830480c018a3b2f73b85f198a5d573fc8f7d3e68cba0d592fcdf5d541" {
-		t.Fatal("HMAC incompatible with protocol 3")
+		t.Fatal("HMAC incompatible with protocol 4")
 	}
 }
 

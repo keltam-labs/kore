@@ -281,7 +281,7 @@ class KoreDriverDesktopTest {
         onNodeWithText(text = "main").assertIsDisplayed()
         val screens = """{"screens":[{"route":{"type":"main"},"viewModel":"Model"},{"route":{"type":"end"}}]}"""
         val models = """
-            {"viewModels":[{"name":"Model","dispatchable":true,"uiState":{"name":"State","fields":[]},
+            {"viewModels":[{"name":"Model","description":"","dispatchable":true,"uiState":{"name":"State","fields":[]},
              "intents":[{"type":"open","action":{"navigatesTo":[{"type":"end"}]}}]}]}
         """.trimIndent()
 
@@ -355,7 +355,7 @@ class KoreDriverDesktopTest {
             intent: String,
         ) = """
             {"screens":[{"route":{"type":"$route"},"viewModel":"Model"},{"route":{"type":"$intent"}}],
-             "viewModels":[{"name":"Model","dispatchable":true,"intents":[
+             "viewModels":[{"name":"Model","description":"","dispatchable":true,"intents":[
                {"type":"$intent","action":{"navigatesTo":[{"type":"$intent"}]}}]}]}
             """.trimIndent()
 

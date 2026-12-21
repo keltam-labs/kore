@@ -25,7 +25,7 @@ import (
 )
 
 const defaultMCPPort = 37941
-const bridgeProtocol = 3
+const bridgeProtocol = 4
 const bridgeSpecTimeout = 5 * time.Second
 
 type mcpConfig struct {
@@ -244,7 +244,7 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var rejection *bridgeError
 	switch {
 	case hello.Type != "hello" || hello.Protocol != bridgeProtocol:
-		rejection = &bridgeError{"unsupported_protocol", "expected hello with protocol 3"}
+		rejection = &bridgeError{"unsupported_protocol", fmt.Sprintf("expected hello with protocol %d", bridgeProtocol)}
 	case hello.Project != b.projectID:
 		rejection = &bridgeError{"wrong_project", "the app belongs to another project"}
 	case !validBridgeNonce(hello.Nonce) || strings.EqualFold(hello.Nonce, nonce) ||

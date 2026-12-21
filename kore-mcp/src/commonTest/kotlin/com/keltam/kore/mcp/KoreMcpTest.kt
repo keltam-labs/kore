@@ -208,7 +208,7 @@ class KoreMcpTest {
             version = "1",
         )
         val encoded = bridgeJson.encodeToString(value = hello)
-        assertTrue(actual = "\"protocol\":3" in encoded)
+        assertTrue(actual = "\"protocol\":4" in encoded)
         assertFalse(actual = "\"token\"" in encoded)
         assertEquals(
             expected = hello,
@@ -247,6 +247,19 @@ class KoreMcpTest {
                 projectKey = key,
                 transcript = "app|$nonceCli|${"02".repeat(n = 32)}",
             ),
+        )
+
+        val failure = assertFailsWith<IllegalStateException> {
+            authenticateBridge(
+                projectKey = key,
+                hello = hello,
+                receive = { challenge.copy(protocol = 3) },
+                send = { error("Sent hello to an incompatible CLI") },
+            )
+        }
+        assertEquals(
+            expected = "incompatible challenge",
+            actual = failure.message,
         )
 
         var previousReply: BridgeMessage? = null
