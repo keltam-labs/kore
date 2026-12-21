@@ -17,8 +17,8 @@ import com.keltam.kore.compiler.resolver.KoreSpecResolver
 import com.keltam.kore.compiler.resolver.NavigationBindings
 import com.keltam.kore.compiler.resolver.ResolvedViewModel
 import com.keltam.kore.compiler.resolver.ViewModelResolver
+import com.keltam.kore.compiler.resolver.effectEncoderWarning
 import com.keltam.kore.compiler.resolver.expandedDeclaration
-import com.keltam.kore.compiler.resolver.findAnnotation
 import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.writeTo
 
@@ -96,9 +96,13 @@ internal fun ProcessorRound.generateFiles(
                 if (effects.isEmpty()) {
                     return@mapNotNull null
                 }
-                if ((effects + root).any { it.findAnnotation(fqn = KoreNames.SERIALIZABLE) == null }) {
+                val warning = effectEncoderWarning(
+                    root = root,
+                    leaves = effects,
+                )
+                if (warning != null) {
                     logger.warn(
-                        message = "[Kore] The UiEffect is missing @Serializable. The driver only publishes its type.",
+                        message = warning,
                         symbol = model.declaration,
                     )
                     return@mapNotNull null

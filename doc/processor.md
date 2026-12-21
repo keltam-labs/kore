@@ -88,9 +88,8 @@ The Koin module registers definitions in this order.
 - **Use cases.** Each `@UseCase` uses `factory { AddNoteUC(repository = get()) }`.
 - **ViewModels.** Each `@KoreModel` uses `viewModel { ViewModel(param = get(), …).also { it.bindKoreIntents { … } } }`
   to bind dispatch at creation. With `kore-driver` on the module classpath, KSP adds a JSON encoder
-  for each `@Serializable` state or effect. For sealed effects, annotate each variant too. KSP uses the
-  concrete variant's serializer to include defaults without adding a discriminator. The `UiEffect` marker,
-  `Nothing` and empty sealed hierarchies produce neither an effect encoder nor a warning.
+  for each `@Serializable` state. For supported effects, KSP uses the concrete variant's serializer
+  to include defaults without adding a discriminator.
 - **Navigation.** When the app includes `kore-navigation`, Kore registers the destinations.
 - **Driver.** If the app also includes `kore-driver`, the app module in `koreModules` registers the driver.
   KSP registers the `KoreNavigation` singleton that the outer UI scope uses. Koin creates `KoreDriver`
@@ -122,6 +121,31 @@ Generated code opts in to `KoreInternalApi` to use `KoreModuleHint`, `KoreManife
 The registration file declares `@file:OptIn(KoreInternalApi::class)`. For more than 50 definitions,
 Kore splits them into groups of up to 50, each in its own `module { }`. The main module uses
 `includes(…)` to stay within the JVM method size limit.
+
+### Effect encoders
+
+With `kore-driver`, the root and all leaves must have `@Serializable`, have no type parameters and be
+accessible from the ViewModel module. Every enclosing declaration must also be accessible.
+If one variant fails, the whole effect has no encoder (`NoEncoder`) and the tool only shows `type`.
+The table assumes all other requirements are met.
+
+| Effect shape | Encoder? | Diagnostic |
+|---|---|---|
+| Final class or data class | Yes | — |
+| Object or data object | Yes | — |
+| Sealed root with data classes and data objects | Yes | — |
+| Nested sealed types with final leaves | Yes | — |
+| Internal leaf and container in the same module | Yes | — |
+| Public root and public leaves from a dependency | Yes | — |
+| Generic root or leaf | No | `kore-d0217` |
+| Private nested or file-private leaf | No | `kore-d0217` |
+| Leaf inside a private class | No | `kore-d0217` |
+| Internal leaf or container from a dependency | No | `kore-d0217` |
+| Open or abstract root | No | `kore-d0217` |
+| Open or abstract leaf under a sealed root | No | `kore-d0217` |
+| Root without `@Serializable` | No | `kore-d0216` |
+| Serializable root with an unannotated leaf | No | `kore-d0216` |
+| `UiEffect`, `Nothing` or an empty sealed hierarchy | No | — |
 
 ### Hints and cross-module validation
 
@@ -337,6 +361,7 @@ Kore recognizes `@KoinViewModel` by its fully qualified name in `org.koin.androi
 | Missing kore-navigation. @KoreScreen appears in the spec without generated destinations. <!-- kore-d0102 kore-77e747d291c8 --> | Add `kore-navigation` to the module to generate destinations. | The module declares screens but lacks the navigation artifact. |
 | The screen's UiState is missing @Serializable. The driver only publishes its shape. <!-- kore-d0103 kore-d31081652538 --> | Annotate the state with `@Serializable` if the driver needs its values. | The module includes `kore-driver` and the exposed screen uses a state without a serializer. |
 | The UiEffect is missing @Serializable. The driver only publishes its type. <!-- kore-d0216 --> | Annotate the effect and its variants with `@Serializable`. | The module includes `kore-driver` and the effect root or a variant lacks the annotation. |
+| UiEffect type `<type>` `<reason>`. The driver only publishes its type. <!-- kore-d0217 --> | Use non-generic final classes or objects that are public or internal to this module. Check their enclosing declarations too. | The root or a leaf is generic, inaccessible or allows unsealed subclassing. |
 
 ### Serializable intents
 

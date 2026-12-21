@@ -1466,6 +1466,21 @@
 			}
 		},
 		{
+			"id": "kore-d0217",
+			"severity": "warning",
+			"message": "[Kore] UiEffect type `<type>` `<reason>`. The driver only publishes its type.",
+			"en": {
+				"group": "Navigation",
+				"correction": "Use non-generic final classes or objects that are public or internal to this module. Check their enclosing declarations too.",
+				"context": "The root or a leaf is generic, inaccessible or allows unsealed subclassing."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Usar clases finales u objetos sin parámetros de tipo, públicos o internal del mismo módulo. Revisar también sus contenedores.",
+				"context": "La raíz o una hoja es genérica, inaccesible o permite subclases fuera de una jerarquía sellada."
+			}
+		},
+		{
 			"id": "kore-d0104",
 			"legacyAnchor": "kore-a67c0a35533b",
 			"severity": "warning",
