@@ -99,6 +99,9 @@ jobs:
     needs: cli-build
     # The self-hosted Mac builds iOS without consuming hosted macOS minutes.
     runs-on: [self-hosted, kore]
+    # Gradle's file watcher on macOS can miss files written right before a build and leave KSP up to date.
+    env:
+      GRADLE_OPTS: -Dorg.gradle.vfs.watch=false
     # Building and testing with iOS takes about 45 minutes. Uploading all artifacts can take over an hour.
     timeout-minutes: 240
     permissions:
