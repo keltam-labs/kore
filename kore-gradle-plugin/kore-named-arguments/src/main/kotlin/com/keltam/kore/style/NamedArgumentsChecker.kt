@@ -123,6 +123,9 @@ private val platformAliases = setOf(
     "kotlin.coroutines.cancellation.CancellationException",
     "kotlin.text.StringBuilder",
     "kotlinx.io.IOException",
+    "okio.EOFException",
+    "okio.FileNotFoundException",
+    "okio.IOException",
 )
 
 // After src/<sourceSet>/kotlin or java, even build/generated can be a package.
