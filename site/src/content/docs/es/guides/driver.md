@@ -8,7 +8,7 @@ Agrega `kore-driver` al módulo de la app y a cada feature donde KSP deba genera
 Configura el [acceso a GitHub Packages](/kore/es/reference/versions/#resolver-desde-github-packages).
 
 ```kotlin
-implementation("com.keltam.kore:kore-driver:0.2.0")
+implementation("com.keltam.kore:kore-driver:0.3.0")
 ```
 
 Al agregar la dependencia, `startKore()` carga el registro generado. Obtén `KoreDriver` de Koin.

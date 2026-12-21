@@ -8,7 +8,7 @@ Add `kore-driver` to the app module and each feature where KSP should generate s
 Configure [GitHub Packages access](/kore/reference/versions/#resolve-from-github-packages).
 
 ```kotlin
-implementation("com.keltam.kore:kore-driver:0.2.0")
+implementation("com.keltam.kore:kore-driver:0.3.0")
 ```
 
 Once you add the dependency, `startKore()` loads the generated registry. Get `KoreDriver` from Koin.
