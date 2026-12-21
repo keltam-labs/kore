@@ -60,6 +60,7 @@ import kotlinx.coroutines.yield
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -1860,7 +1861,7 @@ class KoreDriverDesktopTest {
     }
 
     @Test
-    fun givenUnquotedStateLiterals_whenInspectingAndDispatching_thenPreservesExactText() = runComposeUiTest {
+    fun givenValidStateLiterals_whenInspectingAndDispatching_thenPreservesExactText() = runComposeUiTest {
         val navigation = startNavigation()
         val driver = KoreDriver(
             navigation = navigation,
@@ -1876,26 +1877,65 @@ class KoreDriverDesktopTest {
         onNodeWithText(text = "main").assertIsDisplayed()
         val active = checkNotNull(value = navigation.activeScreen(host = MainHost))
         val model = assertIs<Model>(value = active.viewModel)
-        val state = """{"values":[NaN,Infinity,+1,9007199254740993,1.20E+03,true,null,"NaN"]}"""
+        val state = """{"values":[9007199254740993,1.20E+03,1.50,-0,true,false,null,"NaN"]}"""
         model.bindDriverState { state }
-        val screen = driver
-            .call(name = "kore_screen")
-            .jsonObject
-            .objects(key = "screens")
-            .single()
-        assertEquals(
-            expected = state,
-            actual = screen.getValue(key = "state").toString(),
-        )
+        val bridgeJson = Json { ignoreUnknownKeys = true }
+        val screen = driver.call(name = "kore_screen")
         val result = driver.call(
             name = "kore_dispatch",
             arguments = Json.parseToJsonElement(
                 string = """{"type":"open","json":{"stay":true},"screen":"${active.id}"}""",
             ),
         )
+        val screenEntry = screen.jsonObject.objects(key = "screens").single()
+        for (entry in listOf(screenEntry, result.jsonObject)) {
+            assertEquals(
+                expected = state,
+                actual = entry.getValue(key = "state").toString(),
+            )
+        }
+        for (output in listOf(screen, result)) {
+            assertEquals(
+                expected = output.toString(),
+                actual = bridgeJson.encodeToString<JsonElement>(value = output),
+            )
+        }
+    }
+
+    @Test
+    fun givenInvalidStateLiterals_whenInspecting_thenUsesStandardSerialization() = runComposeUiTest {
+        val navigation = startNavigation()
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = driverSpec,
+        )
+        val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
+        setContent {
+            KoreNavHost(
+                start = Home,
+                registry = registry,
+            )
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        val active = checkNotNull(value = navigation.activeScreen(host = MainHost))
+        val model = assertIs<Model>(value = active.viewModel)
+        for (literal in listOf("NaN", "Infinity")) {
+            model.bindDriverState { """{"value":$literal}""" }
+            val output = driver.call(name = "kore_screen")
+            assertEquals(
+                expected = "execution",
+                actual = errorCode(json = output),
+            )
+        }
+        model.bindDriverState { """{"values":[+1,foo]}""" }
+        val screen = driver
+            .call(name = "kore_screen")
+            .jsonObject
+            .objects(key = "screens")
+            .single()
         assertEquals(
-            expected = state,
-            actual = result.jsonObject.getValue(key = "state").toString(),
+            expected = """{"values":[1,"foo"]}""",
+            actual = screen.getValue(key = "state").toString(),
         )
     }
 

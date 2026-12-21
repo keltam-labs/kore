@@ -111,14 +111,16 @@ internal data class ErrorDto(
     val message: String,
 )
 
-// JsonPrimitiveSerializer can round, normalize or reject unquoted literals from the app.
+private val exactLiteral = Regex(pattern = """true|false|-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?""")
+
 private fun JsonObject.withExactNumbers() = JsonObject(content = mapValues { it.value.withExactNumbers() })
 
 @OptIn(ExperimentalSerializationApi::class)
 private fun JsonElement.withExactNumbers(): JsonElement = when (this) {
     is JsonObject -> withExactNumbers()
     is JsonArray -> JsonArray(content = map { it.withExactNumbers() })
-    is JsonPrimitive -> if (!isString && this !== JsonNull) {
+    // Only valid JSON literals keep their exact text, so the MCP bridge always sends valid JSON.
+    is JsonPrimitive -> if (!isString && exactLiteral.matches(input = content)) {
         JsonUnquotedLiteral(value = content)
     } else {
         this
