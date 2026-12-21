@@ -1903,13 +1903,13 @@ class KoreDriverDesktopTest {
     }
 
     @Test
-    fun givenInvalidStateLiterals_whenInspecting_thenUsesStandardSerialization() = runComposeUiTest {
+    fun givenInvalidStateLiterals_whenInspectingAndDispatching_thenReportsEncodingFailure() = runComposeUiTest {
         val navigation = startNavigation()
         val driver = KoreDriver(
             navigation = navigation,
             specJson = driverSpec,
         )
-        val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
+        val registry = guardedRegistry { GuardResult.Allow }
         setContent {
             KoreNavHost(
                 start = Home,
@@ -1919,23 +1919,31 @@ class KoreDriverDesktopTest {
         onNodeWithText(text = "main").assertIsDisplayed()
         val active = checkNotNull(value = navigation.activeScreen(host = MainHost))
         val model = assertIs<Model>(value = active.viewModel)
-        for (literal in listOf("NaN", "Infinity")) {
-            model.bindDriverState { """{"value":$literal}""" }
-            val output = driver.call(name = "kore_screen")
+        for (literal in listOf("NaN", "Infinity", "+1", "foo")) {
+            model.bindDriverState { """{"values":[true,$literal]}""" }
+            val visible = assertIs<KoreDriverScreen.Visible>(value = driver.screens().single())
+            val unavailable = assertIs<KoreDriverState.Unavailable>(value = visible.state)
+            val message = "The state encoder produced invalid JSON: $literal"
             assertEquals(
-                expected = "execution",
-                actual = errorCode(json = output),
+                expected = message,
+                actual = unavailable.error?.message,
+            )
+            assertEquals(
+                expected = """{"error":{"code":"execution","message":"$message"}}""",
+                actual = driver.call(name = "kore_screen").toString(),
             )
         }
-        model.bindDriverState { """{"values":[+1,foo]}""" }
-        val screen = driver
-            .call(name = "kore_screen")
-            .jsonObject
-            .objects(key = "screens")
-            .single()
+        model.bindDriverState { """{"value":NaN}""" }
+        val dispatch = driver.call(
+            name = "kore_dispatch",
+            arguments = Json.parseToJsonElement(string = """{"type":"open","json":{},"screen":"${active.id}"}"""),
+        )
         assertEquals(
-            expected = """{"values":[1,"foo"]}""",
-            actual = screen.getValue(key = "state").toString(),
+            expected = """{"stateAvailable":false,"state":null,"stateShape":{"name":"State","fields":[]},""" +
+                """"effects":[{"type":"Changed"}],"navigation":[{"viewModel":"Model","action":"open",""" +
+                """"kind":"Navigate","status":"applied","route":{"type":"protected","arguments":{}}}],""" +
+                """"error":{"code":"execution","message":"The state encoder produced invalid JSON: NaN"}}""",
+            actual = dispatch.toString(),
         )
     }
 

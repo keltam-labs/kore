@@ -45,7 +45,7 @@ public class KoreDriverTarget internal constructor(
 public sealed interface KoreDriverState {
     public val shape: JsonObject?
 
-    /** A successful encoding, including a JSON null. */
+    /** A successful encoding. The driver always returns valid JSON in [value], including JSON null. */
     public data class Encoded(
         public val value: JsonElement,
         override val shape: JsonObject?,

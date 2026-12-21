@@ -748,7 +748,7 @@ public class KoreDriver(
                 )
             } else {
                 KoreDriverState.Encoded(
-                    value = Json.parseToJsonElement(string = json),
+                    value = Json.parseToJsonElement(string = json).also { it.validateStateLiterals() },
                     shape = shape,
                 )
             }
@@ -758,6 +758,20 @@ public class KoreDriver(
                 shape = shape,
                 error = error,
             )
+        }
+    }
+}
+
+private val jsonLiteral = Regex(pattern = """null|true|false|-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?""")
+
+internal fun JsonPrimitive.isJsonLiteral(): Boolean = jsonLiteral.matches(input = content)
+
+private fun JsonElement.validateStateLiterals() {
+    when (this) {
+        is JsonObject -> values.forEach { it.validateStateLiterals() }
+        is JsonArray -> forEach { it.validateStateLiterals() }
+        is JsonPrimitive -> require(value = isString || isJsonLiteral()) {
+            "The state encoder produced invalid JSON: $content"
         }
     }
 }
