@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,6 +38,7 @@ import com.keltam.kore.ResourceState
 import com.keltam.kore.compose.DialogUiSubstate
 import com.keltam.kore.compose.FlexModalUiSubstate
 import com.keltam.kore.compose.OnInit
+import com.keltam.kore.compose.OnUiEffect
 import com.keltam.kore.compose.ScreenPreview
 import com.keltam.kore.compose.SnackbarHostUiSubstate
 import com.keltam.kore.compose.Stateful
@@ -78,6 +81,13 @@ object NotesTags {
 fun NotesScreen() = Stateful<NotesViewModel> {
     val state by uiState()
     val loading by isLoading()
+    val listState = rememberLazyListState()
+
+    OnUiEffect { effect ->
+        when (effect) {
+            is NotesUiEffect.ScrollToNote -> listState.requestScrollToItem(index = effect.index)
+        }
+    }
 
     OnInit {
         execUiIntent(intent = UiIntent.Initialization)
@@ -237,6 +247,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
                 singleLine = true,
             )
             NoteList(
+                listState = listState,
                 notes = state.visibleNotes,
                 onOpen = { execUiIntent(intent = UiIntent.ShowDetail(note = it)) },
                 onDelete = { execUiIntent(intent = UiIntent.RequestDelete(note = it)) },
@@ -247,6 +258,7 @@ fun NotesScreen() = Stateful<NotesViewModel> {
 
 @Composable
 private fun NoteList(
+    listState: LazyListState,
     notes: ResourceState<List<Note>>,
     onOpen: (Note) -> Unit,
     onDelete: (Note) -> Unit,
@@ -265,6 +277,7 @@ private fun NoteList(
         return
     }
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .padding(all = 16.dp),

@@ -86,7 +86,9 @@ El módulo de Koin tiene, en este orden:
 - **Cada `@UseCase`** como `factory { AddNoteUC(repository = get()) }`.
 - **Cada `@KoreModel`** como `viewModel { ViewModel(param = get(), …).also { it.bindKoreIntents { … } } }`: el
   despacho queda conectado al crearlo. Con `kore-driver` en el classpath del módulo, KSP agrega un encoder JSON
-  para los ViewModels con `UiState` anotado con `@Serializable`.
+  para cada `UiState` o `UiEffect` anotado con `@Serializable`. En efectos sellados, anota también cada variante.
+  KSP usa el serializador de la variante concreta para incluir los valores por defecto sin agregar un discriminador.
+  `UiEffect`, `Nothing` y las jerarquías selladas vacías no generan un encoder de efectos ni un aviso.
 - **La navegación de la app**, si está presente `kore-navigation`, registra los destinos.
 - **El driver**, si la app también tiene `kore-driver`, queda en el módulo de la app que carga `koreModules`.
   KSP registra el singleton `KoreNavigation` que usa el ámbito exterior de la UI. Koin construye
@@ -139,7 +141,7 @@ su `@HttpClientManifest`, junto con los nombres que piden sus interfaces remotas
 en el classpath y se comprueban al buscar conflictos de ids y clases.
 
 Con `kore.mcp=true`, el plugin pone `kore-driver` en el classpath del procesador de la app y
-de los módulos de presentación que declaran ViewModels. KSP genera encoders para sus estados
+de los módulos de presentación que declaran ViewModels. KSP genera encoders para sus estados y efectos
 `@Serializable`. En el módulo app registra `KoreNavigation` y `KoreDriver` en Koin. El puente
 usa ese driver y el ámbito de navegación de la app. En un launcher Android separado, el
 arranque depurable obtiene el driver del Koin inicializado por el módulo compartido.
@@ -333,6 +335,7 @@ Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.an
 |---|---|---|
 | Missing kore-navigation. @KoreScreen appears in the spec without generated destinations. <!-- kore-d0102 kore-77e747d291c8 --> | Agregar `kore-navigation` al módulo para generar destinos. | El módulo declara pantallas y carece del artefacto de navegación. |
 | The screen's UiState is missing @Serializable. The driver only publishes its shape. <!-- kore-d0103 kore-d31081652538 --> | Anotar el estado con `@Serializable` si se necesitan sus valores en el driver. | El módulo tiene `kore-driver` y la pantalla expuesta usa un estado sin serializer. |
+| The UiEffect is missing @Serializable. The driver only publishes its type. <!-- kore-d0216 --> | Anotar el efecto y sus variantes con `@Serializable`. | El módulo incluye `kore-driver` y falta la anotación en la raíz o en una variante del efecto. |
 
 ### Intents serializables
 

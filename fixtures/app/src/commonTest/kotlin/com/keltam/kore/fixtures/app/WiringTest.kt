@@ -5,6 +5,7 @@ import com.keltam.kore.fixtures.notes.Note
 import com.keltam.kore.fixtures.notes.NotesReader
 import com.keltam.kore.fixtures.notes.NotesReads
 import com.keltam.kore.fixtures.notes.NotesRemoteDS
+import com.keltam.kore.fixtures.notes.NotesUiEffect
 import com.keltam.kore.fixtures.notes.NotesUiIntent
 import com.keltam.kore.fixtures.notes.NotesViewModel
 import com.keltam.kore.fixtures.notes.StatusRemoteDS
@@ -16,6 +17,7 @@ import com.keltam.kore.fixtures.notes.domain.ReadNotesResult
 import com.keltam.kore.fixtures.notes.domain.ReadNotesUC
 import com.keltam.kore.output.Output
 import com.keltam.kore.test.awaitIdle
+import com.keltam.kore.test.collectUiEffects
 import com.keltam.kore.test.fakeHttpClient
 import com.keltam.kore.test.runKoreTest
 import io.ktor.client.engine.mock.respond
@@ -61,6 +63,7 @@ class WiringTest {
     fun givenAppKoinModules_whenFeatureViewModelReceivesIntents_thenEachReachesItsActionWithItsDependencies() =
         runKoreTest {
             val viewModel = koin().get<NotesViewModel>()
+            val effects = collectUiEffects(handler = viewModel)
 
             viewModel.execUiIntent(intent = NotesUiIntent.Add(text = " first "))
             viewModel.execUiIntent(intent = NotesUiIntent.Add(text = "second"))
@@ -75,6 +78,14 @@ class WiringTest {
             assertEquals(
                 expected = emptyList(),
                 actual = viewModel.uiState.notes,
+            )
+            assertEquals(
+                expected = listOf(
+                    NotesUiEffect.Added(text = "FIRST"),
+                    NotesUiEffect.Added(text = "SECOND"),
+                    NotesUiEffect.Cleared,
+                ),
+                actual = effects,
             )
         }
 

@@ -46,6 +46,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 
 ### Cambiado
 
+- `Handled.effects` pasa de `List<UiEffect>` a `List<KoreDriverEffect>`. `kore_dispatch` conserva el tipo y
+  agrega `content` a los efectos serializables cuando la codificación tiene éxito y el destino está permitido.
+
 - `KoreDriver.screens()` devuelve pantallas tipadas y `dispatch` distingue `Rejected` de `Handled` con errores tipados.
   Usa `KoreHostKey` en `dispatch` y `back`, y `history().first()` para leer el historial del `Flow`.
   `KoreDriverScreen` deja de exponer `hostName`. Kotlin incluye hosts sin nombre y las herramientas dan los nombres en `kore_screen`.

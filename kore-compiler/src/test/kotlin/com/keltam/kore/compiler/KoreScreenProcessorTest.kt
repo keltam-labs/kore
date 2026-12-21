@@ -71,8 +71,29 @@ class KoreScreenProcessorTest {
             @Serializable sealed interface VisibleIntent : UiIntent {
                 @Serializable data object PrivateAction : VisibleIntent
             }
+            @Serializable sealed interface VisibleEffect : UiEffect {
+                @Serializable data class Saved(val id: Int = 1) : VisibleEffect
+                @Serializable data object Done : VisibleEffect
+            }
+            sealed interface EmptyEffect : UiEffect
+            @KoreModel class EmptyViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, EmptyEffect>(handle, { State })
+            @Serializable data class SingleEffect(val type: String) : UiEffect
+            @KoreModel class SingleViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, SingleEffect>(handle, { State })
+            @Serializable sealed interface PartialEffect : UiEffect {
+                @Serializable data object Ready : PartialEffect
+                data object Missing : PartialEffect
+            }
+            @KoreModel class PartialViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, PartialEffect>(handle, { State })
+            @KoreModel class SilentViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, Nothing>(handle, { State })
+            data class PlainEffect(val id: Int) : UiEffect
+            @KoreModel class PlainViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, PlainEffect>(handle, { State })
             @KoreModel class VisibleViewModel(handle: SavedStateHandle) :
-                KoreViewModel<VisibleState, VisibleIntent, UiEffect>(handle, { VisibleState() }) {
+                KoreViewModel<VisibleState, VisibleIntent, VisibleEffect>(handle, { VisibleState() }) {
                 @Action(VisibleIntent.PrivateAction::class, driver = false)
                 fun hiddenAction() {}
             }
@@ -114,6 +135,13 @@ class KoreScreenProcessorTest {
             actual = with.messages.lineSequence().count { warning in it },
             message = with.messages,
         )
+        val effectWarning = "[Kore] The UiEffect is missing @Serializable. The driver only publishes its type."
+        assertFalse(actual = effectWarning in without.messages)
+        assertEquals(
+            expected = 2,
+            actual = with.messages.lineSequence().count { effectWarning in it },
+            message = with.messages,
+        )
         val baseline = without.generatedFilesByName()
         val changed = with.generatedFilesByName().filter { (name, code) -> baseline[name] != code }
         val module = "KoreModule_driverfixture.kt"
@@ -121,6 +149,18 @@ class KoreScreenProcessorTest {
             expected = setOf(module, "KoreModules.kt"),
             actual = changed.keys,
         )
+        assertFalse(actual = "bindDriverEffect" in baseline.getValue(key = module))
+        val code = changed.getValue(key = module)
+        assertEquals(
+            expected = 2,
+            actual = Regex(pattern = "bindDriverEffect").findAll(input = code).count(),
+        )
+        for (variant in listOf("Saved", "Done")) {
+            assertContains(
+                charSequence = code,
+                other = "is VisibleEffect.$variant -> stateJson.encodeToString(effect)",
+            )
+        }
         assertFalse(actual = "KoreNavigation" in baseline.getValue(key = module))
         assertContains(
             charSequence = changed.getValue(key = module),

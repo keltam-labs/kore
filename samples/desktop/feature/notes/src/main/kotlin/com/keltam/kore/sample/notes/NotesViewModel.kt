@@ -5,7 +5,6 @@ import com.keltam.kore.Action
 import com.keltam.kore.KoreModel
 import com.keltam.kore.KoreViewModel
 import com.keltam.kore.ResourceState
-import com.keltam.kore.UiEffect
 import com.keltam.kore.errorResource
 import com.keltam.kore.handler.disableUiSubstate
 import com.keltam.kore.handler.singleJobHandler
@@ -37,7 +36,7 @@ class NotesViewModel(
     savedStateHandle: SavedStateHandle,
     private val addNote: AddNoteUC,
     private val repository: NotesRepository,
-) : KoreViewModel<UiState, UiIntent, UiEffect>(
+) : KoreViewModel<UiState, UiIntent, NotesUiEffect>(
     savedStateHandle = savedStateHandle,
     defaultUiState = { UiState() },
 ) {
@@ -116,6 +115,13 @@ class NotesViewModel(
                             )
                         }
                         UiSubstate.NoteAdded(text = result.note.text).enable()
+                        val visible = uiState.visibleNotes
+                        if (visible is ResourceState.Success) {
+                            val index = visible.data.indexOfFirst { it.id == result.note.id }
+                            if (index >= 0) {
+                                NotesUiEffect.ScrollToNote(index = index).send()
+                            }
+                        }
                     }
                     is AddNoteResult.Duplicate -> ErrorNotice(message = "A note already says “${result.text}”").enable()
                 }

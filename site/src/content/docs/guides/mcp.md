@@ -110,7 +110,8 @@ bridge errors. Other failures, such as the CLI rejecting arguments, may arrive a
   (list of navigable destinations with `name`, `type` and optional `description`). An excluded screen publishes
   only `host` and `excluded: true`.
 - A **dispatch** has `stateAvailable`, `state` and, when available, `stateShape`, with the same types
-  as on the screen. `effects` is a list of objects with `type` (string) and `navigation` is a list of commands.
+  as on the screen. Each entry in `effects` includes `type` (simple name) and, when the effect is serializable,
+  encoding succeeds and the destination is allowed, `content` with its fields. `navigation` lists the commands.
   The `error` object is optional. Each command has a `status` of `applied`, `redirected`, `cancelled`,
   `rejected` or `timed_out`. It may include `viewModel`, `action` and `kind` (strings), `route`
   (object or `null`) and `error` (object). A `timed_out` command includes only `status`.
@@ -127,7 +128,7 @@ For example, this is the JSON from `kore_dispatch` after an intent updates state
 {
   "stateAvailable": true,
   "state": { "count": 1 },
-  "effects": [{ "type": "CountUpdated" }],
+  "effects": [{ "type": "CountUpdated", "content": { "count": 1 } }],
   "navigation": []
 }
 ```

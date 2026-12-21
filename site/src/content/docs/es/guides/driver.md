@@ -105,7 +105,14 @@ También puedes declarar un `serialName` único en la clave.
 `kore_screen` y `kore_history` omiten las entradas de hosts sin nombre.
 Para `kore_dispatch`, toma el valor obligatorio de
 `screen` y elige el `type` entre los intents que `kore_screen` devuelve para ese mismo host. El esquema de la
-herramienta se mantiene al cambiar de pantalla y el host activo valida el intent. El resultado JSON del despacho identifica cada efecto por su tipo.
+herramienta se mantiene al cambiar de pantalla y el host activo valida el intent.
+
+Cada elemento de `Handled.effects` es un `KoreDriverEffect` con el efecto original y su `content`.
+Anota la raíz de `UiEffect` y sus variantes con `@Serializable` para publicar sus campos, incluidos los valores
+por defecto. En `kore_dispatch`, cada efecto tiene un `type` y solo `Encoded` incluye `content`. Un `data object`
+se codifica como `{}`. Sin encoder (`NoEncoder`), si falla la codificación (`Failed`) o si el destino está
+excluido (`Excluded`), solo se publica el tipo. El fallo queda en `Failed.error` y no cambia el error del despacho.
+Un rechazo devuelve `effects: []`. El resultado de un timeout solo incluye las emisiones capturadas hasta ese momento.
 
 En `kore_navigate`, `inputSchema.properties.type` contiene el `enum` de destinos navegables.
 Su `description` lista los mismos destinos, uno por línea, en el formato `nombre serial: descripción`.
@@ -135,5 +142,5 @@ Una pantalla excluida oculta su ruta, argumentos, estado e intents. El driver re
 directamente a ella o despachar sus intents. Una acción permitida, un redirect de guard o Atrás pueden
 llegar a esa pantalla por decisión de la app. `kore_screen` muestra ese host como
 `{"host": …, "excluded": true}`. El despacho conserva el desenlace de cada orden y omite la ruta y
-el estado excluidos, pero conserva los efectos y el error de la acción. `navigate` y `back` indican `excluded` cuando el destino final está excluido.
+el estado excluidos, pero conserva los tipos de efecto y el error de la acción. `navigate` y `back` indican `excluded` cuando el destino final está excluido.
 El acceso al spec y al historial tiene permisos propios.

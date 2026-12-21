@@ -4,6 +4,7 @@ import com.keltam.kore.Description
 import com.keltam.kore.Length
 import com.keltam.kore.NotBlank
 import com.keltam.kore.ResourceState
+import com.keltam.kore.UiEffect
 import com.keltam.kore.UiIntent
 import com.keltam.kore.UiState
 import com.keltam.kore.UiSubstate
@@ -32,6 +33,14 @@ data class NotesUiState(
                 )
             }
         }
+}
+
+@Serializable
+sealed interface NotesUiEffect : UiEffect {
+    @Serializable
+    data class ScrollToNote(
+        val index: Int,
+    ) : NotesUiEffect
 }
 
 @Serializable

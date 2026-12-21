@@ -8,6 +8,7 @@ import com.keltam.kore.KoreViewModel
 import com.keltam.kore.UiEffect
 import com.keltam.kore.UiIntent
 import com.keltam.kore.UiState
+import kotlinx.serialization.Serializable
 
 /** Feature entry point. Kore generates `NotesKore.koinModule` and `NotesKoreManifest`. */
 @KoreModule
@@ -25,7 +26,16 @@ public sealed interface NotesUiIntent : UiIntent {
     public data object Clear : NotesUiIntent
 }
 
-public sealed interface NotesUiEffect : UiEffect
+@Serializable
+public sealed interface NotesUiEffect : UiEffect {
+    @Serializable
+    public data class Added(
+        val text: String,
+    ) : NotesUiEffect
+
+    @Serializable
+    public data object Cleared : NotesUiEffect
+}
 
 /** The app declares the formatter that Koin injects into the ViewModel. */
 public fun interface NoteFormatter {
@@ -42,11 +52,14 @@ public class NotesViewModel(
 ) {
     @Action(NotesUiIntent.Add::class)
     public suspend fun add(intent: NotesUiIntent.Add) {
-        setUiState { copy(notes = notes + formatter.format(text = intent.text)) }
+        val text = formatter.format(text = intent.text)
+        setUiState { copy(notes = notes + text) }
+        NotesUiEffect.Added(text = text).send()
     }
 
     @Action(NotesUiIntent.Clear::class)
     public fun clear() {
         setUiState { copy(notes = emptyList()) }
+        NotesUiEffect.Cleared.send()
     }
 }

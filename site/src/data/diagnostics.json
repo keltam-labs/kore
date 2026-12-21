@@ -1451,6 +1451,21 @@
 			}
 		},
 		{
+			"id": "kore-d0216",
+			"severity": "warning",
+			"message": "[Kore] The UiEffect is missing @Serializable. The driver only publishes its type.",
+			"en": {
+				"group": "Navigation",
+				"correction": "Annotate the effect and its variants with `@Serializable`.",
+				"context": "The module includes `kore-driver` and the effect root or a variant lacks the annotation."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Anotar el efecto y sus variantes con `@Serializable`.",
+				"context": "El módulo incluye `kore-driver` y falta la anotación en la raíz o en una variante del efecto."
+			}
+		},
+		{
 			"id": "kore-d0104",
 			"legacyAnchor": "kore-a67c0a35533b",
 			"severity": "warning",

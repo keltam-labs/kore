@@ -39,6 +39,7 @@ internal object KoreNames {
     const val KORE_MODEL = "$KORE_PACKAGE.KoreModel"
     const val ACTION = "$KORE_PACKAGE.Action"
     const val KORE_MANIFEST = "$KORE_PACKAGE.KoreManifest"
+    const val UI_EFFECT = "$KORE_PACKAGE.UiEffect"
     const val KORE_VIEW_MODEL = "$KORE_PACKAGE.KoreViewModel"
     const val USE_CASE = "$KORE_PACKAGE.UseCase"
     const val REPOSITORY = "$KORE_PACKAGE.Repository"

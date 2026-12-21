@@ -88,7 +88,9 @@ The Koin module registers definitions in this order.
 - **Use cases.** Each `@UseCase` uses `factory { AddNoteUC(repository = get()) }`.
 - **ViewModels.** Each `@KoreModel` uses `viewModel { ViewModel(param = get(), …).also { it.bindKoreIntents { … } } }`
   to bind dispatch at creation. With `kore-driver` on the module classpath, KSP adds a JSON encoder
-  for ViewModels whose `UiState` carries `@Serializable`.
+  for each `@Serializable` state or effect. For sealed effects, annotate each variant too. KSP uses the
+  concrete variant's serializer to include defaults without adding a discriminator. The `UiEffect` marker,
+  `Nothing` and empty sealed hierarchies produce neither an effect encoder nor a warning.
 - **Navigation.** When the app includes `kore-navigation`, Kore registers the destinations.
 - **Driver.** If the app also includes `kore-driver`, the app module in `koreModules` registers the driver.
   KSP registers the `KoreNavigation` singleton that the outer UI scope uses. Koin creates `KoreDriver`
@@ -141,7 +143,7 @@ hints by their data and origin. If the app explicitly lists a feature without a 
 modules. Their hints remain on the classpath, so Kore still checks them for ID and class conflicts.
 
 With `kore.mcp=true`, the plugin adds `kore-driver` to the processor classpath of the app and presentation
-modules that declare ViewModels. KSP generates encoders for their `@Serializable` states. It registers
+modules that declare ViewModels. KSP generates encoders for their `@Serializable` states and effects. It registers
 `KoreNavigation` and `KoreDriver` in the app's Koin module. The bridge uses that driver and the app's
 navigation scope. In a separate Android launcher, debug startup gets the driver from the Koin instance
 that the shared module initializes.
@@ -334,6 +336,7 @@ Kore recognizes `@KoinViewModel` by its fully qualified name in `org.koin.androi
 |---|---|---|
 | Missing kore-navigation. @KoreScreen appears in the spec without generated destinations. <!-- kore-d0102 kore-77e747d291c8 --> | Add `kore-navigation` to the module to generate destinations. | The module declares screens but lacks the navigation artifact. |
 | The screen's UiState is missing @Serializable. The driver only publishes its shape. <!-- kore-d0103 kore-d31081652538 --> | Annotate the state with `@Serializable` if the driver needs its values. | The module includes `kore-driver` and the exposed screen uses a state without a serializer. |
+| The UiEffect is missing @Serializable. The driver only publishes its type. <!-- kore-d0216 --> | Annotate the effect and its variants with `@Serializable`. | The module includes `kore-driver` and the effect root or a variant lacks the annotation. |
 
 ### Serializable intents
 

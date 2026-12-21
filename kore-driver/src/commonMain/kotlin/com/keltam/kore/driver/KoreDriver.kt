@@ -149,6 +149,28 @@ public data class KoreDriverError(
     public val cause: Throwable? = null,
 )
 
+/** A captured emission and its independently encoded tool content. */
+public data class KoreDriverEffect(
+    public val effect: UiEffect,
+    public val content: KoreDriverEffectContent,
+)
+
+/** The tool publishes only [Encoded], including an explicit JSON null. */
+public sealed interface KoreDriverEffectContent {
+    public data class Encoded(
+        public val value: JsonElement,
+    ) : KoreDriverEffectContent
+
+    public data object NoEncoder : KoreDriverEffectContent
+
+    public data class Failed(
+        public val error: Throwable,
+    ) : KoreDriverEffectContent
+
+    /** The original emission remains available in Kotlin, but the tool only reports its type. */
+    public data object Excluded : KoreDriverEffectContent
+}
+
 /**
  * Retry safety depends on the branch, including for stale and unavailable screens.
  * Either can prevent dispatch or interrupt a turn when the ViewModel is cancelled.
@@ -166,7 +188,7 @@ public sealed interface KoreDriverDispatchResult {
     /** The action may have run or may still run. Check the captured result and avoid blind retries. */
     public data class Handled(
         public val state: KoreDriverState,
-        public val effects: List<UiEffect>,
+        public val effects: List<KoreDriverEffect>,
         public val navigation: List<KoreDriverOrder>,
         override val error: KoreDriverError?,
     ) : KoreDriverDispatchResult
@@ -394,6 +416,7 @@ public class KoreDriver(
         val orders = mutableListOf<KoreDriverOrder>()
         var actionError: KoreDriverError? = null
         val receiptFailures = mutableMapOf<Int, Throwable>()
+        var effects: List<KoreDriverEffect>? = null
         var state: KoreDriverState = KoreDriverState.Excluded
         try {
             // Only this request's queue signal can establish a timeout.
@@ -447,9 +470,21 @@ public class KoreDriver(
                     viewModel = target.viewModel,
                     state = result.state,
                 )
-                // The encoder can revoke access to the source or any destination.
+                // Either encoder can revoke access to the source or any destination.
                 if (result.state != null && collectOrdersAndCheckExclusion()) {
                     state = KoreDriverState.Excluded
+                } else if (result.effects.isNotEmpty()) {
+                    val encoded = result.effects.map { effect ->
+                        KoreDriverEffect(
+                            effect = effect,
+                            content = target.viewModel.encodeEffect(effect = effect),
+                        )
+                    }
+                    if (collectOrdersAndCheckExclusion()) {
+                        state = KoreDriverState.Excluded
+                    } else {
+                        effects = encoded
+                    }
                 }
             }
         } catch (error: Throwable) {
@@ -481,7 +516,12 @@ public class KoreDriver(
         val stateFailure = (state as? KoreDriverState.Unavailable)?.error
         return KoreDriverDispatchResult.Handled(
             state = state,
-            effects = result.effects,
+            effects = effects ?: result.effects.map {
+                KoreDriverEffect(
+                    effect = it,
+                    content = KoreDriverEffectContent.Excluded,
+                )
+            },
             navigation = orders,
             error = actionError ?: (receiptFailure ?: stateFailure)?.handledError(),
         )
@@ -748,7 +788,7 @@ public class KoreDriver(
                 )
             } else {
                 KoreDriverState.Encoded(
-                    value = Json.parseToJsonElement(string = json).also { it.validateStateLiterals() },
+                    value = json.parseDriverJson(source = "state"),
                     shape = shape,
                 )
             }
@@ -762,16 +802,32 @@ public class KoreDriver(
     }
 }
 
+@OptIn(KoreInternalApi::class)
+private suspend fun KoreViewModel<*, *, *>.encodeEffect(effect: UiEffect): KoreDriverEffectContent = try {
+    val json = driverEffectJson(effect = effect)
+    if (json == null) {
+        KoreDriverEffectContent.NoEncoder
+    } else {
+        KoreDriverEffectContent.Encoded(value = json.parseDriverJson(source = "effect"))
+    }
+} catch (error: Throwable) {
+    currentCoroutineContext().ensureActive()
+    KoreDriverEffectContent.Failed(error = error)
+}
+
+private fun String.parseDriverJson(source: String): JsonElement =
+    Json.parseToJsonElement(string = this).also { it.validateLiterals(source = source) }
+
 private val jsonLiteral = Regex(pattern = """null|true|false|-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?""")
 
 internal fun JsonPrimitive.isJsonLiteral(): Boolean = jsonLiteral.matches(input = content)
 
-private fun JsonElement.validateStateLiterals() {
+private fun JsonElement.validateLiterals(source: String) {
     when (this) {
-        is JsonObject -> values.forEach { it.validateStateLiterals() }
-        is JsonArray -> forEach { it.validateStateLiterals() }
+        is JsonObject -> values.forEach { it.validateLiterals(source = source) }
+        is JsonArray -> forEach { it.validateLiterals(source = source) }
         is JsonPrimitive -> require(value = isString || isJsonLiteral()) {
-            "The state encoder produced invalid JSON: $content"
+            "The $source encoder produced invalid JSON: $content"
         }
     }
 }

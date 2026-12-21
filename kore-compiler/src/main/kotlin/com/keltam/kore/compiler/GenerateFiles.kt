@@ -17,6 +17,9 @@ import com.keltam.kore.compiler.resolver.KoreSpecResolver
 import com.keltam.kore.compiler.resolver.NavigationBindings
 import com.keltam.kore.compiler.resolver.ResolvedViewModel
 import com.keltam.kore.compiler.resolver.ViewModelResolver
+import com.keltam.kore.compiler.resolver.expandedDeclaration
+import com.keltam.kore.compiler.resolver.findAnnotation
+import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.writeTo
 
 /** Writes outputs with incremental dependencies only after validating the graph and payloads. */
@@ -79,6 +82,38 @@ internal fun ProcessorRound.generateFiles(
     } else {
         emptySet()
     }
+    val effectEncoders = if (driverAvailable) {
+        viewModels
+            .mapNotNull { model ->
+                val root = model.mviTypes
+                    .getOrNull(index = 2)
+                    ?.declaration
+                    ?.expandedDeclaration() as? KSClassDeclaration ?: return@mapNotNull null
+                if (root.qualifiedName?.asString() in setOf(KoreNames.UI_EFFECT, "kotlin.Nothing")) {
+                    return@mapNotNull null
+                }
+                val effects = KoreSpecResolver.variants(declaration = root)
+                if (effects.isEmpty()) {
+                    return@mapNotNull null
+                }
+                if ((effects + root).any { it.findAnnotation(fqn = KoreNames.SERIALIZABLE) == null }) {
+                    logger.warn(
+                        message = "[Kore] The UiEffect is missing @Serializable. The driver only publishes its type.",
+                        symbol = model.declaration,
+                    )
+                    return@mapNotNull null
+                }
+                // A concrete root needs an encoder but no subtype dispatch.
+                val variants = effects
+                    .filter { it != root }
+                    .map { it.toClassName() }
+                    .distinct()
+                    .sortedBy { it.canonicalName }
+                model.spec.viewModel to variants
+            }.toMap()
+    } else {
+        emptyMap()
+    }
     val substates = KoreSpecResolver.substates(declarations = localClasses)
     val sources: List<KSFile> = (
         listOfNotNull(element = entryPoint?.declaration?.containingFile) + viewModels.flatMap { it.files } +
@@ -116,6 +151,7 @@ internal fun ProcessorRound.generateFiles(
             hint = hint,
             registerDestinations = isApp && navigationAvailable,
             stateEncoders = stateEncoders,
+            effectEncoders = effectEncoders,
             registerDriver = isApp && navigationAvailable && driverAvailable,
             included = included,
             viewModels = viewModels.map { it.spec },
