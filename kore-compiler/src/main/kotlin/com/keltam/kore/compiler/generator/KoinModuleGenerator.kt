@@ -32,6 +32,7 @@ internal object KoinModuleGenerator {
         registerDestinations: Boolean = false,
         registerDriver: Boolean = false,
         stateEncoders: Set<ClassName> = emptySet(),
+        effectEncoders: Map<ClassName, List<ClassName>> = emptyMap(),
         httpClients: List<ClientInstanceSpec> = emptyList(),
         generalDefinitions: List<DefinitionSpec> = emptyList(),
         dataSources: List<DefinitionSpec> = emptyList(),
@@ -45,6 +46,7 @@ internal object KoinModuleGenerator {
                 viewModelDefinition(
                     viewModel = it,
                     encodeState = it.viewModel in stateEncoders,
+                    effects = effectEncoders[it.viewModel],
                 )
             }
         val navigation = if (registerDestinations) {
@@ -117,7 +119,7 @@ internal object KoinModuleGenerator {
             .builder(className = hint.type)
             .addFileComment(format = GENERATED_FILE_COMMENT)
             .apply {
-                if (stateEncoders.isNotEmpty()) {
+                if (stateEncoders.isNotEmpty() || effectEncoders.isNotEmpty()) {
                     addImport(
                         packageName = "kotlinx.serialization",
                         "encodeToString",
@@ -593,6 +595,7 @@ internal object KoinModuleGenerator {
     private fun viewModelDefinition(
         viewModel: ViewModelSpec,
         encodeState: Boolean,
+        effects: List<ClassName>?,
     ): CodeBlock {
         val dispatch =
             MemberName(
@@ -649,16 +652,38 @@ internal object KoinModuleGenerator {
                 format = " { intent -> %M(viewModel, intent) } }",
                 dispatch,
             ).apply {
-                if (encodeState) {
+                if (encodeState || effects != null) {
                     add(
-                        // Encode defaults so the agent sees the full state even when no fields have changed.
-                        format = ".also { val stateJson = %T { encodeDefaults = true }; " +
-                            "it.bindDriverState { state -> stateJson.encodeToString(state) } }",
+                        format = ".also { val stateJson = %T { encodeDefaults = true }; ",
                         ClassName(
                             packageName = "kotlinx.serialization.json",
                             "Json",
                         ),
                     )
+                    if (encodeState) {
+                        add(format = "it.bindDriverState { state -> stateJson.encodeToString(state) }")
+                    }
+                    if (effects != null) {
+                        if (encodeState) {
+                            add(format = "; ")
+                        }
+                        add(format = "it.bindDriverEffect { effect -> ")
+                        if (effects.isEmpty()) {
+                            add(format = "stateJson.encodeToString(effect)")
+                        } else {
+                            // Smart casts select each concrete serializer without a sealed discriminator.
+                            add(format = "when (effect) {\n")
+                            effects.forEach { type ->
+                                add(
+                                    format = "is %T -> stateJson.encodeToString(effect)\n",
+                                    type,
+                                )
+                            }
+                            add(format = "}")
+                        }
+                        add(format = " }")
+                    }
+                    add(format = " }")
                 }
             }.add(format = "\n")
             .endControlFlow()

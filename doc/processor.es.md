@@ -86,7 +86,8 @@ El módulo de Koin tiene, en este orden:
 - **Cada `@UseCase`** como `factory { AddNoteUC(repository = get()) }`.
 - **Cada `@KoreModel`** como `viewModel { ViewModel(param = get(), …).also { it.bindKoreIntents { … } } }`: el
   despacho queda conectado al crearlo. Con `kore-driver` en el classpath del módulo, KSP agrega un encoder JSON
-  para los ViewModels con `UiState` anotado con `@Serializable`.
+  para cada `UiState` anotado con `@Serializable`. Para los efectos compatibles, KSP usa el serializador
+  de la variante concreta e incluye los valores por defecto sin agregar un discriminador.
 - **La navegación de la app**, si está presente `kore-navigation`, registra los destinos.
 - **El driver**, si la app también tiene `kore-driver`, queda en el módulo de la app que carga `koreModules`.
   KSP registra el singleton `KoreNavigation` que usa el ámbito exterior de la UI. Koin construye
@@ -119,6 +120,31 @@ El registro declara `@file:OptIn(KoreInternalApi::class)`. Con más de 50 defini
 hasta 50, cada uno en su propio `module { }`. El principal usa `includes(…)` para evitar el límite de tamaño
 de un método de la JVM.
 
+### Encoders de efectos
+
+Con `kore-driver`, la raíz y todas las hojas deben tener `@Serializable`, carecer de parámetros de tipo
+y ser accesibles desde el módulo del ViewModel. La visibilidad de cada contenedor también cuenta.
+Si falla una variante, todo el efecto queda sin encoder (`NoEncoder`) y la herramienta solo muestra `type`.
+La tabla supone que se cumplen los demás requisitos.
+
+| Forma del efecto | ¿Encoder? | Diagnóstico |
+|---|---|---|
+| Clase final o data class | Sí | — |
+| Object o data object | Sí | — |
+| Raíz sellada con data classes y data objects | Sí | — |
+| Sellados anidados con hojas finales | Sí | — |
+| Hoja y contenedor internal del mismo módulo | Sí | — |
+| Raíz y hojas públicas de una dependencia | Sí | — |
+| Raíz u hoja genérica | No | `kore-d0217` |
+| Hoja privada anidada o privada de archivo | No | `kore-d0217` |
+| Hoja dentro de una clase privada | No | `kore-d0217` |
+| Hoja o contenedor internal de una dependencia | No | `kore-d0217` |
+| Raíz open o abstract | No | `kore-d0217` |
+| Hoja open o abstract bajo una raíz sellada | No | `kore-d0217` |
+| Raíz sin `@Serializable` | No | `kore-d0216` |
+| Raíz serializable con una hoja sin anotar | No | `kore-d0216` |
+| `UiEffect`, `Nothing` o jerarquía sellada vacía | No | — |
+
 ### Las pistas y la validación entre módulos
 
 KSP lee los `object` compilados con `@KoreModuleHint` en el paquete fijo de las dependencias visibles en el
@@ -139,7 +165,7 @@ su `@HttpClientManifest`, junto con los nombres que piden sus interfaces remotas
 en el classpath y se comprueban al buscar conflictos de ids y clases.
 
 Con `kore.mcp=true`, el plugin pone `kore-driver` en el classpath del procesador de la app y
-de los módulos de presentación que declaran ViewModels. KSP genera encoders para sus estados
+de los módulos de presentación que declaran ViewModels. KSP genera encoders para sus estados y efectos
 `@Serializable`. En el módulo app registra `KoreNavigation` y `KoreDriver` en Koin. El puente
 usa ese driver y el ámbito de navegación de la app. En un launcher Android separado, el
 arranque depurable obtiene el driver del Koin inicializado por el módulo compartido.
@@ -333,6 +359,8 @@ Kore reconoce `@KoinViewModel` por su nombre calificado, en `org.koin.android.an
 |---|---|---|
 | Missing kore-navigation. @KoreScreen appears in the spec without generated destinations. <!-- kore-d0102 kore-77e747d291c8 --> | Agregar `kore-navigation` al módulo para generar destinos. | El módulo declara pantallas y carece del artefacto de navegación. |
 | The screen's UiState is missing @Serializable. The driver only publishes its shape. <!-- kore-d0103 kore-d31081652538 --> | Anotar el estado con `@Serializable` si se necesitan sus valores en el driver. | El módulo tiene `kore-driver` y la pantalla expuesta usa un estado sin serializer. |
+| The UiEffect is missing @Serializable. The driver only publishes its type. <!-- kore-d0216 --> | Anotar el efecto y sus variantes con `@Serializable`. | El módulo incluye `kore-driver` y falta la anotación en la raíz o en una variante del efecto. |
+| UiEffect type `<type>` `<reason>`. The driver only publishes its type. <!-- kore-d0217 --> | Usar clases finales u objetos sin parámetros de tipo, públicos o internal del mismo módulo. Revisar también sus contenedores. | La raíz o una hoja es genérica, inaccesible o permite subclases fuera de una jerarquía sellada. |
 
 ### Intents serializables
 

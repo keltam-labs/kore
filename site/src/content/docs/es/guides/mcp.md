@@ -110,7 +110,8 @@ errores del puente. Otros fallos, como el rechazo de argumentos por la CLI, pued
   (lista de destinos navegables con `name`, `type` y `description` opcional). Una pantalla excluida solo publica `host` y
   `excluded: true`.
 - Un **despacho** tiene `stateAvailable`, `state` y, cuando está disponible, `stateShape`, con los mismos tipos
-  que en la pantalla. `effects` es una lista de objetos con `type` (cadena) y `navigation` es una lista de órdenes.
+  que en la pantalla. Cada elemento de `effects` incluye `type` (nombre simple) y, si el efecto es serializable,
+  se codifica correctamente y el destino está permitido, `content` con sus campos. `navigation` lista las órdenes.
   El objeto `error` es opcional. Cada orden tiene `status` con uno de estos valores: `applied`, `redirected`,
   `cancelled`, `rejected` o `timed_out`. Puede incluir `viewModel`, `action` y `kind` (cadenas), `route`
   (objeto o `null`) y `error` (objeto). Una orden `timed_out` solo incluye `status`.
@@ -127,7 +128,7 @@ Por ejemplo, este es el JSON de `kore_dispatch` tras un intent que actualiza el 
 {
   "stateAvailable": true,
   "state": { "count": 1 },
-  "effects": [{ "type": "CountUpdated" }],
+  "effects": [{ "type": "CountUpdated", "content": { "count": 1 } }],
   "navigation": []
 }
 ```

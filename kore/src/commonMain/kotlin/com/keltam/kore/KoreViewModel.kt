@@ -174,6 +174,19 @@ public abstract class KoreViewModel<S : UiState, I : UiIntent, E : UiEffect> pri
         @Suppress("UNCHECKED_CAST")
         public fun driverStateJson(state: UiState = uiState): String? = driverStateEncoder?.invoke(state as S)
 
+        private var driverEffectEncoder: ((E) -> String)? = null
+
+        /** Installs the KSP-generated encoder for serializable effects. */
+        @KoreInternalApi
+        public fun bindDriverEffect(encode: (E) -> String) {
+            driverEffectEncoder = encode
+        }
+
+        /** Encodes an effect captured from this view model, or returns null without an encoder. */
+        @KoreInternalApi
+        @Suppress("UNCHECKED_CAST")
+        public fun driverEffectJson(effect: UiEffect): String? = driverEffectEncoder?.invoke(effect as E)
+
         /** Creates a navigator to queue commands outside generated dispatch. */
         @KoreInternalApi
         public fun navigatorForAction(

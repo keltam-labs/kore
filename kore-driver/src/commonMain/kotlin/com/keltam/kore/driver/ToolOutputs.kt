@@ -70,6 +70,7 @@ internal data class DispatchOutput(
 @Serializable
 internal data class EffectDto(
     val type: String,
+    val content: JsonElement? = null,
 )
 
 @Serializable
@@ -234,7 +235,12 @@ internal suspend fun KoreDriverDispatchResult.toDriverJson(driver: KoreDriver): 
         stateAvailable = state is KoreDriverState.Encoded,
         state = state.valueOrNull(),
         stateShape = state?.shape?.withExactNumbers(),
-        effects = handled?.effects.orEmpty().map { EffectDto(type = it::class.simpleName.orEmpty()) },
+        effects = handled?.effects.orEmpty().map {
+            EffectDto(
+                type = it.effect::class.simpleName.orEmpty(),
+                content = (it.content as? KoreDriverEffectContent.Encoded)?.value?.withExactNumbers(),
+            )
+        },
         navigation = orders,
         error = dispatchError?.toDto(),
     )

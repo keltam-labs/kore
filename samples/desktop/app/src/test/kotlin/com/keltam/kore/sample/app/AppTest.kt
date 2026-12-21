@@ -109,6 +109,11 @@ class AppTest {
                 ),
             ).jsonObject
         assertNull(actual = added["error"])
+        val index = notes.getValue(key = "data").jsonArray.size
+        assertEquals(
+            expected = """[{"type":"ScrollToNote","content":{"index":$index}}]""",
+            actual = added.getValue(key = "effects").toString(),
+        )
         awaitText(text = "Note added: Note via driver")
     }
 

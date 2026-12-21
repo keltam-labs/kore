@@ -104,7 +104,15 @@ You can also declare a unique `serialName` on the key.
 Both `kore_screen` and `kore_history` omit entries for unnamed hosts.
 For `kore_dispatch`, take the required `screen` value and choose the `type` from the intents
 that `kore_screen` returns for that host. The tool schema stays the same when the screen changes
-and the active host validates the intent. The dispatch JSON result identifies each effect by type.
+and the active host validates the intent.
+
+Each entry in `Handled.effects` is a `KoreDriverEffect` with the original effect and its `content`.
+Annotate the effect root and its variants with `@Serializable` to publish their fields, including defaults.
+In `kore_dispatch`, every effect has a `type` and only `Encoded` includes `content`. A `data object` encodes
+as `{}`. Without an encoder (`NoEncoder`), on encoding failure (`Failed`) or for an excluded destination
+(`Excluded`), the tool publishes only the type. The failure stays in `Failed.error` and leaves the dispatch
+error unchanged. Rejection returns `effects: []`. A timeout includes only emissions captured by the deadline.
+Content follows the same visibility as the state and is encoded when the result is built, so keep effects immutable.
 
 In `kore_navigate`, `inputSchema.properties.type` contains the `enum` of navigable destinations.
 Its `description` lists the same destinations, one per line, in the format `serial name: description`.
@@ -133,5 +141,5 @@ An excluded screen hides its route, arguments, state and intents. The driver rej
 to it and requests to dispatch its intents. An allowed action, a guard redirect or Back can reach that
 screen if the app chooses. `kore_screen` shows that host as `{"host": …, "excluded": true}`.
 Dispatch preserves the outcome of each command and omits the excluded route and state, but keeps
-the effects and the action error. `navigate` and `back` report `excluded` when the final destination
+the effect types and the action error. `navigate` and `back` report `excluded` when the final destination
 is excluded. Access to the spec and history has separate permissions.

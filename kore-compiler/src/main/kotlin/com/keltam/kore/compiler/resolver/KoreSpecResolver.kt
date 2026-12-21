@@ -225,7 +225,7 @@ internal object KoreSpecResolver {
         )
     }
 
-    private fun variants(declaration: KSClassDeclaration): List<KSClassDeclaration> = if (Modifier.SEALED in
+    fun variants(declaration: KSClassDeclaration): List<KSClassDeclaration> = if (Modifier.SEALED in
         declaration.modifiers
     ) {
         sealedChildren(declaration = declaration).flatMap(transform = ::variants)

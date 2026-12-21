@@ -793,7 +793,7 @@ class KoreDriverDesktopTest {
         )
         assertEquals(
             expected = listOf(element = Changed),
-            actual = dispatch.effects,
+            actual = dispatch.effects.map { it.effect },
         )
         assertEquals(
             expected = KoreOrderStatus.Redirected,
@@ -894,6 +894,12 @@ class KoreDriverDesktopTest {
             expected = listOf(element = destination),
             actual = targets,
         )
+        val source = assertIs<Model>(value = navigation.activeScreen(host = Panel)?.viewModel)
+        var encodedEffect = false
+        source.bindDriverEffect {
+            encodedEffect = true
+            """{"private":true}"""
+        }
         val excludedDispatch = driver.dispatch(
             type = "open",
             json = """{"hidden":true,"failAfterNavigation":true}""",
@@ -901,9 +907,15 @@ class KoreDriverDesktopTest {
         )
         assertIs<KoreDriverDispatchResult.Handled>(value = excludedDispatch)
         assertIs<KoreDriverState.Excluded>(value = excludedDispatch.state)
+        assertIs<KoreDriverEffectContent.Excluded>(value = excludedDispatch.effects.single().content)
+        assertTrue(actual = !encodedEffect)
+        assertEquals(
+            expected = """[{"type":"Changed"}]""",
+            actual = excludedDispatch.toDriverJson(driver = driver).getValue(key = "effects").toString(),
+        )
         assertEquals(
             expected = listOf(element = Changed),
-            actual = excludedDispatch.effects,
+            actual = excludedDispatch.effects.map { it.effect },
         )
         assertEquals(
             expected = "execution",
@@ -1463,7 +1475,7 @@ class KoreDriverDesktopTest {
             )
             assertEquals(
                 expected = listOf(element = Changed),
-                actual = result.effects,
+                actual = result.effects.map { it.effect },
             )
             assertEquals(
                 expected = JsonPrimitive(value = 1),
@@ -1509,7 +1521,7 @@ class KoreDriverDesktopTest {
         assertNull(actual = handled.error)
         assertEquals(
             expected = listOf(element = Changed),
-            actual = handled.effects,
+            actual = handled.effects.map { it.effect },
         )
         assertTrue(actual = sentinel !in handled.toString())
         val json = handled.toDriverJson(driver = driver)
@@ -1605,6 +1617,146 @@ class KoreDriverDesktopTest {
     }
 
     @Test
+    fun givenEffects_whenDispatching_thenOnlyEncodedContentReachesTheTool() = runComposeUiTest {
+        val navigation = startNavigation(bindImmediately = false)
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = driverSpec,
+        )
+        val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
+        setContent {
+            KoreNavHost(
+                start = Home,
+                registry = registry,
+            )
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        val active = checkNotNull(value = navigation.activeScreen(host = MainHost))
+        val model = assertIs<Model>(value = active.viewModel)
+        var fail = false
+        model.bindKoreIntents(decoder = { _, _ -> Open() }) {
+            model.sendUiEffect(effect = Saved())
+            model.sendUiEffect(effect = Changed)
+            check(value = !fail) { "Action failed" }
+        }
+
+        suspend fun dispatch() = assertIs<KoreDriverDispatchResult.Handled>(
+            value = driver.dispatch(
+                type = "open",
+                json = "{}",
+            ),
+        )
+
+        val plain = dispatch()
+        assertTrue(actual = plain.effects.all { it.content == KoreDriverEffectContent.NoEncoder })
+        val types = """[{"type":"Saved"},{"type":"Changed"}]"""
+        assertEquals(
+            expected = types,
+            actual = plain.toDriverJson(driver = driver).getValue(key = "effects").toString(),
+        )
+        val json = Json { encodeDefaults = true }
+        model.bindDriverEffect {
+            when (it) {
+                is Saved -> json.encodeToString(value = it)
+                else -> json.encodeToString(value = Changed)
+            }
+        }
+        val encoded = dispatch()
+        assertEquals(
+            expected = listOf("""{"id":1}""", "{}"),
+            actual = encoded.effects.map {
+                assertIs<KoreDriverEffectContent.Encoded>(value = it.content).value.toString()
+            },
+        )
+        val output = driver.call(
+            name = "kore_dispatch",
+            arguments = Json.parseToJsonElement(string = """{"type":"open","json":{},"screen":"${active.id}"}"""),
+        )
+        assertEquals(
+            expected = """[{"type":"Saved","content":{"id":1}},{"type":"Changed","content":{}}]""",
+            actual = output.jsonObject.getValue(key = "effects").toString(),
+        )
+        model.bindDriverEffect { "null" }
+        val nullable = dispatch()
+        assertEquals(
+            expected = """[{"type":"Saved","content":null},{"type":"Changed","content":null}]""",
+            actual = nullable.toDriverJson(driver = driver).getValue(key = "effects").toString(),
+        )
+        val numbers = """[9007199254740993,1.20E+03,-0]"""
+        val failure = IllegalStateException("Encoder failed")
+        model.bindDriverEffect {
+            if (it is Saved) {
+                throw failure
+            }
+            numbers
+        }
+        val partial = dispatch()
+        assertNull(actual = partial.error)
+        assertSame(
+            expected = failure,
+            actual = assertIs<KoreDriverEffectContent.Failed>(value = partial.effects.first().content).error,
+        )
+        assertEquals(
+            expected = """[{"type":"Saved"},{"type":"Changed","content":$numbers}]""",
+            actual = partial.toDriverJson(driver = driver).getValue(key = "effects").toString(),
+        )
+        model.bindDriverEffect { """{"values":[NaN]}""" }
+        fail = true
+        val invalid = dispatch()
+        assertEquals(
+            expected = "Action failed",
+            actual = invalid.error?.message,
+        )
+        assertTrue(actual = invalid.effects.all { it.content is KoreDriverEffectContent.Failed })
+        assertEquals(
+            expected = types,
+            actual = invalid.toDriverJson(driver = driver).getValue(key = "effects").toString(),
+        )
+    }
+
+    @Test
+    fun givenRunningTimeout_whenEffectArrivesLater_thenSnapshotStaysEmpty() = runComposeUiTest {
+        val navigation = startNavigation(bindImmediately = false)
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = driverSpec,
+        )
+        val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
+        setContent {
+            KoreNavHost(
+                start = Home,
+                registry = registry,
+            )
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        val model = assertIs<Model>(value = navigation.activeScreen(host = MainHost)?.viewModel)
+        val release = CompletableDeferred<Unit>()
+        val emitted = CompletableDeferred<Unit>()
+        model.bindKoreIntents(decoder = { _, _ -> Open() }) {
+            release.await()
+            model.sendUiEffect(effect = Changed)
+            emitted.complete(value = Unit)
+        }
+        val report = driver.dispatch(
+            type = "open",
+            json = "{}",
+            timeout = 200.milliseconds,
+        )
+        release.complete(value = Unit)
+        waitUntil(timeoutMillis = 3_000) { emitted.isCompleted }
+        val handled = assertIs<KoreDriverDispatchResult.Handled>(value = report)
+        assertEquals(
+            expected = KoreDriverErrorCode.TimeoutRunning,
+            actual = handled.error?.code,
+        )
+        assertTrue(actual = handled.effects.isEmpty())
+        assertEquals(
+            expected = "[]",
+            actual = handled.toDriverJson(driver = driver).getValue(key = "effects").toString(),
+        )
+    }
+
+    @Test
     fun givenEffectSent_whenStateGetterFails_thenDispatchIsHandled() = checkStateReadFailure()
 
     @Test
@@ -1664,7 +1816,7 @@ class KoreDriverDesktopTest {
         )
         assertEquals(
             expected = listOf(element = Changed),
-            actual = handled.effects,
+            actual = handled.effects.map { it.effect },
         )
         val json = report.toDriverJson(driver = driver)
         assertEquals(
@@ -1719,7 +1871,7 @@ class KoreDriverDesktopTest {
         )
         assertEquals(
             expected = listOf(element = Changed),
-            actual = started.effects,
+            actual = started.effects.map { it.effect },
         )
         assertEquals(
             expected = JsonPrimitive(value = 1),
@@ -2326,7 +2478,11 @@ class KoreDriverDesktopTest {
         val stay: Boolean = false,
     ) : UiIntent
 
-    private data object Changed : UiEffect
+    @Serializable private data object Changed : UiEffect
+
+    @Serializable private data class Saved(
+        val id: Int = 1,
+    ) : UiEffect
 
     @Serializable private data class State(
         val count: Int = 0,
@@ -2335,7 +2491,7 @@ class KoreDriverDesktopTest {
     private class Model(
         handle: SavedStateHandle,
         bindImmediately: Boolean = true,
-    ) : KoreViewModel<State, Open, Changed>(
+    ) : KoreViewModel<State, Open, UiEffect>(
         savedStateHandle = handle,
         defaultUiState = { State() },
     ) {

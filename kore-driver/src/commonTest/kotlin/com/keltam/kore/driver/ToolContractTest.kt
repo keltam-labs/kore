@@ -234,7 +234,12 @@ class ToolContractTest {
                 value = JsonNull,
                 shape = null,
             ),
-            effects = listOf(element = Changed),
+            effects = listOf(
+                element = KoreDriverEffect(
+                    effect = Changed,
+                    content = KoreDriverEffectContent.NoEncoder,
+                ),
+            ),
             navigation = listOf(
                 KoreDriverOrder(
                     command = command,

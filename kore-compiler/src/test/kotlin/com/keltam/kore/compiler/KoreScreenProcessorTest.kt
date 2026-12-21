@@ -71,8 +71,29 @@ class KoreScreenProcessorTest {
             @Serializable sealed interface VisibleIntent : UiIntent {
                 @Serializable data object PrivateAction : VisibleIntent
             }
+            @Serializable sealed interface VisibleEffect : UiEffect {
+                @Serializable data class Saved(val id: Int = 1) : VisibleEffect
+                @Serializable data object Done : VisibleEffect
+            }
+            sealed interface EmptyEffect : UiEffect
+            @KoreModel class EmptyViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, EmptyEffect>(handle, { State })
+            @Serializable data class SingleEffect(val type: String) : UiEffect
+            @KoreModel class SingleViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, SingleEffect>(handle, { State })
+            @Serializable sealed interface PartialEffect : UiEffect {
+                @Serializable data object Ready : PartialEffect
+                data object Missing : PartialEffect
+            }
+            @KoreModel class PartialViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, PartialEffect>(handle, { State })
+            @KoreModel class SilentViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, Nothing>(handle, { State })
+            data class PlainEffect(val id: Int) : UiEffect
+            @KoreModel class PlainViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, PlainEffect>(handle, { State })
             @KoreModel class VisibleViewModel(handle: SavedStateHandle) :
-                KoreViewModel<VisibleState, VisibleIntent, UiEffect>(handle, { VisibleState() }) {
+                KoreViewModel<VisibleState, VisibleIntent, VisibleEffect>(handle, { VisibleState() }) {
                 @Action(VisibleIntent.PrivateAction::class, driver = false)
                 fun hiddenAction() {}
             }
@@ -114,6 +135,14 @@ class KoreScreenProcessorTest {
             actual = with.messages.lineSequence().count { warning in it },
             message = with.messages,
         )
+        val effectWarning = "[Kore] The UiEffect is missing @Serializable. The driver only publishes its type."
+        assertFalse(actual = "The driver only publishes its type" in without.messages)
+        assertEquals(
+            expected = 2,
+            actual = with.messages.lineSequence().count { effectWarning in it },
+            message = with.messages,
+        )
+        assertFalse(actual = "[Kore] UiEffect type " in with.messages)
         val baseline = without.generatedFilesByName()
         val changed = with.generatedFilesByName().filter { (name, code) -> baseline[name] != code }
         val module = "KoreModule_driverfixture.kt"
@@ -121,6 +150,18 @@ class KoreScreenProcessorTest {
             expected = setOf(module, "KoreModules.kt"),
             actual = changed.keys,
         )
+        assertFalse(actual = "bindDriverEffect" in baseline.getValue(key = module))
+        val code = changed.getValue(key = module)
+        assertEquals(
+            expected = 2,
+            actual = Regex(pattern = "bindDriverEffect").findAll(input = code).count(),
+        )
+        for (variant in listOf("Saved", "Done")) {
+            assertContains(
+                charSequence = code,
+                other = "is VisibleEffect.$variant -> stateJson.encodeToString(effect)",
+            )
+        }
         assertFalse(actual = "KoreNavigation" in baseline.getValue(key = module))
         assertContains(
             charSequence = changed.getValue(key = module),
@@ -145,6 +186,193 @@ class KoreScreenProcessorTest {
             expected = 2,
             actual = Regex(pattern = """driver[^a-zA-Z]+false""").findAll(input = spec).count(),
         )
+    }
+
+    @Test
+    fun givenClosedEffects_whenCompilingWithDriver_thenBindsConcreteSerializers() {
+        val result = module(
+            id = "closed",
+            classpath = listOf(element = File(System.getProperty("kore.driver.fixture"))),
+            source = source(
+                pkg = "closed",
+                extra = """
+            @Serializable class FinalEffect(val id: Int) : UiEffect
+            @Serializable data object Finished : UiEffect
+            @Serializable object Reset : UiEffect
+            @Serializable sealed interface Event : UiEffect {
+                @Serializable sealed interface Change : Event {
+                    @Serializable data class Added(val id: Int) : Change
+                    @Serializable data class Removed(val id: Int) : Change
+                }
+            }
+            internal class Container {
+                @Serializable internal data object Ready : Event
+            }
+            @KoreModel class FinalViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, FinalEffect>(handle, { State })
+            @KoreModel class FinishedViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, Finished>(handle, { State })
+            @KoreModel class ResetViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, Reset>(handle, { State })
+            @KoreModel class EventViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, Event>(handle, { State })
+        """,
+            ),
+        )
+        assertFalse(actual = "The driver only publishes its type" in result.messages)
+        val code = result.generatedFilesByName().getValue(key = "KoreModule_closed.kt")
+        assertEquals(
+            expected = 4,
+            actual = Regex(pattern = "bindDriverEffect").findAll(input = code).count(),
+        )
+        for (leaf in listOf("Event.Change.Added", "Event.Change.Removed", "Container.Ready")) {
+            assertContains(
+                charSequence = code,
+                other = "is $leaf -> stateJson.encodeToString(effect)",
+            )
+        }
+    }
+
+    @Test
+    fun givenUnsupportedEffects_whenCompilingWithDriver_thenWarnsAndOmitsEntireEncoders() {
+        val effects = listOf(
+            "Generic",
+            "Box<Int>",
+            "FilePrivate",
+            "NestedPrivate",
+            "HiddenContainer",
+            "OpenRoot",
+            "AbstractRoot",
+            "OpenBranch",
+            "AbstractBranch",
+        )
+        val models = effects
+            .mapIndexed { index, effect ->
+                """
+            @KoreModel class Model${index}ViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, $effect>(handle, { State })
+            """
+            }.joinToString(separator = "\n")
+        val result = module(
+            id = "unsupported",
+            classpath = listOf(element = File(System.getProperty("kore.driver.fixture"))),
+            source = source(
+                pkg = "unsupported",
+                extra = """
+            @Serializable sealed interface Generic : UiEffect {
+                @Serializable data class Saved<T>(val value: T) : Generic
+                @Serializable data object Done : Generic
+            }
+            @Serializable data class Box<T>(val value: T) : UiEffect
+            @Serializable sealed interface FilePrivate : UiEffect
+            @Serializable private data object Hidden : FilePrivate
+            @Serializable sealed interface NestedPrivate : UiEffect {
+                @Serializable private data object Secret : NestedPrivate
+            }
+            @Serializable sealed interface HiddenContainer : UiEffect
+            private class Container {
+                @Serializable data object Wrapped : HiddenContainer
+            }
+            @Serializable open class OpenRoot : UiEffect
+            @Serializable class Extended(val extra: Int) : OpenRoot()
+            @Serializable abstract class AbstractRoot : UiEffect
+            @Serializable sealed interface OpenBranch : UiEffect
+            @Serializable open class OpenLeaf : OpenBranch
+            @Serializable sealed interface AbstractBranch : UiEffect
+            @Serializable abstract class AbstractLeaf : AbstractBranch
+            $models
+        """,
+            ),
+        )
+        val code = result.generatedFilesByName().getValue(key = "KoreModule_unsupported.kt")
+        assertFalse(actual = "bindDriverEffect" in code)
+        val warnings = result.messages
+            .lineSequence()
+            .filter { "The driver only publishes its type" in it }
+            .toList()
+        assertEquals(
+            expected = effects.size,
+            actual = warnings.size,
+            message = result.messages,
+        )
+
+        fun checkReason(
+            type: String,
+            reason: String,
+        ) {
+            assertContains(
+                charSequence = result.messages,
+                other = "[Kore] UiEffect type unsupported.$type $reason. The driver only publishes its type.",
+            )
+        }
+        for (type in listOf("Generic.Saved", "Box")) {
+            checkReason(
+                type = type,
+                reason = "has type parameters",
+            )
+        }
+        for (type in listOf("Hidden", "NestedPrivate.Secret", "Container.Wrapped")) {
+            checkReason(
+                type = type,
+                reason = "is inaccessible from the generated module",
+            )
+        }
+        for (type in listOf("OpenRoot", "AbstractRoot", "OpenLeaf", "AbstractLeaf")) {
+            checkReason(
+                type = type,
+                reason = "is not a final class, object or sealed type",
+            )
+        }
+    }
+
+    @Test
+    fun givenExternalEffects_whenCompilingWithDriver_thenOnlyBindsPublicHierarchy() {
+        val library = module(
+            id = "library",
+            source = source(
+                pkg = "library",
+                extra = """
+            @Serializable sealed interface PublicEvent : UiEffect
+            @Serializable data class Saved(val id: Int) : PublicEvent
+            @Serializable sealed interface InternalEvent : UiEffect
+            @Serializable internal data object InternalLeaf : InternalEvent
+            @Serializable sealed interface RestrictedEvent : UiEffect
+            internal class Container {
+                @Serializable data object Hidden : RestrictedEvent
+            }
+        """,
+            ),
+        )
+        val result = module(
+            id = "consumer",
+            classpath = listOf(library.outputDirectory, File(System.getProperty("kore.driver.fixture"))),
+            source = source(
+                pkg = "consumer",
+                extra = """
+            @KoreModel class PublicViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, library.PublicEvent>(handle, { State })
+            @KoreModel class InternalViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, library.InternalEvent>(handle, { State })
+            @KoreModel class RestrictedViewModel(handle: SavedStateHandle) :
+                KoreViewModel<State, Intent, library.RestrictedEvent>(handle, { State })
+        """,
+            ),
+        )
+        val code = result.generatedFilesByName().getValue(key = "KoreModule_consumer.kt")
+        assertEquals(
+            expected = 1,
+            actual = Regex(pattern = "bindDriverEffect").findAll(input = code).count(),
+        )
+        assertContains(
+            charSequence = code,
+            other = "is Saved -> stateJson.encodeToString(effect)",
+        )
+        for (type in listOf("InternalLeaf", "Container.Hidden")) {
+            assertContains(
+                charSequence = result.messages,
+                other = "[Kore] UiEffect type library.$type is inaccessible from the generated module.",
+            )
+        }
     }
 
     @Test

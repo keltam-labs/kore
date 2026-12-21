@@ -1451,6 +1451,36 @@
 			}
 		},
 		{
+			"id": "kore-d0216",
+			"severity": "warning",
+			"message": "[Kore] The UiEffect is missing @Serializable. The driver only publishes its type.",
+			"en": {
+				"group": "Navigation",
+				"correction": "Annotate the effect and its variants with `@Serializable`.",
+				"context": "The module includes `kore-driver` and the effect root or a variant lacks the annotation."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Anotar el efecto y sus variantes con `@Serializable`.",
+				"context": "El módulo incluye `kore-driver` y falta la anotación en la raíz o en una variante del efecto."
+			}
+		},
+		{
+			"id": "kore-d0217",
+			"severity": "warning",
+			"message": "[Kore] UiEffect type `<type>` `<reason>`. The driver only publishes its type.",
+			"en": {
+				"group": "Navigation",
+				"correction": "Use non-generic final classes or objects that are public or internal to this module. Check their enclosing declarations too.",
+				"context": "The root or a leaf is generic, inaccessible or allows unsealed subclassing."
+			},
+			"es": {
+				"group": "Navegación",
+				"correction": "Usar clases finales u objetos sin parámetros de tipo, públicos o internal del mismo módulo. Revisar también sus contenedores.",
+				"context": "La raíz o una hoja es genérica, inaccesible o permite subclases fuera de una jerarquía sellada."
+			}
+		},
+		{
 			"id": "kore-d0104",
 			"legacyAnchor": "kore-a67c0a35533b",
 			"severity": "warning",

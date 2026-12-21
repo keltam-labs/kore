@@ -16,7 +16,10 @@ El agente ofrece al modelo las herramientas del driver y ejecuta las llamadas en
 La app aporta las instrucciones y los permisos. Para montar una interfaz con los componentes
 de Kore, consulta la [guía del chat](/kore/es/guides/kore-agent-ui/).
 
-El modelo recibe el JSON de las herramientas. Si tu app consulta el [driver](/kore/es/guides/driver/)
+El modelo recibe el JSON de las herramientas. En `kore_dispatch` ve el tipo de cada efecto y, cuando está
+disponible, su contenido serializado en `effects[].content`.
+
+Si tu app consulta el [driver](/kore/es/guides/driver/)
 directamente, usa `KoreDriverScreen.Visible.host` para despachar en Kotlin y la cadena `host` de
 `kore_screen` para llamar a las herramientas.
 
