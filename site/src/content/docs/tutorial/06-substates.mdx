@@ -1,6 +1,6 @@
 ---
 title: Substates
-description: Open the confirmation dialog, replace the edit form and show the snackbar.
+description: Use substates for a confirmation dialog, an edit form and a timed snackbar.
 ---
 
 import TutorialCode from '../../../components/TutorialCode.astro';
@@ -13,23 +13,27 @@ import MviTimeline from '../../../components/MviTimeline.astro';
 
 export const step = '06-substates';
 
-The delete confirmation and the notification each have their own `UiSubstate` slot.
+The dialog, edit form and snackbar each use a separate `UiSubstate`. `ConfirmDelete` controls the
+dialog, `EditTask` controls the edit form and `Notice` supplies the snackbar message.
 
 ## Open and close a confirmation dialog
 
-`AskDelete` opens the confirmation dialog with `enableOrReplace()`. If the user confirms,
-`Delete` removes the task, closes the slot and shows a notification that expires after three seconds.
+`AskDelete` calls `enableOrReplace()` to open the dialog for the selected task. If you confirm, `Delete`
+removes the task, disables `ConfirmDelete` and enables `Notice` for three seconds.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[135, 145]} />
 
-`DialogUiSubstate` displays the dialog while the slot is open. “Cancel” closes it
-with `dismiss()`. Editing uses the same pattern in a sheet.
+`DialogUiSubstate` shows the dialog while `ConfirmDelete` is active. “Cancel” calls `dismiss()` to close
+it. The edit form works the same way in a bottom sheet. Calling `enableOrReplace()` with another
+`EditTask` switches tasks without closing the sheet.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" lines={[95, 107]} />
 
 ## Try it
 
-Compare `ask-delete` and `delete` to see how the confirmation dialog opens and closes. In `add` and `notice-expires` you can see the timed notification.
+Compare `ask-delete` and `delete` to see when the dialog opens and closes. Select `edit` and then
+`replace-edit` to see which task the form displays. Compare `add` with `notice-expires`.
+The test verifies that the `Notice` substate is cleared after three seconds of virtual time.
 
 <MviTimeline step={step} />
 
@@ -40,7 +44,8 @@ Compare `ask-delete` and `delete` to see how the confirmation dialog opens and c
 ## Checkpoint
 
 <Checkpoint command="./gradlew -p site/tutorial/06-substates -Pkore.ios=false :app:test">
-  The test checks opening, replacement and closing and verifies that saving and deleting change the list.
+  The test opens the edit form, switches tasks and saves. It also checks that saving and deleting update
+  the list and close the corresponding form or dialog.
 </Checkpoint>
 
 <Quiz

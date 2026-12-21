@@ -1,21 +1,44 @@
 ---
 title: Signals between screens
-description: Publish a notification with AppSignal and tie the response to a ViewModel’s lifecycle.
+description: Notify other screens with AppSignal and listen for updates during a view model’s lifetime.
 ---
 
-“About” resets the notes. If the Notes ViewModel is still listening, it can reload as soon as the
-reset finishes, even if the user has already returned to the list. Both screens know the demo’s
-`NOTES_CHANGED` key, whose value is `"notes.changed"`.
+When you reset the notes on “About”, the desktop demo sends `NOTES_CHANGED` (`"notes.changed"`)
+only if the reset succeeds. If `NotesViewModel` is listening, it reloads the list even if you’ve
+returned to it while the reset was in progress.
+
+`AboutViewModel` ignores repeat taps during a reset. It runs the reset and the signal in
+`NonCancellable` so leaving “About” won’t interrupt them.
 
 ```kotlin title="AboutViewModel.kt"
+private var resetJob: Job? = null
+
 @Action(AboutUiIntent.ResetNotes::class)
-suspend fun resetNotes() {
-    status.reset()
-    AppSignal.send(key = NOTES_CHANGED)
+fun resetNotes() {
+    if (resetJob?.isActive == true) {
+        return
+    }
+    resetJob = viewModelScope.launch {
+        val result = withContext(context = NonCancellable) {
+            status.reset().also {
+                if (it is Output.Success) {
+                    AppSignal.send(key = NOTES_CHANGED)
+                }
+            }
+        }
+        when (result) {
+            is Output.Success -> AboutUiSubstate.ResetDone.enable(duration = 2.seconds)
+            is Output.Failure -> {
+                AboutUiSubstate.ResetFailed.enable(duration = 2.seconds)
+                return@launch
+            }
+        }
+        AboutUiIntent.Initialization.exec()
+    }
 }
 ```
 
-In `NotesViewModel`, the signal dispatches the same intent as the reload button.
+`NotesViewModel` responds by dispatching the same intent as the reload button.
 
 ```kotlin title="NotesViewModel.kt"
 init {
@@ -25,14 +48,16 @@ init {
 
 ## Delivery and lifecycle
 
-`AppSignal.send` broadcasts by key to current subscribers. If nobody is listening, the bus drops
-the signal. Each listener processes signals in order, one at a time. Pending events can accumulate
-without limit if the listener is slow. The bus accepts sends from any thread and `onSignal` runs
-the callback in `viewModelScope`, which cancels the subscription when the ViewModel clears.
+You can call `AppSignal.send` from any thread. Only current subscribers to that key receive the
+signal. If no one is listening, Kore drops it. Each listener processes signals one at a time in
+order, so a slow listener can accumulate an unbounded backlog.
 
-The subscription starts when its coroutine starts. If you publish earlier, the listener can still miss
-that signal. To send data, use the `send` overload that takes `key` and `data`. Agree on the type at both
-ends and receive the data with `onSignal<T>(key = key)`.
-Kore reports listener errors, including type mismatches, to `UncaughtIntentErrors` and keeps listening.
+`onSignal` runs the listener in `viewModelScope`. The subscription starts when its coroutine
+starts, so it can miss signals sent just after you call `onSignal`. Clearing the view model
+cancels the subscription.
+
+To include data, call `send` with `key` and `data`. Use the same type on the receiving end with
+`onSignal<T>(key = key)`. If a listener throws, including when the types don’t match, Kore reports
+the error to `UncaughtIntentErrors` and keeps listening.
 
 To check an asynchronous response, see [Unit, UI and integration tests](/kore/guides/testing/).

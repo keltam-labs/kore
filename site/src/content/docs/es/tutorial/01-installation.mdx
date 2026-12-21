@@ -1,6 +1,6 @@
 ---
 title: Instalación
-description: Configura Compose Desktop, KSP y el plugin de Kore y ejecuta tu primer intent.
+description: Configura Compose Desktop, KSP y Kore para despachar tu primer intent.
 ---
 
 import Checkpoint from '../../../../components/Checkpoint.astro';
@@ -13,17 +13,23 @@ import MviTimeline from '../../../../components/MviTimeline.astro';
 
 export const step = '01-installation';
 
-El proyecto usa JDK 17, Compose Desktop, KSP y el wrapper de Gradle.
+Usa JDK 17 y el wrapper de Gradle del repositorio para ejecutar este proyecto de Compose Desktop.
+Kore usa KSP para generar el código que conecta cada intent con su acción.
 
-Para iniciar tu propia app con las capas y la navegación configuradas, usa
-[`kore init`](/kore/es/reference/cli/). La [instalación de la CLI](/kore/es/reference/cli/#instalar)
-cubre `GOPRIVATE`, la autenticación de Git y los binarios privados.
+Si quieres crear tu propia app con las capas y la navegación configuradas, usa [`kore
+init`](/kore/es/reference/cli/). La [guía de instalación de la
+CLI](/kore/es/reference/cli/#instalar) explica cómo configurar `GOPRIVATE`, autenticar Git con
+GitHub y descargar los binarios privados.
 
 ## Configura el proyecto
 
-Aplica el plugin `com.keltam.kore`. En el bloque `kore`, `app()` genera el punto de entrada
-`startKore()` y `compose()` habilita la integración con Compose. Llama a `startKore()` al
-inicio de `main` para cargar los módulos que descubre KSP.
+Aplica el complemento `com.keltam.kore`. En el bloque `kore`, indica con `app()` que este es el
+módulo de la aplicación. Con `packageName.set("tutorial")`, el complemento genera `startKore()` en
+el paquete `tutorial`. Usa `compose()` para agregar `kore-compose` y `testing()` para incluir
+`kore-test` en las dependencias de prueba.
+
+Al inicio de `main`, llama a `startKore()` para iniciar Koin y cargar `koreModules`, la lista de
+módulos que genera el procesador de KSP de Kore.
 
 <TutorialCode step={step} file="app/build.gradle.kts" lines={[1, 7]} />
 
@@ -33,29 +39,38 @@ inicio de `main` para cargar los módulos que descubre KSP.
 
 ## Ejecuta el proyecto
 
-El punto de control se ejecuta desde el checkout del repositorio privado incluido en la
-suscripción. Su `settings.gradle.kts` usa `includeBuild` para compilar Kore desde ese checkout y
-`testing()` habilita las pruebas del proyecto. Instala la plataforma de compilación de Android
-indicada en la [referencia](/kore/es/reference/versions/#compatibilidad).
+Instala la plataforma del SDK de Android que indica la [tabla de
+compatibilidad](/kore/es/reference/versions/#compatibilidad). Cada paso usa `includeBuild` en
+`settings.gradle.kts` para compilar Kore desde el código fuente. Por eso puedes seguir el tutorial
+sin configurar las credenciales de GitHub Packages.
+
+Para abrir la ventana, ejecuta este comando desde la raíz de tu copia local del repositorio privado
+de Kore. Cuando termines, cierra la ventana y ejecuta la prueba del punto de control desde el mismo
+directorio.
+
+```sh
+./gradlew -p site/tutorial/01-installation -Pkore.ios=false :app:run
+```
 
 ## Credenciales de GitHub Packages
 
-La suscripción comercial incluye acceso de lectura al repositorio privado `keltam-labs/kore`.
-Para descargar el plugin y los artefactos Maven en tu propio proyecto, usa un *personal access token (classic)* con
-`read:packages`, emitido por un usuario con acceso de lectura al repositorio. GitHub Packages
-para Maven requiere un token clásico y rechaza los tokens *fine-grained*.
+Tu suscripción comercial incluye acceso de lectura al repositorio privado `keltam-labs/kore`. Para
+descargar el complemento y los artefactos de Maven en tu propio proyecto, crea un *personal access token
+(classic)* con el permiso `read:packages`. Usa una cuenta de GitHub con acceso de lectura al
+repositorio. El registro de Maven de GitHub Packages exige un token clásico y rechaza los tokens
+*fine-grained*.
 
-En local, guarda `keltam.gpr.user` y `keltam.gpr.token` en `~/.gradle/gradle.properties`.
-Cuando `GITHUB_ACTIONS` vale `true`, Gradle toma el par de `KORE_PACKAGES_USER` y
-`KORE_PACKAGES_TOKEN`. Pásalos desde `vars.KORE_PACKAGES_USER` y `secrets.KORE_PACKAGES_TOKEN`
-como indica la [configuración de CI](/kore/es/reference/versions/#configurar-ci).
-Si configuras el proyecto a mano, sigue la
-[configuración de Gradle](/kore/es/reference/versions/#resolver-desde-github-packages).
+En tu equipo, guarda `keltam.gpr.user` y `keltam.gpr.token` en `~/.gradle/gradle.properties`. Cuando
+`GITHUB_ACTIONS` vale `true`, el proyecto que genera `kore init` lee las variables de entorno
+`KORE_PACKAGES_USER` y `KORE_PACKAGES_TOKEN`. Asígnales los valores de `vars.KORE_PACKAGES_USER` y
+`secrets.KORE_PACKAGES_TOKEN` como indica la [guía de CI](/kore/es/reference/versions/#configurar-ci).
+Si configuras el proyecto a mano, sigue las
+[instrucciones para Gradle](/kore/es/reference/versions/#resolver-desde-github-packages).
 
 ## Pruébalo
 
-Al montarse la pantalla, `OnInit` envía `Init`. La acción cambia `ready` de `false` a `true`.
-La próxima página agrega las tareas de ejemplo.
+Cuando la pantalla entra en la composición por primera vez, `OnInit` despacha `Init`. La acción cambia
+`ready` de `false` a `true`. La lista queda vacía. En el paso 2 agregarás las tareas de ejemplo.
 
 <MviTimeline step={step} />
 
@@ -66,7 +81,8 @@ La próxima página agrega las tareas de ejemplo.
 ## Punto de control
 
 <Checkpoint command="./gradlew -p site/tutorial/01-installation -Pkore.ios=false :app:test">
-  La prueba comprueba el estado inicial y que el despacho cambia el indicador de inicio.
+  La prueba verifica que `ready` pasa de `false` a `true` al despachar `Init` y que la lista sigue
+  vacía.
 </Checkpoint>
 
 <Quiz

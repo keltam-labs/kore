@@ -1,28 +1,35 @@
 ---
 title: Resultado
-description: Modela datos y fallos con Output en el repositorio, el caso de uso y el ViewModel.
+description: Usa Output para manejar datos y errores en el repositorio, el caso de uso y el ViewModel.
 ---
 
-`Output<T, E>` es un tipo sellado de `com.keltam.kore.output`. Una operación devuelve
-`Output.Success(data = data)` con un valor de tipo `T` o `Output.Failure(error = error)` con un valor
-de tipo `E`. Define el tipo de error según el contrato del repositorio.
+Usa `Output<T, E>` de `com.keltam.kore.output` para indicar qué devuelve una operación si tiene
+éxito o si falla. Este tipo sellado tiene dos variantes. `Output.Success(data = data)` contiene
+un valor de tipo `T` y `Output.Failure(error = error)` contiene un error de tipo `E`. Elige `E`
+según el contrato del repositorio.
 
 | Operación | Efecto |
 |---|---|
 | `isSuccess()`, `isFailure()` | Comprueban la variante y permiten acceder a `data` o `error` mediante smart cast. |
-| `getOrNull()`, `errorOrNull()` | Extraen el dato o el error. Devuelven `null` si corresponde la otra variante. Para datos anulables, distingue la variante con `isSuccess()` o `when`. |
+| `getOrNull()`, `errorOrNull()` | Devuelven el dato o el error, respectivamente, y `null` para la otra variante. Si el dato admite `null`, identifica la variante con `isSuccess()` o `when`. |
 | `onSuccess { … }`, `onFailure { … }` | Ejecutan una acción sobre la variante correspondiente y devuelven el mismo resultado. |
-| `onFailure(type = Tipo::class) { … }` | Ejecuta la acción si el error es del tipo indicado. Conserva el tipo del resultado al encadenar. |
+| `onFailure(type = Tipo::class) { … }` | Ejecuta la acción si el error es del tipo indicado. Conserva el tipo del resultado al encadenar llamadas. |
 | `map`, `mapFailure` | Transforman el dato o el error, respectivamente. |
 | `mapEach` | Transforma cada elemento de un `Output<List<T>, E>`. |
 | `flatMap` | Encadena otra operación que devuelve `Output` con el mismo tipo de error. |
 | `fold` | Devuelve un valor a partir de cualquiera de las dos variantes. |
-| `toUnit()` | Descarta el dato de un éxito y conserva el error de un fallo. |
+| `toUnit()` | Reemplaza el valor por `Unit` si la operación tuvo éxito y conserva el error si falló. |
 
 ## Del repositorio a la interfaz de usuario
 
-El repositorio traduce los fallos HTTP al tipo de error de la app. El caso de uso convierte la nota
-en el resultado de la operación. El ViewModel actualiza el estado o muestra el aviso.
+En este ejemplo, el repositorio convierte los fallos HTTP en `NotesError.Unavailable`. Si la
+operación tiene éxito, `AddNoteUC` devuelve la nota dentro de `AddNoteResult`. El ViewModel
+agrega la nota a la lista o muestra un aviso si no pudo guardarla.
+
+Distribuye el ejemplo en varios archivos. Declara `NotesError` en un paquete distinto al de
+`AddNoteUC`, como `domain.error`. Kore comprueba el nombre de cada tipo del paquete del caso
+de uso que aparece en el retorno, incluidos los dos argumentos de tipo de `Output`. Coloca la
+interfaz y el caso de uso en la capa de dominio y `NotesRepositoryImpl` en la capa de datos.
 
 ```kotlin
 enum class NotesError { Unavailable }
@@ -48,9 +55,12 @@ class AddNoteUC(
     private val repository: NotesRepository,
 ) {
     suspend operator fun invoke(text: String): Output<AddNoteResult, NotesError> =
-        repository.add(text = text.trim()).map(::AddNoteResult)
+        repository.add(text = text.trim()).map(transform = ::AddNoteResult)
 }
 ```
+
+En este ejemplo, la acción recibe `NotesIntent.Add` con una propiedad `text`. El estado guarda
+`notes` como una lista de tipo `List<Note>` y `SaveError` es un `UiSubstate`.
 
 ```kotlin
 @Action(NotesIntent.Add::class)
@@ -61,4 +71,4 @@ suspend fun add(intent: NotesIntent.Add) {
 }
 ```
 
-Consulta [Red](/kore/es/guides/networking/) para los fallos que devuelve una fuente HTTP.
+Consulta [Red](/kore/es/guides/networking/) para conocer los errores que puede devolver una fuente de datos HTTP.

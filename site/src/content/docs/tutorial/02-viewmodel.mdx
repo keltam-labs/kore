@@ -1,6 +1,6 @@
 ---
 title: ViewModel and actions
-description: Bind an intent to the action that loads two sample tasks.
+description: Connect the startup intent to the action that loads two sample tasks.
 ---
 
 import Checkpoint from '../../../components/Checkpoint.astro';
@@ -13,19 +13,20 @@ import MviTimeline from '../../../components/MviTimeline.astro';
 
 export const step = '02-viewmodel';
 
-`TasksState` describes what the window displays and `TasksIntent.Init` describes what happens when it mounts.
-`@KoreModel` identifies the ViewModel. `@Action(TasksIntent.Init::class)` binds the intent to
-`initialize`, which puts a list of two tasks in the state.
+`TasksState` holds the data the window displays. When the screen first appears, it dispatches
+`TasksIntent.Init`. Kore uses `@KoreModel` to identify `TasksViewModel` and
+`@Action(TasksIntent.Init::class)` to route that intent to `initialize()`.
 
 ## From intent to action
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[27, 52]} />
 
-When you send `Init`, Kore calls `initialize()`.
+With one call to `setUiState`, `initialize()` sets `ready` to `true` and adds “Buy bread” and “Water
+the plants” to `tasks`.
 
 ## Try it
 
-Compare `tasks` before and after dispatching `Init`.
+Select `init` to compare the empty list in `tasks` with the two tasks that `initialize()` adds.
 
 <MviTimeline step={step} />
 
@@ -36,7 +37,7 @@ Compare `tasks` before and after dispatching `Init`.
 ## Checkpoint
 
 <Checkpoint command="./gradlew -p site/tutorial/02-viewmodel -Pkore.ios=false :app:test">
-  The test checks that the first intent produces both tasks with their fixed IDs.
+  The test checks both task labels and their IDs, `1` and `2`, after `Init`.
 </Checkpoint>
 
 <Quiz

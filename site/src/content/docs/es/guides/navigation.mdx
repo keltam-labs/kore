@@ -1,14 +1,14 @@
 ---
 title: Navegación
-description: Declara rutas tipadas, abre destinos desde las acciones y monta el host.
+description: Define rutas tipadas, abre destinos desde las acciones y configura el host de navegación.
 ---
 
 ## Declara las rutas
 
-En un proyecto por capas, coloca las rutas en `navigation/routes`. Usa un objeto serializable para
-una ruta sin argumentos y una clase serializable para una ruta con datos. Activa el plugin de
-serialización de Kotlin en el módulo que declara las rutas. Los módulos que registran pantallas y
-el módulo que reúne los destinos usan `kore-navigation`.
+En un proyecto por capas, declara las rutas en `navigation/routes` y activa ahí el complemento de
+serialización de Kotlin. Usa un objeto `@Serializable` para las rutas sin argumentos y una clase
+concreta `@Serializable` sin parámetros de tipo para las rutas con datos. Incluye `kore-navigation`
+en los módulos que registran pantallas y en el módulo de la app que reúne los destinos.
 
 ```kotlin title="NotesRoutes.kt"
 @Serializable
@@ -23,9 +23,12 @@ data class NoteDetailRoute(
 
 ## Registra el destino
 
-Para cada `@KoreScreen`, KSP busca en el mismo paquete la clase `<X>ViewModel` con `@KoreModel`.
-La función se llama `<X>Screen` también en diálogos y hojas, y usa `Stateful<XViewModel> { … }` sin recibir el ViewModel.
-El host crea la instancia de la entrada después de los guards. La pantalla expone el identificador mediante el estado.
+Declara la función de Compose en el nivel superior y llámala `<X>Screen`, incluso para diálogos
+y hojas inferiores. Por cada `@KoreScreen`, KSP busca en el mismo paquete una clase `<X>ViewModel`
+con `@KoreModel`. Usa `Stateful<XViewModel> { … }` dentro de la pantalla. La función no puede
+recibir el ViewModel como parámetro y los demás parámetros deben tener valores predeterminados.
+Tras ejecutar los guards, el host pide a Koin el ViewModel de esa entrada de la pila.
+En este ejemplo, la pantalla lee el identificador de la nota del estado.
 
 ```kotlin title="NoteDetailScreen.kt"
 @KoreScreen(
@@ -41,9 +44,12 @@ fun NoteDetailScreen() = Stateful<NoteDetailViewModel> {
 }
 ```
 
-`Main` y `Screen` son los valores por defecto. `Dialog` y `BottomSheet` abren destinos superpuestos
-con su propia entrada en la pila. El bloque `defaultUiState` recibe el `SavedStateHandle` de esa entrada.
-Usa `toRoute` de `androidx.navigation` para leer la ruta y guardar su `id` en el estado que observa la pantalla.
+El grafo predeterminado es `Main` y el tipo de destino es `DestinationKind.Screen`. Para una
+pantalla, indica un patrón en `deepLink` o usa `KoreScreen.NO_LINK`. Los destinos `Dialog` y
+`BottomSheet` se superponen a la pantalla y tienen su propia entrada en la pila.
+
+El bloque `defaultUiState` usa como receptor el `SavedStateHandle` de la entrada. Llama a
+`toRoute` de `androidx.navigation` para leer la ruta y guardar su `id` en el estado inicial de la pantalla.
 
 ```kotlin title="NoteDetailViewModel.kt"
 @Serializable
@@ -64,9 +70,11 @@ de `com.keltam.kore.navigation`.
 
 ## Navega desde una acción
 
-Recibe `Navigator` como último parámetro de la acción, después del intent si lo consumes.
-En `navigatesTo` declara las clases de las rutas que la acción abre, usa como límite en `popUpTo`,
-busca con `backTo` o instala con `replaceAll`.
+Declara un único `Navigator` como último parámetro, después del intent si la acción lo recibe.
+El parámetro `Navigator` no admite `null`.
+Incluye en `navigatesTo` las clases de todas las rutas que uses con `navigate`, `popUpTo`,
+`backTo` o `replaceAll`. Si omites alguna, `Navigator` lanza `UndeclaredNavigationException`
+cuando la acción intenta usarla.
 
 ```kotlin title="NotesViewModel.kt"
 @Action(
@@ -84,21 +92,23 @@ fun openNote(
 }
 ```
 
-`popUpTo<NotesRoute>()` retira las entradas que están encima de Notas. `singleTop()` evita
-duplicar el destino cuando ya queda arriba. También puedes volver o sustituir la pila.
+`popUpTo<NotesRoute>()` quita las entradas que están por encima de Notas. Si el destino ya está
+en la cima de la pila, `singleTop()` evita duplicarlo. Si cambian sus argumentos, Kore reemplaza
+esa entrada. También puedes volver atrás o reemplazar toda la pila.
 
 | Orden | Qué hace |
 |---|---|
 | `nav.back()` | Retira la entrada activa si hay una anterior. |
-| `nav.backTo<NotesRoute>()` | Retira las entradas hasta Notas. |
+| `nav.backTo<NotesRoute>()` | Vuelve a Notas y conserva su entrada. |
 | `nav.replaceAll(route = NotesRoute)` | Sustituye la pila del host de destino por Notas. |
 
 `popUpTo<R>()` y `backTo<R>()` aceptan `inclusive = true` para retirar también la entrada indicada.
 
 ## Monta el host
 
-Llama a `startKore()` en el arranque para cargar el registro generado. En la raíz de Compose,
-monta el host con una instancia de la ruta inicial.
+Al iniciar la app, llama a `startKore()` para cargar el registro generado. Registra `NotesRoute`
+con su propia función `@KoreScreen` en `Main`, igual que la pantalla de detalle. En la raíz de
+Compose, pasa la instancia de la ruta inicial a `KoreNavHost`.
 
 ```kotlin
 @Composable
@@ -107,8 +117,8 @@ fun NotesApp() {
 }
 ```
 
-Si la app usa su propio `NavHost`, instala en él los destinos del grafo. Pasa el mismo controlador
-al host y a `koreDestinations`.
+Si usas tu propio `NavHost`, llama a `koreDestinations` dentro del host para agregar los destinos
+del grafo. Pasa el mismo controlador a ambos.
 
 ```kotlin
 @Composable
@@ -128,13 +138,15 @@ fun NotesApp() {
 
 ## Conecta dos features
 
-Para abrir un destino de otra feature, declara su ruta en `navigation/routes` y registra el
-composable en la feature que lo presenta. La feature de origen usa la ruta compartida para
-emitir la orden. La app reúne ambos módulos.
+Para abrir una pantalla de otra feature, comparte la ruta en `navigation/routes`. La feature
+que muestra la pantalla registra la función de Compose. La otra solo necesita la ruta compartida
+para navegar hasta ella. La app depende de ambos módulos.
 
-Si también comparten una operación, declara su interfaz en un módulo de `core`. La feature que
-implementa la operación registra la implementación en Koin y la consumidora inyecta la interfaz.
-El módulo de rutas contiene los tipos que identifican destinos, grafos y claves de navegación.
+Reserva el módulo de rutas para los tipos de destino, los grafos y las claves de navegación.
+Si ambas features comparten una operación de infraestructura, declara la interfaz en `core`.
+Una feature registra la implementación en Koin y la otra recibe la interfaz por inyección.
+Para las operaciones de negocio, comparte el contrato desde la capa de dominio de la feature
+responsable.
 
 Continúa con [Navegación avanzada](/kore/es/guides/advanced-navigation/) o practica con el
 [paso de Sincronización](/kore/es/tutorial/08-signals/).

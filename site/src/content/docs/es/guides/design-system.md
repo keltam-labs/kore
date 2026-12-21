@@ -1,49 +1,52 @@
 ---
-title: El design system
+title: El sistema de diseño
 description: Integra el tema y los componentes de marca con las capas de Kore.
 ---
 
-Pon el tema y los componentes comunes en `:core:design`. Si usas otra ruta, incluye el proyecto en
-`settings.gradle.kts`, aplica el plugin de Kore y declara `kore { design() }` en el módulo.
-Kore descubre los módulos `design` al evaluar sus proyectos. Con configuración bajo demanda,
-si Gradle puede omitir ese proyecto, indica su ruta en el `gradle.properties` de la raíz con
-`kore.designModules=:marca:tema`. Separa varias rutas con comas. La lista también declara la
-capa `design` para los módulos indicados, salvo que su script declare otra capa explícitamente.
+Define el tema y los componentes compartidos en `:core:design`. Si eliges otra ruta, incluye el proyecto
+en `settings.gradle.kts`, aplica el complemento de Kore y declara `kore { design() }` en el módulo.
 
-Los módulos `ui`, `app` y `navigation` pueden depender de `design`. Entre los proyectos con
-capa conocida, `design` puede depender de `core` y de otros `design`. También admite proyectos
-sin capa, como un BOM. `domain`, `data`, `fixture` y `core` quedan fuera de las dependencias hacia `design`.
+Kore detecta cada módulo `design` cuando Gradle evalúa el proyecto. Si usas la configuración bajo demanda
+y Gradle puede omitirlo, indica la ruta en el archivo `gradle.properties` de la raíz, por ejemplo
+`kore.designModules=:marca:tema`. Separa las rutas con comas. Kore asigna la capa `design` a cada módulo
+de la lista, salvo que su script de compilación declare otra capa.
 
-- **Tema.** En `design` viven los valores concretos de color, tipografía, formas y transparencias.
+Los módulos `ui`, `app` y `navigation` pueden depender de `design`. A su vez, un módulo `design` puede
+depender de `core`, de otros módulos `design` y de proyectos sin capa reconocida, como un BOM.
+Los módulos `domain`, `data`, `fixture` y `core` no pueden depender de `design`.
+
+- **Tema.** Define en `design` los colores, la tipografía, las formas y la opacidad.
   Declara un composable `<Prefijo>Theme(dark = …) { }` y un objeto con el mismo nombre que exponga
   `.colors`, `.typography`, `.shapes` e `.isDark`. El composable traduce los roles a
   `ColorScheme`, `Typography` y `Shapes` de Material para que sus componentes hereden la marca.
   Marca el composable con `@KoreTheme` de `com.keltam.kore`. La CLI exige que el tema esté en un
   módulo `design` para evitar dependencias circulares entre la app y las pantallas.
-  Es una función pública de nivel superior,
-  sin sobrecargas en su paquete, sin receptor, parámetros de tipo ni parámetros de contexto. El último parámetro es `content: @Composable () -> Unit`
-  y los demás tienen valor por defecto. Las pantallas leen el objeto.
-  `kore new screen` aplica el tema en la preview de cada pantalla nueva. Si el tema vive en otro
+  Declara una sola función con `@KoreTheme` en el proyecto para que la CLI pueda elegirla. KSP admite
+  como máximo una por módulo. Usa una función pública de primer nivel, sin sobrecargas en el paquete.
+  Omite el receptor y los parámetros de tipo y de contexto. El último parámetro debe ser
+  `content: @Composable () -> Unit`. Asigna valores predeterminados a todos los demás.
+  Las pantallas consultan los roles en el objeto del tema.
+  `kore new screen` aplica el tema en la vista previa de cada pantalla que genera. Si el tema está en otro
   módulo, el comando agrega la dependencia en `commonMain` del módulo `ui`.
   `kore init` siempre genera la raíz de la app con `MaterialTheme`. Para usar tu tema, agrega
   la dependencia al módulo de diseño en `commonMain` de `:apps:main`, importa tu composable
   en `App.kt` y reemplaza a mano el `MaterialTheme` que envuelve a `KoreNavHost`.
-- **Colores.** Usa un nombre por color según su uso. Para fondos, `background` y `surface`. Para
-  texto, `textPrimary` y `textSecondary`. Para bordes, `outline` y `divider`. Usa `brand` en
+- **Colores.** Nombra cada color según su función. Usa `background` y `surface` para los fondos,
+  `textPrimary` y `textSecondary` para el texto, y `outline` y `divider` para los bordes. Usa `brand` en
   rellenos, `accent` en texto, iconos y controles, y `accentContainer` como su fondo suave.
   Para cada estado (`success`, `warning`, `danger`, `info`), define `<estado>` para el relleno,
   `<estado>Text` para el texto de estado con contraste mínimo de 4.5:1, `<estado>Container` para su
   fondo suave y `on<Estado>` para contenido sobre el relleno. Usa el rol `on…` correspondiente
   para todo contenido sobre un relleno.
 - **Tipografía, formas y transparencias.** Da nombre a los roles de Material y a los del producto.
-  Puedes ajustar el peso de un rol. Define un radio con nombre por tipo de pieza. Usa valores con
-  nombre para la transparencia, como `Alpha.Disabled` y `Alpha.Hover`.
+  Ajusta el grosor de la fuente según el rol y define un radio de esquina para cada tipo de elemento.
+  Usa nombres para los valores de opacidad, como `Alpha.Disabled` y `Alpha.Hover`.
 - **Componentes.** Agrupa los colores de todos los estados en una `data class <Componente>Colors`
   con `@Immutable`. Declara `object <Componente>Defaults` con `fun colors(…): <Componente>Colors`
   que lea del tema. El parámetro `colors` del componente usa esa función como valor por defecto.
-  Pide las variantes con nombres como `style`, `tone` o `selected`.
+  Define las variantes con parámetros como `style`, `tone` o `selected`.
 - **Excepciones.** Un mapa, un código de barras, un dibujo, un color elegido por el usuario o el estilo
-  monoespaciado de un ticket pueden tener valores propios. Da nombre a la pieza y anota el alcance
+  monoespaciado de un ticket pueden tener valores propios. Dale un nombre al elemento y anota el ámbito
   más pequeño con `@OutsideTheme(reason = "…")` para explicar por qué queda fuera del tema.
 
 En este ejemplo abreviado, `DemoTokens` agrupa los roles de la marca y `demoTokens(dark = dark)` elige la
@@ -132,10 +135,10 @@ private val barcodeInk = Color.Black
 
 ## Qué comprueba Kore
 
-En builds con `design`, Kore revisa las fuentes que compila KSP. En multiplataforma, la
-comprobación se limita a las fuentes de `commonMain`. El código de interfaz en los source sets
-específicos de cada target, como `androidMain` y `desktopMain`, queda fuera. En `ui` y `app` el diagnóstico indica el archivo
-y la línea de cada uso que deba moverse al tema.
+Cuando el proyecto incluye un módulo `design`, Kore revisa los archivos que procesa KSP. En proyectos
+multiplataforma solo revisa `commonMain`. Omite los conjuntos de fuentes de cada plataforma, como
+`androidMain` y `desktopMain`. En `ui` y `app`, cada diagnóstico indica el archivo y la línea donde
+conviene reemplazar un valor fijo o una referencia directa a Material por un rol del tema.
 
 | Si Kore encuentra… | Usa… |
 |---|---|
@@ -146,33 +149,34 @@ y la línea de cada uso que deba moverse al tema.
 | `RoundedCornerShape` o `CutCornerShape` con medidas ajenas al tema | Una forma de `<Prefijo>Theme.shapes`. Se admiten `CircleShape` y las formas construidas solo con valores de `<Prefijo>Theme.shapes`. |
 | `copy(alpha = …)` con un número literal sobre un `Color` o un rol de color del tema | Una transparencia con nombre en `Alpha`. |
 
-Kore omite comentarios, el texto de las cadenas, fuentes generadas, funciones de preview y clases
-que implementan `PreviewParameterProvider`, incluso a través de un supertipo. Inspecciona el código
+Kore omite comentarios, el texto de las cadenas, fuentes generadas, funciones de vista previa y clases
+que implementan `PreviewParameterProvider` de forma directa o por herencia. Inspecciona el código
 dentro de las interpolaciones `${…}`. Usa los símbolos de KSP para identificar las anotaciones y
 expandir los alias de tipo. La anotación de Kore `@OutsideTheme` se admite en clases, funciones y
 propiedades. `@file:OutsideTheme(reason = "motivo")` cubre un archivo. El motivo debe contener texto.
 
-KSP no expone la resolución de todas las expresiones. Kore usa los imports, los ámbitos y los
-receptores visibles para identificar los usos. Si un uso coincide con una regla y su identidad
-queda ambigua, Kore emite una advertencia incluso en `Strict`. El análisis no cubre todos los
-receptores implícitos ni la inferencia de tipos de Kotlin. Con el chequeo activo en estas capas,
-Kore desactiva el modo incremental de KSP para que el detector vea todas las fuentes de la
-compilación. Agregar o quitar una declaración puede cambiar cómo se resuelve un nombre en otro
-archivo.
+KSP no siempre indica a qué declaración corresponde una expresión. Kore usa las importaciones, los
+ámbitos y los receptores visibles para identificarla. Si detecta una posible infracción y persiste la
+ambigüedad, emite un aviso incluso en modo `Strict`. El análisis no cubre todos los receptores implícitos
+ni todos los casos en que Kotlin infiere los tipos.
+
+Agregar o quitar una declaración puede cambiar cómo se interpreta un nombre en otro archivo. Por eso,
+cuando estas comprobaciones están activas, Kore desactiva el procesamiento incremental de KSP en las
+capas que revisa. Así puede analizar todos los archivos de la compilación.
 
 En `design`, si el módulo declara un `@Composable` público llamado `<X>`, la
 `data class <X>Colors` requiere `@Immutable` y un `object <X>Defaults` con una `fun colors(…)`
 que devuelva ese tipo. Solo `<X>` puede recibir esos colores entre los composables públicos.
-El tema puede recibir su paleta general, por ejemplo `DemoTheme` puede aceptar `DemoColors`
-sin los requisitos de colores de componente. La selección de roles, el contraste y el lugar
-donde se aplica el tema forman parte de la revisión visual.
+El tema puede recibir su paleta general. Por ejemplo, `DemoTheme` puede aceptar `DemoColors`
+sin cumplir los requisitos de colores de un componente. Revisa visualmente el contraste, la elección
+de los roles y dónde se aplica el tema.
 
-La validación de la firma de `@KoreTheme` es estructural y no depende de `designCheck`.
+KSP comprueba la firma de `@KoreTheme` independientemente del valor de `designCheck`.
 
-El ajuste `kore { designCheck = KoreModuleCheck.Strict }` es el predeterminado.
-`KoreModuleCheck.Warn` informa advertencias y `KoreModuleCheck.Off` omite esta validación en el
-proyecto. Importa `com.keltam.kore.gradle.KoreModuleCheck` en el script de Gradle. En builds sin
-design system, las reglas de tema quedan desactivadas. Si un launcher de Android configurado
-con `androidHost(…)` carece de KSP, `Strict` falla, `Warn` avisa y permite continuar, y `Off`
-omite la comprobación.
+Importa `com.keltam.kore.gradle.KoreModuleCheck` en el script de Gradle. El valor predeterminado es
+`kore { designCheck = KoreModuleCheck.Strict }`. Usa `KoreModuleCheck.Warn` para recibir avisos o
+`KoreModuleCheck.Off` para omitir la comprobación en ese proyecto. Si no hay un sistema de diseño,
+Kore omite las reglas del tema.
 
+Si el módulo de inicio de Android usa `androidHost(…)` y le falta KSP, `Strict` detiene la compilación,
+`Warn` muestra un aviso y permite continuar, y `Off` omite la comprobación.

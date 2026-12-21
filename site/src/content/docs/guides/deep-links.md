@@ -5,8 +5,8 @@ description: Open typed destinations from URLs on Android, iOS, Desktop and Web.
 
 ## Declare a destination
 
-Each `@KoreScreen` of type `Screen` declares a pattern or uses `KoreScreen.NO_LINK` to opt out
-of link resolution. Dialogs and sheets can omit `deepLink`.
+For each `@KoreScreen` of type `Screen`, set `deepLink` to a pattern or to `KoreScreen.NO_LINK`
+to keep the screen out of link resolution. You can omit `deepLink` for dialogs and sheets.
 
 ```kotlin
 @Serializable
@@ -36,20 +36,27 @@ fun OnboardingScreen() = Stateful<OnboardingViewModel> {
 
 Write the pattern without a scheme, domain or leading slash. Each placeholder occupies a full
 segment and uses the property's serial name, such as `{id}` for `noteId` in the example.
-Every argument without a default value must appear in the path. The query accepts arguments
-with defaults that the path omits. For example,
-`https://notes.example/notes/42?tab=history` opens `NoteRoute` with `noteId = 42` and `tab = "history"`.
-Use percent encoding for URL values. If several patterns match, a literal segment takes priority
-at the first position where it differs from a placeholder.
-The registry rejects patterns that differ only in a placeholder name.
-`KoreDestinationRegistry.urlFor(route = route)` returns a URL only if resolving it yields
-the same destination and arguments.
+Include all required fields in the path. These include constructor properties without defaults and
+fields marked `@Required`, even if they have defaults. You can pass optional fields omitted from
+the pattern as query parameters.
+For example, `https://notes.example/notes/42?tab=history` opens `NoteRoute` with `noteId = 42` and
+`tab = "history"`. Percent-encode the values. For a custom scheme, Kore treats the host as the first
+path segment, so `notes://notes/42` also matches `notes/{id}`.
 
-From a coroutine, call `navigation.open(url = url)` on the app's `KoreNavigation` instance.
-Opening a link validates the arguments, runs the guards and applies their redirects.
-If no destination matches, it returns `KoreNavigationResult.UnknownLink`. The destination opens
-on top of its host's start destination. To pass a URL from the platform, use `KoreDeepLinks.open(url = url)`.
-If the host hasn't mounted yet, Kore keeps the URL until `MainHost` mounts.
+If several patterns match, Kore compares them from left to right. At the first difference, a literal
+wins over a placeholder. The registry rejects patterns that differ only in placeholder names.
+`KoreDestinationRegistry.urlFor(route = route)` takes a `KoreObservedRoute` and returns a URL only
+if it resolves to the same destination with the same arguments.
+
+To open a link from a coroutine, call `navigation.open(url = url)` on the app’s `KoreNavigation`.
+Kore validates the arguments, runs the guards and follows redirects. It returns
+`KoreNavigationResult.UnknownLink` if no pattern matches and `KoreNavigationResult.InvalidArguments`
+if it can’t decode the arguments. If the link points to a different screen and no guard redirects it,
+Kore puts that screen above the host’s start destination, provided the start destination is already
+on the stack or its guards allow it.
+
+For URLs that come from the platform, call `KoreDeepLinks.open(url = url)`. Kore queues each URL
+until the outermost `MainHost` can handle it.
 
 ## Configure the project
 
@@ -64,9 +71,8 @@ If the host hasn't mounted yet, Kore keeps the URL until `MainHost` mounts.
 }
 ```
 
-The default scheme comes from `basePackage` with `_` replaced by `-`. For
-`com.example.notes`, `kore init` generates the scheme `com.example.notes` if you omit
-`--link-scheme`.
+If you omit `--link-scheme`, `kore init` uses `basePackage` as the scheme and replaces each `_`
+with `-`. In this example the default would be `com.example.notes`.
 
 To use the `notes` scheme and the example domain, generate the project with this command.
 
@@ -86,11 +92,10 @@ kore new screen notes NoteDetail --route-args id
 
 Change the generated `deepLink` in `NoteDetailScreen.kt` from `notes/note-detail/{id}`
 to `notes/{id}`. Rebuild and open `notes://notes/42` (or
-`com.example.notes://notes/42` with the default scheme). The generated route
-takes `id` as a `String`.
+`com.example.notes://notes/42` with the default scheme). The generated route takes `id` as a `String`.
+In the `NoteRoute` example at the top of this guide, `noteId` is a `Long`.
 
-In an existing project, synchronize the values in `kore.json` with the manifest,
-plist and associated domains as appropriate.
+In an existing project, make sure the manifest, `Info.plist` and associated domains match `kore.json`.
 
 ## Android
 
@@ -183,8 +188,8 @@ In the target's `Info.plist`, add these keys to the root dictionary.
 </array>
 ```
 
-In `iosMain`, Swift calls `MainViewControllerKt.mainViewController()` to create the view.
-In the same `MainViewController.kt` file, export a function to open links.
+Swift calls `MainViewControllerKt.mainViewController()` to create the view. In `iosMain`, export
+the link handler from the same Kotlin file, `MainViewController.kt`.
 
 ```kotlin
 import com.keltam.kore.navigation.KoreDeepLinks
@@ -250,9 +255,9 @@ fun main(args: Array<String>) {
 
 ## Web
 
-Use the main host at the entry point. On JS and Wasm, `BrowserHistory` reads
-`window.location` when the outermost `MainHost` mounts and applies the guards. Mount
-the host once and let it read the URL.
+Mount the outermost `MainHost` once at the app’s entry point. On JS and Wasm, Kore reads the initial
+URL from `window.location` and runs the navigation guards. If you queue a URL with `KoreDeepLinks.open`
+before the host mounts, Kore skips the initial browser URL.
 
 ```kotlin
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -271,8 +276,7 @@ fun main() {
 
 The host writes the URL of the active linkable screen, such as `/notes/42`. You can
 copy it or reload it. Dialogs, sheets and `NO_LINK` keep the URL of the last linkable
-screen still on the back stack. If that screen leaves the back stack, the URL
-returns to `/`.
+screen still on the back stack. If no linkable screen remains, the URL returns to the app’s base path (`/` by default).
 
 `kore init --web` enables `historyApiFallback` on the JS and Wasm development server.
 The fallback accepts paths with dots, such as `/notes/release-1.2`, and only rewrites

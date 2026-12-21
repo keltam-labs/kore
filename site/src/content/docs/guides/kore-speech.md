@@ -1,6 +1,6 @@
 ---
 title: Dictation and voice mode
-description: Capture text and phrases by turn on Android, iOS, Desktop and Web.
+description: Let users dictate text and speak one turn at a time on Android, iOS, Desktop and Web.
 ---
 
 Add `kore-speech` to `commonMain.dependencies` or to `dependencies` in a JVM app.
@@ -28,18 +28,20 @@ implementation("com.keltam.kore:kore-speech-whisper:0.2.0")
 | Web JS and Wasm | `KoreSpeech.recognizer()` detects `SpeechRecognition` or `webkitSpeechRecognition`. Serve the app in a secure context and start from a user gesture. The browser manages permission and may use a remote speech recognition service. |
 
 On Android and iOS, start listening when `request()` returns `true`.
-The base module still supports Android 24 and JVM 17. Keep text input available when the engine
+The base module supports Android 24 and JVM 17. Keep text input available when the engine
 is unavailable or the user denies permission.
 
 ## Prepare Whisper
 
-Keep one recognizer instance per app. Whisper processes audio locally. The first session may
-download the model. Observe `SpeechEvent.Preparing` to report progress or call
-`prepare { progress -> … }` when enabling voice. The backend checks the model's size and SHA-256
-and reuses a valid cache. `WhisperConfig` lets you choose the model and its cache.
-Download, verification and native loading form one shared task. Canceling listening releases
-the microphone even if loading continues. `cancelPreparation()` cancels the task for everyone
-waiting for it. If native loading has started, task cancellation waits for that call to finish.
+Reuse one recognizer per app. Whisper processes audio on the device and may download the model
+on first use. To show progress, observe `SpeechEvent.Preparing` or call `prepare { progress -> … }`
+when the user enables voice. Whisper checks the file size and SHA-256 digest before reusing a cached
+model. Set `model` and `cacheDirectory` in `WhisperConfig` to override the platform defaults. Choose
+a private directory the app can write to.
+
+All sessions share the task that downloads, verifies and loads the model. Canceling a listening
+session releases the microphone while preparation continues. `cancelPreparation()` cancels the task
+for everyone waiting for it. If the native load has started, cancellation waits for that call to finish.
 
 ## Dictate and collect phrases
 
@@ -71,11 +73,14 @@ val voiceMode = VoiceModeController(
 voiceMode.start(languageTag = "en-US")
 ```
 
-`VoiceModeController` delivers phrases when it detects silence. Adjust the criteria with
-`VoiceSilence`. The app decides what to do with each phrase and can use `pause()` and `resume()`
-while handling a turn. Stop capture when you leave the UI. Keep one session on the recognizer.
-If you use `SpeechRecognizer.listen()` directly, collect its events and cancel collection
-to release capture.
+`VoiceModeController` detects silence and delivers one phrase per turn using only final results.
+Adjust silence detection with `VoiceSilence`. After delivering a phrase, the controller pauses.
+Call `resume()` when the app is ready for the next turn. You can also call `pause()` yourself.
+Call `stop()` when you leave the UI.
+
+Keep one active session per recognizer. If you use `SpeechRecognizer.listen(languageTag = "en-US")`
+directly, each collection starts a session. Replacing a session ends it with `SpeechError.Replaced`.
+Cancel collection to release the microphone.
 
 If the engine recognizes quiet speech below the level threshold, the first partial result starts
 the silence timer and the phrase duration limit. With level readings and partial results in
@@ -86,27 +91,27 @@ to `Listening` and voice mode requests a stop due to silence, it gets a full `fi
 from that request. In dictation, requesting a stop after `Transcribing` keeps the timeout
 already in progress.
 
-When the engine attaches audio, `DictationUpdate.audio` and `VoiceModeUpdate.audio` deliver
-the event's PCM. Voice mode publishes new audio even when the text repeats, without restarting
-the pause. `SpeechAudio.size` gives the number of 16-bit mono samples, `sampleRate` gives
-the frequency in Hz and `toShortArray()` returns a copy. In dictation, Whisper delivers
-the last transcribed window of up to 30 seconds.
+When the engine supplies audio, `DictationUpdate.audio` and `VoiceModeUpdate.audio` carry the PCM
+samples. If the transcript repeats with different audio, voice mode publishes the audio without
+resetting the silence timer. `SpeechAudio.size` counts 16-bit mono samples, `sampleRate` gives the
+frequency in Hz and `toShortArray()` returns a copy. For dictation, Whisper includes audio only in
+the final result, covering the last transcribed window of up to 30 seconds.
 
 To combine these actions with the conversation and confirmations, see the
 [chat guide](/kore/guides/kore-agent-ui/).
 
 ## Wake word
 
-Configure the greeting, name, variants and phrases that work on their own.
-The greeting and name can contain several words.
-By default, the name alone activates listening only if it's all the user said. With the greeting
-followed by the name, the command is the text that follows the phrase.
+Set `greeting` and `name` in `WakeWord`. Both can contain several words. Add alternatives in
+`greetings` and `nameVariants`. When the recognizer hears a greeting followed by a name, it treats
+the remaining text as the command. Entries in `wholePhrases` must match the entire transcript.
+By default, that set contains just the configured name.
 
-On Android, iOS and Desktop, use `KoreSpeechWhisper.wakeWordRecognizer()` for an app that only
-uses wake word detection. On Android, pass the `context`. If the app also uses dictation, create
-the listener from its `WhisperSpeechRecognizer` instance to share model preparation.
-On Web JS and Wasm, `KoreSpeech.wakeWordRecognizer().checkAvailability()` reports that wake word
-detection is unavailable.
+For wake word detection alone, use `KoreSpeechWhisper.wakeWordRecognizer(context = context)` on
+Android or `KoreSpeechWhisper.wakeWordRecognizer()` on iOS and Desktop. If your app also supports
+dictation, call `wakeWordRecognizer()` on the same `WhisperSpeechRecognizer` (`dictationRecognizer`
+below) to share model preparation. On Web JS and Wasm, `KoreSpeech.wakeWordRecognizer().checkAvailability()`
+reports that wake word detection is unavailable.
 
 ```kotlin
 val wakeWord = WakeWord(
@@ -149,21 +154,23 @@ For a long command, say the phrase and command together or say the phrase alone 
 The dictation filter discards noise markers and fabricated subtitles. An empty chunk
 doesn't take the place of the command.
 
-Only when the phrase arrives alone, the listener appends chunks that start less than one second
-after the last accepted speech to the first command chunk. If it detects the phrase again with
-another command during capture, the new command replaces the previous one. It joins chunks
-that start within ten seconds of the first command chunk's start. If a chunk crosses that limit,
-the listener keeps the entire chunk and stops joining.
+If the wake phrase arrives on its own, Whisper can combine several chunks into one command. Each
+additional chunk must start less than a second after the last accepted speech and less than ten
+seconds after the first command chunk began. Whisper keeps a chunk that crosses the ten-second limit
+in full, then stops. If the wake phrase repeats with a different command during capture, that command
+replaces the previous one.
 
-The queue reserves the chunk Whisper will evaluate even if more chunks arrive before
-transcription starts. Only subsequent chunks count toward the limit of 20 seconds of PCM and
-32 pending chunks. If the phrase doesn't match, the search continues with the two most recent
-chunks. If the queue overflows before confirming the phrase, Whisper discards pending audio,
-including the current chunk. It immediately delivers any command that accompanies the phrase.
-If the phrase arrives alone, it opens a three-second window with an empty queue. If you're still
-speaking, it waits for a five-block pause before accepting a new command. An overflow while waiting
-for or capturing the command immediately releases the microphone and ends listening with
-`SpeechError.Failed`.
+Whisper reserves the chunk it will check for the wake phrase, even if more audio arrives before
+transcription starts. Only later chunks count toward the queue limits of 20 seconds of PCM and
+32 pending chunks. If the candidate doesn’t match, Whisper keeps the two most recent pending chunks
+and continues searching.
+
+If the queue overflows and Whisper then confirms the wake phrase, it discards pending audio,
+including the chunk still being recorded. A command in the confirmed chunk still goes through
+immediately. For a wake phrase alone, Whisper starts a three-second wait with an empty queue.
+If you’re still speaking, it waits for five quiet blocks before accepting a command. If the queue
+overflows while Whisper is waiting for or recording the command, it releases the microphone
+immediately and ends the session with `SpeechError.Failed`.
 
 If you cancel listening during inference, the microphone becomes available without waiting
 for the native call to finish.
@@ -178,6 +185,5 @@ If the initial wait expires without a command, the detector delivers `command = 
 It discards chunks before detection that don't contain the phrase without delivering their
 text to the app.
 
-A failure during inference on a chunk or while writing its temporary WAV file allows listening
-to continue. Three consecutive chunk failures or another Whisper error end listening
-and report an error.
+Whisper keeps listening if it can’t transcribe a chunk or write its temporary WAV file. It stops
+and reports an error after three consecutive chunk failures or any other Whisper error.

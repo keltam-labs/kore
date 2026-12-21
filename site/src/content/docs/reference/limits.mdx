@@ -9,23 +9,26 @@ description: Check platform, code generation, persistence and testing limits.
 |---|---|
 | Android with the plugin | Supports apps with AGP 9 built-in Kotlin and Kotlin Multiplatform modules. For runtime requirements, see [Compatibility](/kore/reference/versions/#compatibility). |
 | iOS | Binaries are available for ARM64 devices and the ARM64 simulator. The repository's iOS builds require macOS. |
-| Repositories | Queues are non-reentrant and calls on `this` bypass the wrapper. See [Coordination](/kore/guides/coordination/). |
+| Repositories | Queues are non-reentrant. A call on `this` bypasses the generated wrapper. See [Coordination](/kore/guides/coordination/). |
 | HTTP data sources | The generated contract supports JSON bodies. For multipart data, forms or streaming, use Ktor directly in an `@RemoteDS` class. |
 | Web | The `js` and `wasmJs` targets run in the browser. If your Ktor tests fail because of `import.meta`, apply the [Karma fix](/kore/guides/testing/#karma-and-ktor-on-web). |
 | Layers | The processor checks the structure and names of declarations. |
 
 ## State and concurrency
 
-- State lives in memory. The constructor accepts a `SavedStateHandle` so you can explicitly save specific
-  data. When the process restarts, it creates a new ViewModel.
-- ViewModel mutations run on the `main` dispatcher of its `DispatcherProvider`. On Desktop, the runtime
-  includes `kotlinx-coroutines-swing` to use the Swing event thread.
-- Each ViewModel tracks global loading with a Boolean. For simultaneous operations, model the
+- Kore keeps UI state in memory. If the process restarts, the app creates a new ViewModel.
+  Use the constructor’s `SavedStateHandle` to save the values you need to restore.
+- Use the `main` dispatcher from the ViewModel’s `DispatcherProvider` for all ViewModel mutations.
+  This includes changing state and substates, updating `isLoading` and sending effects. On Desktop,
+  Kore includes `kotlinx-coroutines-swing` so `main` uses the Swing event thread.
+- Each ViewModel has a single Boolean loading flag. For concurrent operations, track the
   [loading state of each resource](/kore/guides/loading-errors/) separately.
-- Effects are consumed once. Kore drops [signals](/kore/guides/signals/) if nobody is listening.
+- Kore delivers each effect at most once. The default handler buffers up to 64 pending effects.
+  When the buffer fills up, it drops incoming effects and reports the loss to `UncaughtIntentErrors`.
+  Kore drops [signals](/kore/guides/signals/) if nobody is listening.
 
 ## Testing
 
-`runKoreTest` changes Kore's global provider for the test. Run tests that change that provider in the
-same process one at a time. Code that uses `Dispatchers.Main` directly needs its own test setup.
+`runKoreTest` temporarily replaces Kore’s global dispatcher provider. Within a process, run tests
+that change this provider one at a time. Configure `Dispatchers.Main` separately if your code uses it directly.
 See [Unit, UI and integration tests](/kore/guides/testing/).

@@ -1,6 +1,6 @@
 ---
 title: State and intents
-description: Edit the draft and add tasks with two intents.
+description: Use one intent to update the draft and another to add a task.
 ---
 
 import TutorialCode from '../../../components/TutorialCode.astro';
@@ -13,24 +13,29 @@ import MviTimeline from '../../../components/MviTimeline.astro';
 
 export const step = '03-state-intents';
 
-`Draft(title = title)` copies the field text into state and `Add` adds the task.
+As you type, the field’s `onValueChange` callback sends `TasksIntent.Draft(title = it)`. When you click
+“Add”, the screen sends `Add` without a title. The action reads the draft from state.
 
 ## Update the state
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[16, 30]} />
 
-`Draft` updates `TasksState.draft`.
+The action for `Draft` copies the text into `TasksState.draft` and leaves the list alone.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[62, 65]} />
 
-In `Add`, the list and draft change together. The task already has an ID when it enters
-`setUiState`. Keep the reducer pure because it can run more than once.
+The `Add` action trims the draft and ignores blank titles. It assigns the task an ID, then appends
+the task and clears the draft in a single call to `setUiState`.
+
+Keep the reducer pure. If the state changes during the update, Kore may run the reducer again.
+Increment `nextId` outside the reducer so each task gets just one ID.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[71, 80]} />
 
 ## Try it
 
-Open `draft` to see the new text with the list unchanged. In `add`, the third task appears and the draft clears.
+Select `draft` to see the text change while the list stays the same. Then select `add` to see the third
+task and the empty draft.
 
 <MviTimeline step={step} />
 
@@ -41,7 +46,8 @@ Open `draft` to see the new text with the list unchanged. In `add`, the third ta
 ## Checkpoint
 
 <Checkpoint command="./gradlew -p site/tutorial/03-state-intents -Pkore.ios=false :app:test">
-  The test checks that typing preserves the list and that adding a task saves it and clears the draft.
+  The test checks that typing leaves the list intact and that `Add` appends the task and clears the
+  draft.
 </Checkpoint>
 
 <Quiz

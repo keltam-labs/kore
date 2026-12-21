@@ -1,9 +1,9 @@
 ---
 title: Agente embebido
-description: Integra un asistente que consulta y opera tu app mediante las herramientas de Kore.
+description: Integra un asistente que consulta y controla tu app con las herramientas de Kore.
 ---
 
-Agrega el módulo opcional en `commonMain` con la misma versión de Kore que usa la app:
+Agrega el módulo opcional `kore-agent` a `commonMain`. Usa la misma versión de Kore que en el resto de la app.
 
 Configura el [acceso a GitHub Packages](/kore/es/reference/versions/#resolver-desde-github-packages).
 
@@ -11,17 +11,18 @@ Configura el [acceso a GitHub Packages](/kore/es/reference/versions/#resolver-de
 implementation("com.keltam.kore:kore-agent:0.2.0")
 ```
 
-Crea un `KoreAgent` con el `KoreDriver` del ámbito de navegación de la app.
-El agente ofrece al modelo las herramientas del driver y ejecuta las llamadas en orden.
-La app aporta las instrucciones y los permisos. Para montar una interfaz con los componentes
-de Kore, consulta la [guía del chat](/kore/es/guides/kore-agent-ui/).
+Al crear `KoreAgent`, pásale el `KoreDriver` del ámbito de navegación de tu app. El agente envía al
+modelo el catálogo de herramientas del driver y ejecuta las llamadas en orden. Tú defines las instrucciones
+y decides qué llamadas permitir. Para crear la interfaz con los componentes de Kore, consulta la
+[guía del chat](/kore/es/guides/kore-agent-ui/).
 
 El modelo recibe el JSON de las herramientas. En `kore_dispatch` ve el tipo de cada efecto y, cuando está
 disponible, su contenido serializado en `effects[].content`.
 
 Para llegar a un destino, el modelo puede consultar `kore_route` con su nombre serial en `to`.
-Si `direct` es `true`, `inputSchema` describe los argumentos de `kore_navigate`. Para seguir `path`,
-consulta `kore_screen` antes de cada paso y usa el ID de instancia al despachar.
+Si `direct` vale `true`, `inputSchema` describe los argumentos de `kore_navigate`. Para seguir `path`,
+busca el `host` de cada paso en `kore_screen` y pasa el ID de la instancia activa a `kore_dispatch`.
+El campo `screen` del paso contiene el nombre serial de la ruta.
 
 Si tu app consulta el [driver](/kore/es/guides/driver/)
 directamente, usa `KoreDriverScreen.Visible.host` para despachar en Kotlin y la cadena `host` de
@@ -45,28 +46,32 @@ val agent = KoreAgent(
 )
 ```
 
-En producción, el backend recibe `POST /llm/v1/messages`, autentica a la app y llama a Claude con
-la clave que guarda en el servidor. `headers` puede suspender y se evalúa una vez por llamada a
-`complete`. Los reintentos reutilizan esas cabeceras.
-Usa `ClaudeClient(apiKey = claveDelEntorno)` con la API directa solo en desarrollo. En el navegador,
-la clave queda expuesta en las peticiones.
-Cierra el cliente con `client.close()` al terminar la sesión.
+En producción, guarda la clave de la API en el servidor. Con la `baseUrl` del ejemplo, tu backend
+recibe `POST /llm/v1/messages`, autentica la app y llama a Claude. Por cada llamada a `complete`,
+`ClaudeClient` ejecuta una sola vez la función de suspensión `headers` y reutiliza esas cabeceras en
+los reintentos.
 
-- `agent.send(text = texto)` suspende hasta terminar el turno. Un segundo envío simultáneo falla con
-  `IllegalStateException`.
-- `agent.messages` es un `StateFlow` con el texto, los estados de las llamadas, sus resultados y
-  los errores. La app puede recogerlo para mostrar el progreso.
-- `beforeCall` puede suspender para pedir confirmación. Si devuelve `false`, el modelo recibe un
-  resultado de error para esa llamada. Las restricciones del driver siguen aplicándose.
-- `maxSteps` limita las respuestas del modelo por turno, incluidas las pausas.
-- El historial conserva el mensaje del usuario y cada tanda de herramientas con sus resultados.
-  Si el último mensaje del historial es del usuario, el siguiente `send` añade su texto a ese
-  mensaje, después de los resultados que contenga.
-- `agent.cancel()` cancela el turno activo. Si interrumpe una tanda, el historial conserva los
-  resultados disponibles y registra un error por cada llamada que quedó sin resultado. Las
-  acciones ya realizadas conservan su efecto y el progreso del turno queda en `messages`.
+Reserva el acceso directo con `ClaudeClient(apiKey = claveDelEntorno)` para desarrollo. En el navegador,
+las solicitudes exponen la clave. Cierra el cliente con `client.close()` al terminar la sesión.
 
-Para conectar otro proveedor, implementa `LlmClient.complete(request: LlmRequest): LlmResponse`.
-Traduce los roles, el contenido y las herramientas del request y devuelve los bloques del asistente
-con su `LlmStopReason`. Usa `LlmBlock.Opaque` para conservar bloques específicos del proveedor y
-devuélvelos íntegros cuando aparezcan en el historial.
+- `agent.send(text = texto)` suspende la corrutina hasta que termina el turno. Si envías otro mensaje
+  durante ese turno, la segunda llamada lanza `IllegalStateException`.
+- Observa `agent.messages` para mostrar el progreso. Este `StateFlow` contiene el texto, el estado de
+  cada llamada, los resultados y los errores.
+- Usa `beforeCall` para esperar la confirmación del usuario. Si devuelve `false`, el modelo recibe un
+  error para esa llamada. El driver sigue aplicando sus restricciones.
+- `maxSteps` debe ser positivo y limita la cantidad de respuestas del modelo por turno, incluidas las
+  pausas. Si el agente alcanza el límite sin terminar el turno, informa del error en `messages`.
+- El historial conserva el mensaje del usuario y cada grupo de llamadas con sus resultados. Si el último
+  mensaje es del usuario, el siguiente `send` agrega el texto a ese mensaje después de los resultados.
+- `agent.cancel()` pide cancelar el turno. El agente omite las llamadas que aún no han empezado. Si
+  `kore_dispatch`, `kore_navigate` o `kore_back` está en curso, espera el resultado y lo publica en
+  `messages` sin volver a consultar al modelo. El plazo de `dispatch` sigue vigente. Las acciones
+  completadas conservan sus efectos y `messages` mantiene el progreso del turno. Si se interrumpe un
+  grupo de llamadas, el historial conserva los resultados disponibles y registra un error por cada
+  llamada sin resultado.
+
+Para conectar otro proveedor, implementa la función de suspensión
+`LlmClient.complete(request: LlmRequest): LlmResponse`. Adapta los roles, el contenido y las herramientas
+al formato del proveedor. Devuelve los bloques del asistente y su `LlmStopReason`. Conserva los bloques
+específicos del proveedor en `LlmBlock.Opaque` y devuélvelos sin cambios cuando aparezcan en el historial.

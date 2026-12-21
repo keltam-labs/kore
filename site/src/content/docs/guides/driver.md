@@ -1,6 +1,6 @@
 ---
 title: Driver
-description: Inspect and operate a Kore app from its own process.
+description: Inspect and control a Kore app from within its own process.
 ---
 
 Add `kore-driver` to the app module and each feature where KSP should generate state encoders.
@@ -11,24 +11,26 @@ Configure [GitHub Packages access](/kore/reference/versions/#resolve-from-github
 implementation("com.keltam.kore:kore-driver:0.2.0")
 ```
 
-The dependency enables the integration. `startKore()` loads the generated registry and the outer
-`KoreNavHost` connects to the same `KoreNavigation` as the driver. You can also group sibling
-hosts in `KoreNavigationScope { … }`. If another window mounts a scope while that shared connection
-is in use, it keeps its own router. When the window using the shared connection closes,
-the first window still waiting takes it. Get `KoreDriver` from Koin.
+Once you add the dependency, `startKore()` loads the generated registry. Get `KoreDriver` from Koin.
+The outermost `KoreNavHost` shares its `KoreNavigation` instance with the driver. To share a scope
+across sibling hosts, wrap them in `KoreNavigationScope { … }`.
+
+If another window opens a scope while the shared connection is busy, that window uses its own
+router. When the window holding the connection closes, the first window still waiting takes over.
 
 ## Inspect and dispatch
 
 `screens()` returns a `List<KoreDriverScreen>` for all active hosts, including unnamed ones.
 An `Excluded` entry exposes only its `host` key (`KoreHostKey`). A `Visible` entry also
 includes the `screen` instance ID, a `KoreObservedRoute` with its `type` and `arguments`, a description,
-state and available intents. Each `KoreDriverIntent` lists its type, description, `inputSchema` and
-permitted destinations in `navigatesTo`. Screen and destination descriptions come from the route's
-`@Description`.
+state and available intents. Each `KoreDriverIntent` lists its type, description and `inputSchema`.
+Of the destinations declared by the action, `navigatesTo` lists only those the driver can see
+and navigate to directly. Kore reads screen and destination descriptions from `@Description`
+on the route.
 
 `KoreDriverState.Encoded` holds the JSON value, including JSON `null`. Without a ViewModel or encoder,
-the state is `Unavailable`. If encoding fails, `Unavailable.error` holds the exception. Both variants
-include `shape` when the spec describes the state. Without a ViewModel the intent list is empty.
+the state is `Unavailable`. If reading or encoding the state fails, `Unavailable.error` holds the exception. Both variants
+include `shape` when the spec describes the state. Without a view model, the intent list is empty.
 
 ```kotlin
 val driver = koin.get<KoreDriver>()
@@ -59,17 +61,19 @@ has changed. Dispatch has two outcomes.
 | `Rejected` | `forbidden`, `unknown_intent`, `decoding`, `validation`, `stale`, `unavailable`, `timeout_not_started` | Safe to retry after correcting the cause. |
 | `Handled` | `timeout_running`, `execution`, `stale`, `unavailable` | Check the app before retrying. The action may still run. |
 
-Tool argument and host checks can also reject a request with `invalid_arguments` or `unknown_host`
-before dispatch. Tool JSON omits the branch. If the screen instance changed (`stale`) or dispatch
-became unavailable (`unavailable`), check the app before retrying.
-Only the outer dispatch deadline can produce a timeout code. If a handler throws a timeout or
-a rejection-only error, the driver reports `execution` and keeps the original cause in Kotlin.
-Tool JSON preserves the primary error and visible captures even if reading or encoding state fails.
+A tool can reject the arguments (`invalid_arguments`) or host (`unknown_host`) before dispatch.
+Tool JSON doesn’t distinguish `Rejected` from `Handled`. For `stale` or `unavailable`, check the app
+before retrying because either outcome can carry these codes.
+
+Only the dispatch deadline can produce a timeout code. If a handler throws a timeout or an error
+reserved for rejected requests, the driver reports `execution` and retains the cause in Kotlin.
+Even if reading or encoding state fails, tool JSON preserves the primary error and any visible
+effects and navigation commands.
 
 `KoreDriverError` carries a `KoreDriverErrorCode`, a message and the cause when available.
 `code.wire` identifies the error in tool JSON.
 
-The timeout includes time spent waiting in the intent queue and the router.
+The default `dispatch` timeout is five seconds, including time in the intent queue and the router.
 
 - `timeout_not_started` means the deadline expired before the queue started the turn. You can safely retry.
 - `timeout_running` means the queue started the turn, possibly before binding or decoding finished.
@@ -77,9 +81,11 @@ The timeout includes time spent waiting in the intent queue and the router.
 - A navigation command with an unknown outcome appears as `timed_out`. It keeps its place in
   the router. Its JSON contains only the `status` field.
 
-`navigate` and `back` go through the guards. In Kotlin, their result includes the outcome in `outcome`
-when the destination is visible. `spec()` returns the filtered app contract. `history()` returns a
-`Flow<List<KoreNavigationEvent>>`. It checks the policy when collection starts and on every router
+`navigate` and `back` run the navigation guards. For visible destinations, read `outcome` on the
+Kotlin result. `spec()` returns the filtered app contract.
+
+`history()` returns a `Flow<List<KoreNavigationEvent>>` of visible events from the last 50 completed
+navigations in the scope. The driver checks the policy when collection starts and on each router
 emission. It emits only changes to the visible list. Use `driver.history().first()` for a snapshot.
 
 ## Find a route
@@ -92,7 +98,7 @@ An unknown or ambiguous host name returns `unknown_host`.
   `inputSchema`. Navigation validates arguments and runs guards.
 - `path` is the shortest intent path from the active screen, even when direct access is available.
   It is `[]` at the destination. Otherwise, it is `null` if the active screen is missing, hidden or lacks
-  a live ViewModel, or if there is no path.
+  a live ViewModel, or if the driver finds no sequence of intents that reaches the destination.
   Ties follow intent order in the spec, then the order of `navigatesTo`.
 - Each step identifies the host where you must dispatch the intent. For example, in
   `{"host":"app.Panel","screen":"home","intent":"open","to":"note"}`, `screen` is the route serial name.
@@ -128,15 +134,20 @@ Failures include `error.code` and `error.message`.
 | `kore_spec` | `{}` |
 
 In tool calls, `json` is the arguments object. Copy the `host` string from `kore_screen`.
-The key uses its fully qualified name or the name KSP generates for its graph.
-You can also declare a unique `serialName` on the key.
-Both `kore_screen` and `kore_history` omit entries for unnamed hosts.
+The driver looks for an explicit `serialName` on the host key first, then a qualified host name
+from the graph KSP generates. As a last resort it uses the key’s fully qualified class name, which
+is unavailable on JS and Wasm. Give each host a unique name. Both `kore_screen` and `kore_history`
+omit entries for unnamed hosts.
+
 For `kore_dispatch`, take the required `screen` value and choose the `type` from the intents
 that `kore_screen` returns for that host. The tool schema stays the same when the screen changes
 and the active host validates the intent.
 
 Each entry in `Handled.effects` is a `KoreDriverEffect` with the original effect and its `content`.
-Annotate the effect root and its variants with `@Serializable` to publish their fields, including defaults.
+To expose effect fields, including defaults, annotate your `UiEffect` hierarchy with
+`@Serializable`, including the sealed root and all concrete variants. Use final classes or objects
+for the variants. All types must be accessible to the generated module and have no type parameters.
+
 In `kore_dispatch`, every effect has a `type` and only `Encoded` includes `content`. A `data object` encodes
 as `{}`. Without an encoder (`NoEncoder`), on encoding failure (`Failed`) or for an excluded destination
 (`Excluded`), the tool publishes only the type. The failure stays in `Failed.error` and leaves the dispatch
@@ -151,9 +162,10 @@ If the description is missing, the line contains only the serial name.
 Register a `KoreDriverPolicy` in Koin to evaluate permissions on each query and execution.
 Without that registration, the policy allows all operations the annotations expose.
 
-The driver checks the policy on each read. Changes during a call, for example by an app getter
-or encoder, take effect on the next call. The current call can return data already read and
-approved. `dispatch` rechecks permission immediately before running the handler.
+The driver checks the policy on each read. A getter or encoder can change the policy during a call.
+The next call reflects the change. Checks later in the current call can also see it, but the driver
+may still return data it has already read and approved. `dispatch` checks permission again just before
+running the handler.
 
 ```kotlin
 startKore {
@@ -165,10 +177,11 @@ startKore {
 }
 ```
 
-The example restricts opening routes directly. Exclusions limit what the driver sees and requests.
-An excluded screen hides its route, arguments, state and intents. The driver rejects direct navigation
-to it and requests to dispatch its intents. An allowed action, a guard redirect or Back can reach that
-screen if the app chooses. `kore_screen` shows that host as `{"host": …, "excluded": true}`.
-Dispatch preserves the outcome of each command and omits the excluded route and state, but keeps
-the effect types and the action error. `navigate` and `back` report `excluded` when the final destination
-is excluded. Access to the spec and history has separate permissions.
+This policy blocks all direct navigation through the driver. An excluded screen hides its route,
+arguments, state and intents. The driver rejects direct navigation to that screen and attempts to
+dispatch its intents. An allowed action, a guard redirect or Back can still take the app there.
+
+For a named host, `kore_screen` returns `{"host": …, "excluded": true}`. Dispatch preserves each
+command’s status, effect types and any action error, but hides the excluded route and state.
+`kore_navigate` and `kore_back` return `excluded: true` for an excluded final destination.
+In Kotlin, `excluded` is `true` and `outcome` is `null` in this case. The spec and history have separate permissions.

@@ -3,23 +3,26 @@ title: Coordinación
 description: Configura las colas que ordenan las llamadas a un repositorio.
 ---
 
-Las funciones `suspend` de la interfaz de un `@Repository`, incluidas las heredadas, corren en cola.
-Las funciones sin `suspend` y las que devuelven `Flow` o un subtipo pasan directo. Cada llamada
-espera su turno por clave y obtiene su propio resultado. La espera es cancelable y el turno se
-libera al terminar, incluso si la operación lanza una excepción.
+Por defecto, Kore pone en cola las llamadas a las funciones `suspend` que la interfaz del repositorio
+declara o hereda. Las funciones sin `suspend` y las que devuelven `Flow` o un subtipo se ejecutan
+sin pasar por la cola.
+
+Las llamadas con la misma clave se ejecutan una por una. Cada llamada obtiene su propio resultado
+y puedes cancelarla mientras espera. Cuando termina, deja el turno libre aunque lance una excepción.
 
 La clave por defecto incluye el nombre calificado de la interfaz, el nombre de la función,
 los tipos de sus parámetros y los límites de sus parámetros genéricos. Las sobrecargas
-tienen claves distintas. Aplica las anotaciones de cola en la implementación:
+tienen claves distintas. Coloca las anotaciones de cola en la implementación con `@Repository`.
 
-- `@Concurrent` hace que una función encolable pase directo. En la clase, se aplica a todas las
-  funciones. En una función que ya pasa directo por su firma o por la anotación de clase,
-  el procesador emite un error.
+- `@Concurrent` permite que la función se ejecute sin pasar por la cola. Si anotas la clase, la regla
+  se aplica a todas sus funciones. El procesador indica un error si anotas una función que ya evita
+  la cola por su firma o por la anotación de la clase.
 - `@QueueKey` añade a la clave el valor del parámetro. Por ejemplo, dos llamadas para la misma
   nota esperan su turno mientras las de notas distintas pueden avanzar en paralelo.
-- `@SharedQueue(marker = Marker::class)` comparte la base de la clave entre funciones que usan ese marcador,
-  incluso en repositorios distintos. En una compilación, deben declarar la misma cantidad y
-  tipos de parámetros `@QueueKey` en el mismo orden, o prescindir de ellos todas.
+- `@SharedQueue(marker = Marker::class)` permite que varias funciones compartan la clave base,
+  aunque pertenezcan a repositorios distintos. En una misma compilación, todas las que usen el mismo
+  marcador deben declarar los mismos tipos de parámetros `@QueueKey`, en el mismo orden y cantidad,
+  o todas deben omitirlos.
 
 `@QueueKey` y `@SharedQueue` solo se admiten en funciones en cola.
 
@@ -49,15 +52,16 @@ class NotesRepositoryImpl(
 }
 ```
 
-Los valores de `@QueueKey` admiten primitivos, `String`, enums, clases `data` y `value`, y
-`data object`, también anulables. Conserva su igualdad y su hash durante la espera y la ejecución.
+Puedes usar `@QueueKey` con tipos primitivos, `String`, enumeraciones, clases `data` y `value`,
+y `data object`. Todos admiten variantes anulables. Asegúrate de que los resultados de `equals()`
+y `hashCode()` se mantengan estables mientras la llamada espera y se ejecuta.
 
 ## Envoltorio generado
 
 Kore genera `internal class NotesRepositoryQueued` junto a la implementación. El envoltorio
 implementa la interfaz por delegación y sobrescribe las funciones en cola. Koin lo crea como
-`factory<NotesRepository>` y las instancias comparten las colas de `koreSyncModule`. Si todas
-las funciones pasan directo, la fábrica crea la implementación directamente.
+`factory<NotesRepository>` y las instancias comparten las colas de `koreSyncModule`. Si ninguna
+función necesita una cola, la fábrica crea la implementación sin envolverla.
 
 ```kotlin
 factory<NotesRepository> {
@@ -68,8 +72,12 @@ factory<NotesRepository> {
 }
 ```
 
-Una llamada sobre `this` en la implementación evita el envoltorio. Una función que mantiene
-abierta una conexión o un sondeo ocupa el turno hasta terminar. Una llamada que vuelve al
-envoltorio con la misma clave y espera su resultado bloquea la cola, que es no reentrante.
-Usa `@Concurrent` en la operación que debe pasar directo. Las extensiones miembro, las funciones
-con parámetros de contexto y las firmas con tipos `T & Any` también requieren `@Concurrent`.
+Si llamas a un método de `this` dentro de la implementación, la llamada no pasa por el envoltorio.
+Una conexión o un sondeo de larga duración retiene el turno hasta que termina. La cola no es
+reentrante. Si una función en cola vuelve a llamar al envoltorio con la misma clave y espera el
+resultado, ambas llamadas quedan bloqueadas. Anota con `@Concurrent` la operación que deba ejecutarse
+sin pasar por la cola.
+
+Kore no puede generar un envoltorio para extensiones miembro, funciones con parámetros de contexto
+ni firmas con tipos `T & Any`. Usa `@Concurrent` en esas funciones solo si por su firma tendrían que
+pasar por la cola.

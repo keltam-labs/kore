@@ -21,11 +21,11 @@
 			"message": "[Kore] The koreNameArguments migration requires Kotlin 2.5.x. Current version: <version>.",
 			"en": {
 				"group": "Kotlin style",
-				"correction": "Run the migration with Kotlin 2.5.x."
+				"correction": "Run `koreNameArguments` with Kotlin 2.5.x."
 			},
 			"es": {
 				"group": "Estilo de Kotlin",
-				"correction": "Ejecuta la migración con Kotlin 2.5.x."
+				"correction": "Ejecuta `koreNameArguments` con Kotlin 2.5.x."
 			}
 		},
 		{
@@ -41,7 +41,7 @@
 			"es": {
 				"group": "Estilo de Kotlin",
 				"correction": "Usa Kotlin 2.5.x para activar E3 o silencia el aviso con `kore { namedArguments = false }`.",
-				"context": "Una vez por build si un módulo solicita E3 con otra versión de Kotlin, incluido el integrado de AGP."
+				"context": "Una vez por compilación si algún módulo tiene E3 activo con una versión incompatible de Kotlin, incluida la que integra AGP."
 			}
 		},
 		{
@@ -57,7 +57,7 @@
 			"es": {
 				"group": "Mocks",
 				"correction": "Usa Kotlin 2.5.x o desactiva los mocks con `kore { mocks = false }`.",
-				"context": "Una vez por build si se solicitan mocks con otra versión de Kotlin."
+				"context": "Una vez por compilación si algún módulo tiene los mocks activos con una versión incompatible de Kotlin."
 			}
 		},
 		{
@@ -71,7 +71,7 @@
 			},
 			"es": {
 				"group": "Opciones y descubrimiento",
-				"correction": "Declarar la entrada en la app."
+				"correction": "Declara el punto de entrada en la app."
 			}
 		},
 		{
@@ -85,7 +85,7 @@
 			},
 			"es": {
 				"group": "Opciones y descubrimiento",
-				"correction": "Reservar `@KoreModule` para una feature."
+				"correction": "Reserva `@KoreModule` para una feature."
 			}
 		},
 		{
@@ -99,7 +99,7 @@
 			},
 			"es": {
 				"group": "Opciones y descubrimiento",
-				"correction": "Usar uno de esos valores."
+				"correction": "Usa `true` o `false`."
 			}
 		},
 		{
@@ -113,7 +113,7 @@
 			},
 			"es": {
 				"group": "Opciones y descubrimiento",
-				"correction": "Usar uno de esos valores."
+				"correction": "Usa `true` o `false`."
 			}
 		},
 		{
@@ -127,7 +127,7 @@
 			},
 			"es": {
 				"group": "Opciones y descubrimiento",
-				"correction": "Configurar `packageName` en el plugin o pasar `kore.package` a KSP."
+				"correction": "Configura `packageName` en el complemento o pasa `kore.package` a KSP."
 			}
 		},
 		{
@@ -137,11 +137,11 @@
 			"message": "[Kore] This Gradle module uses Kore but has no entry point. Pass kore.moduleId (the com.keltam.kore plugin does this) or declare @KoreModule",
 			"en": {
 				"group": "Options and discovery",
-				"correction": "Apply the plugin or pass the id to KSP."
+				"correction": "Apply the Kore plugin or pass `kore.moduleId` to KSP."
 			},
 			"es": {
 				"group": "Opciones y descubrimiento",
-				"correction": "Aplicar el plugin o pasar el id a KSP."
+				"correction": "Aplica el complemento de Kore o pasa `kore.moduleId` a KSP."
 			}
 		},
 		{
@@ -151,11 +151,11 @@
 			"message": "[Kore] kore.moduleId cannot be empty",
 			"en": {
 				"group": "Options and discovery",
-				"correction": "Pass a unique id with at least one non-whitespace character."
+				"correction": "Use a unique ID with at least one non-whitespace character."
 			},
 			"es": {
 				"group": "Opciones y descubrimiento",
-				"correction": "Pasar un id único con algún carácter distinto de un espacio en blanco."
+				"correction": "Usa un ID único que no esté vacío ni contenga solo espacios en blanco."
 			}
 		},
 		{
@@ -165,11 +165,11 @@
 			"message": "[Kore] Multiple hints have the same id '`<id>`': `<classes>`",
 			"en": {
 				"group": "Options and discovery",
-				"correction": "Give each dependency a unique id."
+				"correction": "Give each dependency a unique ID."
 			},
 			"es": {
 				"group": "Opciones y descubrimiento",
-				"correction": "Corregir ids repetidos entre dependencias."
+				"correction": "Asigna un ID distinto a cada dependencia."
 			}
 		},
 		{
@@ -183,7 +183,7 @@
 			},
 			"es": {
 				"group": "Opciones y descubrimiento",
-				"correction": "Resolver la colisión entre clases generadas de las dependencias."
+				"correction": "Resuelve la colisión entre clases generadas de las dependencias."
 			}
 		},
 		{
@@ -193,11 +193,11 @@
 			"message": "[Kore] kore.moduleId '`<id>`' conflicts with the hint for '`<other id>`' (`<class>`)",
 			"en": {
 				"group": "Options and discovery",
-				"correction": "Check for duplicate ids or generated classes and whether a dependency already includes this id."
+				"correction": "Check for duplicate IDs or generated class names. A dependency may already include this ID."
 			},
 			"es": {
 				"group": "Opciones y descubrimiento",
-				"correction": "Comprobar si el id o la clase generada se repiten, o si una dependencia ya incluye ese id."
+				"correction": "Comprueba si se repite el ID o la clase generada y si alguna dependencia ya incluye ese ID."
 			}
 		},
 		{
@@ -207,11 +207,11 @@
 			"message": "[Kore] kore.exclude lists `<id>`, but its hint was not found",
 			"en": {
 				"group": "Options and discovery",
-				"correction": "Correct the id or check which dependencies are visible."
+				"correction": "Check the ID and make sure KSP can see the dependency."
 			},
 			"es": {
 				"group": "Opciones y descubrimiento",
-				"correction": "Corregir el id o revisar qué dependencias son visibles."
+				"correction": "Corrige el ID o revisa qué dependencias puede ver KSP."
 			}
 		},
 		{
@@ -221,11 +221,11 @@
 			"message": "[Kore] kore.exclude cannot remove `<id>` while `<ids>` remain included: each of these hints includes `<id>`",
 			"en": {
 				"group": "Options and discovery",
-				"correction": "Also exclude the hints that include it or recompile them without that inclusion."
+				"correction": "Exclude the modules whose hints include that ID, or recompile them without that dependency."
 			},
 			"es": {
 				"group": "Opciones y descubrimiento",
-				"correction": "Excluir también las pistas que lo incluyen o recompilarlas sin esa inclusión."
+				"correction": "Excluye también los módulos cuyas pistas incluyen ese ID o vuelve a compilarlos sin esa dependencia."
 			}
 		},
 		{
@@ -239,7 +239,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Agregar `@Composable` a la función."
+				"correction": "Agrega `@Composable` a la función."
 			}
 		},
 		{
@@ -253,7 +253,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Declarar la función fuera de clases y objetos."
+				"correction": "Declara la función fuera de clases y objetos."
 			}
 		},
 		{
@@ -267,7 +267,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Hacer pública la función para que otros módulos puedan llamarla."
+				"correction": "Haz pública la función para que otros módulos puedan llamarla."
 			}
 		},
 		{
@@ -281,7 +281,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Quitar el receptor de extensión."
+				"correction": "Quita el receptor de extensión."
 			}
 		},
 		{
@@ -295,7 +295,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Quitar los parámetros de tipo del tema."
+				"correction": "Quita los parámetros de tipo del tema."
 			}
 		},
 		{
@@ -309,7 +309,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Quitar los parámetros de contexto del tema."
+				"correction": "Quita los parámetros de contexto del tema."
 			}
 		},
 		{
@@ -323,7 +323,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Darle al tema un nombre único en el paquete, aunque las otras funciones no tengan `@KoreTheme`."
+				"correction": "Usa un nombre único para el tema dentro del paquete, aunque las demás funciones no tengan `@KoreTheme`."
 			}
 		},
 		{
@@ -337,7 +337,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Terminar la firma con `content: @Composable () -> Unit`."
+				"correction": "Termina la firma con `content: @Composable () -> Unit`."
 			}
 		},
 		{
@@ -351,7 +351,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Dar un valor por defecto a cada parámetro anterior a `content`."
+				"correction": "Da un valor por defecto a cada parámetro anterior a `content`."
 			}
 		},
 		{
@@ -365,7 +365,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Conservar la anotación solo en el tema de la app."
+				"correction": "Conserva la anotación solo en el tema de la app."
 			}
 		},
 		{
@@ -379,7 +379,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Leer `colors` del tema de marca."
+				"correction": "Lee `colors` del tema de marca."
 			}
 		},
 		{
@@ -393,7 +393,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Leer `typography` del tema de marca."
+				"correction": "Lee `typography` del tema de marca."
 			}
 		},
 		{
@@ -407,7 +407,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Leer `shapes` del tema de marca."
+				"correction": "Lee `shapes` del tema de marca."
 			}
 		},
 		{
@@ -421,7 +421,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Elegir un color semántico del tema."
+				"correction": "Elige un color semántico del tema."
 			}
 		},
 		{
@@ -435,7 +435,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Elegir un color semántico del tema."
+				"correction": "Elige un color semántico del tema."
 			}
 		},
 		{
@@ -449,7 +449,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Consultar el modo efectivo del tema."
+				"correction": "Consulta `<Prefix>Theme.isDark` para saber si el tema usa el modo oscuro."
 			}
 		},
 		{
@@ -463,7 +463,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Elegir un rol tipográfico de la marca."
+				"correction": "Elige un rol tipográfico de la marca."
 			}
 		},
 		{
@@ -477,7 +477,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Elegir una forma con nombre para la pieza."
+				"correction": "Elige una forma del tema para el componente."
 			}
 		},
 		{
@@ -491,7 +491,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Mover la transparencia a un valor de `Alpha`."
+				"correction": "Define la opacidad con un valor de `Alpha` que tenga nombre."
 			}
 		},
 		{
@@ -505,7 +505,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Añadir el motivo a la excepción."
+				"correction": "Agrega el motivo a la excepción."
 			}
 		},
 		{
@@ -519,7 +519,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Añadir `@Immutable` a la clase."
+				"correction": "Agrega `@Immutable` a la clase."
 			}
 		},
 		{
@@ -533,7 +533,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Declarar la fábrica con su tipo de retorno exacto."
+				"correction": "Declara la fábrica con su tipo de retorno exacto."
 			}
 		},
 		{
@@ -547,7 +547,7 @@
 			},
 			"es": {
 				"group": "Design system",
-				"correction": "Usar la clase de colores del componente."
+				"correction": "Usa la clase de colores del componente."
 			}
 		},
 		{
@@ -557,11 +557,11 @@
 			"message": "[Kore] @KoreModel must annotate a class",
 			"en": {
 				"group": "ViewModels",
-				"correction": "Annotate the ViewModel class."
+				"correction": "Annotate the view model class."
 			},
 			"es": {
 				"group": "ViewModels",
-				"correction": "Ponerla sobre la clase del ViewModel"
+				"correction": "Anota la clase del ViewModel con `@KoreModel`."
 			}
 		},
 		{
@@ -575,7 +575,7 @@
 			},
 			"es": {
 				"group": "ViewModels",
-				"correction": "No puede ser `abstract`, `sealed`, una interfaz ni un `object`"
+				"correction": "Usa una clase concreta. Kore no admite clases `abstract` o `sealed`, interfaces ni declaraciones `object`."
 			}
 		},
 		{
@@ -585,11 +585,11 @@
 			"message": "[Kore] @KoreModel `<X>` cannot be generic or inner because Koin calls its constructor",
 			"en": {
 				"group": "ViewModels",
-				"correction": "Remove the type parameters or move the class to the top level."
+				"correction": "Remove the type parameters or move the inner class to the top level and drop `inner`."
 			},
 			"es": {
 				"group": "ViewModels",
-				"correction": "Sacarle los parámetros de tipo, o moverla al primer nivel"
+				"correction": "Quita los parámetros de tipo o mueve la clase `inner` al nivel superior del archivo y quita `inner`."
 			}
 		},
 		{
@@ -599,11 +599,11 @@
 			"message": "[Kore] @KoreModel `<X>` must be public or internal because the generated Koin module instantiates it",
 			"en": {
 				"group": "ViewModels",
-				"correction": "Make the ViewModel and all enclosing declarations public or `internal`."
+				"correction": "Make the view model and all enclosing declarations public or `internal`."
 			},
 			"es": {
 				"group": "ViewModels",
-				"correction": "Hacer públicos o `internal` el ViewModel y todos sus contenedores."
+				"correction": "Declara el ViewModel y los tipos que lo contienen como públicos o `internal`."
 			}
 		},
 		{
@@ -617,7 +617,7 @@
 			},
 			"es": {
 				"group": "ViewModels",
-				"correction": "Renombrar una clase o cambiarla de paquete para distinguir los nombres concatenados."
+				"correction": "Cambia el nombre o el paquete de una de las clases para que los nombres concatenados sean distintos."
 			}
 		},
 		{
@@ -631,7 +631,7 @@
 			},
 			"es": {
 				"group": "ViewModels",
-				"correction": "Dejar solo `@KoreModel`"
+				"correction": "Deja solo `@KoreModel`."
 			}
 		},
 		{
@@ -645,7 +645,7 @@
 			},
 			"es": {
 				"group": "ViewModels",
-				"correction": "Extender `KoreViewModel<S, I, E>`"
+				"correction": "Extiende `KoreViewModel<S, I, E>`."
 			}
 		},
 		{
@@ -659,7 +659,7 @@
 			},
 			"es": {
 				"group": "ViewModels",
-				"correction": "El tipo `I` no resuelve: suele ser un import que falta"
+				"correction": "Revisa los imports del tipo `I`. Si falta alguno, KSP puede tener problemas para resolverlo."
 			}
 		},
 		{
@@ -673,7 +673,7 @@
 			},
 			"es": {
 				"group": "ViewModels",
-				"correction": "Declararlo `sealed interface` (o `sealed class`)"
+				"correction": "Declara el tipo de intent como `sealed interface` o `sealed class`."
 			}
 		},
 		{
@@ -687,7 +687,7 @@
 			},
 			"es": {
 				"group": "ViewModels",
-				"correction": "Declarar uno"
+				"correction": "Declara un constructor primario."
 			}
 		},
 		{
@@ -697,11 +697,11 @@
 			"message": "[Kore] The constructor of @KoreModel `<X>` must be public or internal because the generated Koin module calls it",
 			"en": {
 				"group": "ViewModels",
-				"correction": "Remove `private` from the constructor."
+				"correction": "Make the constructor public or `internal`."
 			},
 			"es": {
 				"group": "ViewModels",
-				"correction": "Quitar `private` del constructor"
+				"correction": "Declara el constructor como público o `internal`."
 			}
 		},
 		{
@@ -711,11 +711,11 @@
 			"message": "[Kore] @Action `<X>` is outside a class annotated with @KoreModel and would never be called",
 			"en": {
 				"group": "Actions",
-				"correction": "Move the action into the ViewModel or annotate the ViewModel with `@KoreModel`."
+				"correction": "Move the action into the view model or annotate the view model with `@KoreModel`."
 			},
 			"es": {
 				"group": "Acciones",
-				"correction": "Moverla al ViewModel, o anotarlo con `@KoreModel`"
+				"correction": "Mueve la acción al ViewModel o anota el ViewModel con `@KoreModel`."
 			}
 		},
 		{
@@ -729,7 +729,7 @@
 			},
 			"es": {
 				"group": "Acciones",
-				"correction": "Quitar el modificador"
+				"correction": "Quita el modificador de visibilidad para que la acción sea pública."
 			}
 		},
 		{
@@ -739,11 +739,11 @@
 			"message": "[Kore] @Action `<X>` does not support context parameters",
 			"en": {
 				"group": "Actions",
-				"correction": "Inject dependencies through the ViewModel constructor."
+				"correction": "Inject dependencies through the view model constructor."
 			},
 			"es": {
 				"group": "Acciones",
-				"correction": "Inyectar las dependencias en el constructor del ViewModel."
+				"correction": "Inyecta las dependencias en el constructor del ViewModel."
 			}
 		},
 		{
@@ -753,11 +753,11 @@
 			"message": "[Kore] @Action `<X>` cannot be an extension or generic",
 			"en": {
 				"group": "Actions",
-				"correction": "Use a regular member function."
+				"correction": "Declare a member function without an extension receiver or type parameters."
 			},
 			"es": {
 				"group": "Acciones",
-				"correction": "Hacerla una función miembro común"
+				"correction": "Declara la acción como función miembro sin receptor de extensión ni parámetros de tipo."
 			}
 		},
 		{
@@ -771,7 +771,7 @@
 			},
 			"es": {
 				"group": "Acciones",
-				"correction": "`@Action(Intent::class)`"
+				"correction": "Indica qué intent maneja la acción con `@Action(Intent::class)`."
 			}
 		},
 		{
@@ -781,11 +781,11 @@
 			"message": "[Kore] `<I>` in @Action `<X>` is not an intent of `<Root>`",
 			"en": {
 				"group": "Actions",
-				"correction": "Specify intents from the ViewModel's sealed hierarchy."
+				"correction": "Specify intents from the view model's sealed hierarchy."
 			},
 			"es": {
 				"group": "Acciones",
-				"correction": "Nombrar intents del sealed del ViewModel"
+				"correction": "Usa intents de la jerarquía sellada del ViewModel."
 			}
 		},
 		{
@@ -795,11 +795,11 @@
 			"message": "[Kore] The parameter of @Action `<X>` must be `<T>`",
 			"en": {
 				"group": "Actions",
-				"correction": "Use the intent type or a common supertype for multiple intents."
+				"correction": "Use a non-null intent type or a non-null common supertype for multiple intents."
 			},
 			"es": {
 				"group": "Acciones",
-				"correction": "El tipo del intent, o un supertipo común si atiende varios"
+				"correction": "Usa el tipo del intent o un supertipo común si la acción maneja varios intents. El parámetro no puede admitir `null`."
 			}
 		},
 		{
@@ -813,7 +813,7 @@
 			},
 			"es": {
 				"group": "Acciones",
-				"correction": "Dejar una"
+				"correction": "Deja una sola acción para ese intent."
 			}
 		},
 		{
@@ -827,7 +827,7 @@
 			},
 			"es": {
 				"group": "Acciones",
-				"correction": "Agregarla, o cubrirlo con la `@Action` de un sealed que lo contenga"
+				"correction": "Agrega una acción para el intent o usa una `@Action` que maneje el tipo sellado que lo contiene."
 			}
 		},
 		{
@@ -841,7 +841,7 @@
 			},
 			"es": {
 				"group": "Acciones",
-				"correction": "Quitar una de las dos"
+				"correction": "Quita una de las dos acciones."
 			}
 		},
 		{
@@ -855,7 +855,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Agregar `@Composable` a la función que registra el destino."
+				"correction": "Agrega `@Composable` a la función que registra el destino."
 			}
 		},
 		{
@@ -869,7 +869,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Obtener el contexto dentro del composable."
+				"correction": "Obtén el contexto dentro del composable."
 			}
 		},
 		{
@@ -879,11 +879,11 @@
 			"message": "[Kore] @KoreScreen requires an accessible top-level composable without a receiver or type parameters",
 			"en": {
 				"group": "Navigation",
-				"correction": "Declare a public or internal top-level function without a receiver or type parameters."
+				"correction": "Declare a public or `internal` top-level function without a receiver or type parameters."
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Declarar una función de nivel superior pública o internal, sin receptor ni genéricos."
+				"correction": "Declara una función de nivel superior pública o `internal`, sin receptor ni parámetros de tipo."
 			}
 		},
 		{
@@ -897,7 +897,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Darle a la pantalla un nombre único en el paquete y conservar el sufijo `Screen`."
+				"correction": "Dale a la pantalla un nombre único en el paquete y conserva el sufijo `Screen`."
 			}
 		},
 		{
@@ -911,7 +911,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Usar, por ejemplo, `NotesScreen` para cualquier tipo de destino."
+				"correction": "Usa, por ejemplo, `NotesScreen` para cualquier tipo de destino."
 			}
 		},
 		{
@@ -925,7 +925,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Quitar el parámetro y usar `Stateful<XViewModel> { … }`."
+				"correction": "Quita el parámetro y usa `Stateful<XViewModel> { … }`."
 			}
 		},
 		{
@@ -939,7 +939,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Declarar `<X>ViewModel` en el paquete de `<X>Screen`."
+				"correction": "Declara `<X>ViewModel` en el paquete de `<X>Screen`."
 			}
 		},
 		{
@@ -949,11 +949,11 @@
 			"message": "[Kore] ViewModel `<VM>` must be accessible from the generated registry",
 			"en": {
 				"group": "Navigation",
-				"correction": "Use a public or internal class in the module."
+				"correction": "Use a public class or an `internal` class in the same module."
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Usar una clase pública o interna del módulo."
+				"correction": "Usa una clase pública o una clase `internal` del mismo módulo."
 			}
 		},
 		{
@@ -967,7 +967,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Declarar una subclase concreta sin parámetros de tipo."
+				"correction": "Declara una subclase concreta sin parámetros de tipo."
 			}
 		},
 		{
@@ -977,11 +977,11 @@
 			"message": "[Kore] Missing @KoreModel on `<VM>`",
 			"en": {
 				"group": "Navigation",
-				"correction": "Annotate the ViewModel with `@KoreModel`."
+				"correction": "Annotate the view model with `@KoreModel`."
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Anotar el ViewModel con `@KoreModel`."
+				"correction": "Anota el ViewModel con `@KoreModel`."
 			}
 		},
 		{
@@ -995,7 +995,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Agregar un valor por defecto al parámetro."
+				"correction": "Agrega un valor por defecto al parámetro."
 			}
 		},
 		{
@@ -1009,7 +1009,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Declarar un tipo que el registro pueda referenciar."
+				"correction": "Declara un tipo que el registro pueda referenciar."
 			}
 		},
 		{
@@ -1019,11 +1019,11 @@
 			"message": "[Kore] @KoreScreen route `<R>` must be @Serializable",
 			"en": {
 				"group": "Navigation",
-				"correction": "Annotate the route and enable Kotlin serialization."
+				"correction": "Annotate the route with `@Serializable` and enable Kotlin serialization."
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Anotar la ruta y activar la serialización de Kotlin."
+				"correction": "Anota la ruta con `@Serializable` y activa la serialización de Kotlin."
 			}
 		},
 		{
@@ -1037,7 +1037,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Usar una clase concreta sin parámetros de tipo ni modificador `inner`, o un objeto."
+				"correction": "Usa una clase concreta sin parámetros de tipo ni modificador `inner`, o un objeto."
 			}
 		},
 		{
@@ -1051,7 +1051,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Declarar un objeto que extienda `KoreGraph`."
+				"correction": "Declara un objeto que extienda `KoreGraph`."
 			}
 		},
 		{
@@ -1065,7 +1065,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Declarar el patrón sugerido, adaptarlo o excluir la pantalla con `KoreScreen.NO_LINK`."
+				"correction": "Usa el patrón sugerido, adáptalo o excluye la pantalla con `KoreScreen.NO_LINK`."
 			}
 		},
 		{
@@ -1079,7 +1079,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Usar segmentos literales o `{campo}` separados por `/`, sin esquema, host, query ni barra inicial y sin repetir campos."
+				"correction": "Separa los segmentos literales o los marcadores `{campo}` con `/`. Omite el esquema, el host, los parámetros de consulta y la barra inicial. No repitas campos."
 			}
 		},
 		{
@@ -1093,7 +1093,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Usar el nombre serial de un campo de la ruta."
+				"correction": "Usa el nombre serial de un campo de la ruta."
 			}
 		},
 		{
@@ -1107,7 +1107,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Usar un nombre serial que se pueda escribir como `{campo}` en el camino."
+				"correction": "Elige un nombre serial que puedas usar como `{campo}` en la ruta."
 			}
 		},
 		{
@@ -1117,11 +1117,11 @@
 			"message": "[Kore] Missing required fields in the deepLink path: <fields>. Use deepLink = \"<pattern>\"",
 			"en": {
 				"group": "Navigation",
-				"correction": "Add each field without a default to the path as `{field}`. Fields with defaults can go in the query."
+				"correction": "Include each required field in the path as `{field}`. This includes fields marked `@Required` even if they have defaults. Optional fields can go in the query."
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Agregar cada campo sin valor por defecto al camino como `{campo}`. La query admite los campos con valor por defecto."
+				"correction": "Incluye cada campo obligatorio en la ruta como `{campo}`, también los que llevan `@Required` aunque tengan valor por defecto. Los campos opcionales pueden ir como parámetros de consulta."
 			}
 		},
 		{
@@ -1135,7 +1135,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Aplicar la transición a una pantalla."
+				"correction": "Aplica la transición a una pantalla."
 			}
 		},
 		{
@@ -1149,7 +1149,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Elegir una de las dos anotaciones."
+				"correction": "Elige una de las dos anotaciones."
 			}
 		},
 		{
@@ -1163,7 +1163,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Declarar un objeto accesible que implemente `KoreGuardKey`."
+				"correction": "Declara un objeto accesible que implemente `KoreGuardKey`."
 			}
 		},
 		{
@@ -1177,7 +1177,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Declarar esa clave una vez."
+				"correction": "Declara esa clave una vez."
 			}
 		},
 		{
@@ -1191,7 +1191,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Declarar una clave visible del tipo que requiere la anotación."
+				"correction": "Declara una clave visible del tipo que requiere la anotación."
 			}
 		},
 		{
@@ -1205,7 +1205,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Implementar `Guard` en una clase que Koin pueda construir."
+				"correction": "Implementa `Guard` en una clase que Koin pueda construir."
 			}
 		},
 		{
@@ -1219,7 +1219,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Obtener el contexto dentro del composable."
+				"correction": "Obtén el contexto dentro del composable."
 			}
 		},
 		{
@@ -1229,11 +1229,11 @@
 			"message": "[Kore] @KoreShell requires a top-level @Composable function with content: @Composable () -> Unit and defaults for all other parameters",
 			"en": {
 				"group": "Navigation",
-				"correction": "Adjust the shell composable's signature."
+				"correction": "Declare a top-level `@Composable` function with `content: @Composable () -> Unit` and defaults for all other parameters."
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Ajustar la firma del composable de la Shell."
+				"correction": "Declara una función `@Composable` de nivel superior con `content: @Composable () -> Unit` y valores por defecto para los demás parámetros."
 			}
 		},
 		{
@@ -1243,11 +1243,11 @@
 			"message": "[Kore] @KoreTransition requires an accessible object that implements NavTransition",
 			"en": {
 				"group": "Navigation",
-				"correction": "Declare the implementation as a visible object."
+				"correction": "Declare a visible object that implements `NavTransition`."
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Declarar la implementación como objeto visible."
+				"correction": "Declara un objeto visible que implemente `NavTransition`."
 			}
 		},
 		{
@@ -1261,7 +1261,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Conservar una implementación por clave y reservar las claves incorporadas."
+				"correction": "Conserva una implementación por clave y reserva las claves incorporadas."
 			}
 		},
 		{
@@ -1275,7 +1275,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Registrar su implementación e incluir el módulo en la app."
+				"correction": "Registra su implementación e incluye el módulo en la app."
 			}
 		},
 		{
@@ -1289,7 +1289,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Conservar un destino por clase de ruta."
+				"correction": "Conserva un destino por clase de ruta."
 			}
 		},
 		{
@@ -1303,7 +1303,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Asignar nombres seriales distintos con `@SerialName`."
+				"correction": "Asigna nombres seriales distintos con `@SerialName`."
 			}
 		},
 		{
@@ -1317,7 +1317,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Declarar un único parámetro `Navigator`."
+				"correction": "Declara un único parámetro `Navigator`."
 			}
 		},
 		{
@@ -1331,7 +1331,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Declarar `Navigator` sin `?`."
+				"correction": "Declara `Navigator` sin `?`."
 			}
 		},
 		{
@@ -1345,7 +1345,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Quitar `vararg`."
+				"correction": "Quita `vararg`."
 			}
 		},
 		{
@@ -1355,11 +1355,11 @@
 			"message": "[Kore] The Navigator of @Action `<X>` must follow the intent",
 			"en": {
 				"group": "Navigation",
-				"correction": "Place it at the end of the signature."
+				"correction": "Put `Navigator` last, after the intent if present."
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Colocarlo al final de la firma."
+				"correction": "Coloca `Navigator` al final de la firma, después del intent si lo hay."
 			}
 		},
 		{
@@ -1369,11 +1369,11 @@
 			"message": "[Kore] @Action `<X>` takes the intent or no argument, with an optional trailing Navigator",
 			"en": {
 				"group": "Navigation",
-				"correction": "Adjust the action signature to match these parameters."
+				"correction": "Accept the intent or omit it. If the action needs a `Navigator`, put it last."
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Ajustar la firma de la acción a esos parámetros."
+				"correction": "Acepta el intent u omítelo. Si la acción necesita un `Navigator`, decláralo al final."
 			}
 		},
 		{
@@ -1387,7 +1387,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Hacer visible el tipo declarado en `navigatesTo` o `returnsResult`."
+				"correction": "Haz visible el tipo declarado en `navigatesTo` o `returnsResult`."
 			}
 		},
 		{
@@ -1401,7 +1401,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Anotar la clase de ruta con `@Serializable`."
+				"correction": "Anota la clase de ruta con `@Serializable`."
 			}
 		},
 		{
@@ -1415,7 +1415,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Agregar `kore-navigation` al módulo."
+				"correction": "Agrega `kore-navigation` al módulo."
 			}
 		},
 		{
@@ -1430,8 +1430,8 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Agregar `kore-navigation` al módulo para generar destinos.",
-				"context": "El módulo declara pantallas y carece del artefacto de navegación."
+				"correction": "Agrega `kore-navigation` al módulo para generar destinos.",
+				"context": "El módulo declara pantallas, pero no incluye `kore-navigation`."
 			}
 		},
 		{
@@ -1442,12 +1442,12 @@
 			"en": {
 				"group": "Navigation",
 				"correction": "Annotate the state with `@Serializable` if the driver needs its values.",
-				"context": "The module includes `kore-driver` and the exposed screen uses a state without a serializer."
+				"context": "The module includes `kore-driver` and the exposed screen uses a state without `@Serializable`."
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Anotar el estado con `@Serializable` si se necesitan sus valores en el driver.",
-				"context": "El módulo tiene `kore-driver` y la pantalla expuesta usa un estado sin serializer."
+				"correction": "Anota el estado con `@Serializable` si necesitas ver sus valores en el driver.",
+				"context": "El módulo incluye `kore-driver` y la pantalla expone un estado sin `@Serializable`."
 			}
 		},
 		{
@@ -1461,7 +1461,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Anotar el efecto y sus variantes con `@Serializable`.",
+				"correction": "Anota el efecto y sus variantes con `@Serializable`.",
 				"context": "El módulo incluye `kore-driver` y falta la anotación en la raíz o en una variante del efecto."
 			}
 		},
@@ -1471,12 +1471,12 @@
 			"message": "[Kore] UiEffect type `<type>` `<reason>`. The driver only publishes its type.",
 			"en": {
 				"group": "Navigation",
-				"correction": "Use non-generic final classes or objects that are public or internal to this module. Check their enclosing declarations too.",
+				"correction": "Use a sealed hierarchy with final leaves, a final class or an object. Remove type parameters from the root and leaves. Make the types and their enclosing declarations public or `internal` to the same module.",
 				"context": "The root or a leaf is generic, inaccessible or allows unsealed subclassing."
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Usar clases finales u objetos sin parámetros de tipo, públicos o internal del mismo módulo. Revisar también sus contenedores.",
+				"correction": "Usa una jerarquía sellada con hojas finales, una clase final o un objeto. Quita los parámetros de tipo de la raíz y las hojas. Tanto los tipos como sus contenedores deben ser públicos o `internal` del mismo módulo.",
 				"context": "La raíz o una hoja es genérica, inaccesible o permite subclases fuera de una jerarquía sellada."
 			}
 		},
@@ -1492,7 +1492,7 @@
 			},
 			"es": {
 				"group": "Intents serializables",
-				"correction": "Agregar `kotlinx-serialization-json` al módulo.",
+				"correction": "Agrega `kotlinx-serialization-json` al módulo.",
 				"context": "La raíz y las variantes concretas son serializables, pero falta la dependencia JSON."
 			}
 		},
@@ -1508,7 +1508,7 @@
 			},
 			"es": {
 				"group": "Intents serializables",
-				"correction": "Anotar la raíz sellada y todas las variantes concretas con `@Serializable`.",
+				"correction": "Anota la raíz sellada y todas las variantes concretas con `@Serializable`.",
 				"context": "Solo una parte de la jerarquía requerida está anotada."
 			}
 		},
@@ -1524,7 +1524,7 @@
 			},
 			"es": {
 				"group": "Intents serializables",
-				"correction": "Usar una jerarquía sellada serializable para validar las variantes.",
+				"correction": "Usa una jerarquía sellada serializable para validar las variantes.",
 				"context": "KSP ve una subclase con restricciones en el módulo."
 			}
 		},
@@ -1539,7 +1539,7 @@
 			},
 			"es": {
 				"group": "Restricciones de campos",
-				"correction": "Corregir el tipo o sus imports."
+				"correction": "Corrige el tipo o sus imports."
 			}
 		},
 		{
@@ -1553,7 +1553,7 @@
 			},
 			"es": {
 				"group": "Restricciones de campos",
-				"correction": "Usar `Byte`, `Short`, `Int` o `Long`."
+				"correction": "Usa `Byte`, `Short`, `Int` o `Long`."
 			}
 		},
 		{
@@ -1563,11 +1563,11 @@
 			"message": "[Kore] `<field>`: @Min must be less than or equal to @Max",
 			"en": {
 				"group": "Field constraints",
-				"correction": "Put the bounds in ascending order."
+				"correction": "Set the minimum to a value less than or equal to the maximum."
 			},
 			"es": {
 				"group": "Restricciones de campos",
-				"correction": "Ordenar los límites."
+				"correction": "Usa un mínimo menor o igual que el máximo."
 			}
 		},
 		{
@@ -1581,7 +1581,7 @@
 			},
 			"es": {
 				"group": "Restricciones de campos",
-				"correction": "Usar `Float` o `Double`."
+				"correction": "Usa `Float` o `Double`."
 			}
 		},
 		{
@@ -1595,7 +1595,7 @@
 			},
 			"es": {
 				"group": "Restricciones de campos",
-				"correction": "Usar un valor finito."
+				"correction": "Usa un valor finito."
 			}
 		},
 		{
@@ -1605,11 +1605,11 @@
 			"message": "[Kore] `<field>`: @DecimalMin must be less than or equal to @DecimalMax",
 			"en": {
 				"group": "Field constraints",
-				"correction": "Put the bounds in ascending order."
+				"correction": "Set the minimum to a value less than or equal to the maximum."
 			},
 			"es": {
 				"group": "Restricciones de campos",
-				"correction": "Ordenar los límites."
+				"correction": "Usa un mínimo menor o igual que el máximo."
 			}
 		},
 		{
@@ -1623,7 +1623,7 @@
 			},
 			"es": {
 				"group": "Restricciones de campos",
-				"correction": "Aplicar la anotación a un `String`."
+				"correction": "Aplica la anotación a un `String`."
 			}
 		},
 		{
@@ -1637,7 +1637,7 @@
 			},
 			"es": {
 				"group": "Restricciones de campos",
-				"correction": "Aplicar la anotación a una lista o un set."
+				"correction": "Aplica la anotación a una lista o a un conjunto."
 			}
 		},
 		{
@@ -1647,11 +1647,11 @@
 			"message": "[Kore] `<field>`: @`<Length or Size>` requires nonnegative bounds and min ≤ max",
 			"en": {
 				"group": "Field constraints",
-				"correction": "Use nonnegative bounds in ascending order."
+				"correction": "Use nonnegative bounds with `min ≤ max`."
 			},
 			"es": {
 				"group": "Restricciones de campos",
-				"correction": "Usar límites no negativos y ordenados."
+				"correction": "Usa límites no negativos y asegúrate de que `min ≤ max`."
 			}
 		},
 		{
@@ -1661,11 +1661,11 @@
 			"message": "[Kore] `<field>`: @Pattern requires @Length(max = …) on the same field, for example @Length(max = 100)",
 			"en": {
 				"group": "Field constraints",
-				"correction": "Add an explicit maximum."
+				"correction": "Add `@Length(max = …)` to the same field."
 			},
 			"es": {
 				"group": "Restricciones de campos",
-				"correction": "Agregar un máximo explícito."
+				"correction": "Agrega `@Length(max = …)` al mismo campo."
 			}
 		},
 		{
@@ -1679,7 +1679,7 @@
 			},
 			"es": {
 				"group": "Restricciones de campos",
-				"correction": "Corregir la sintaxis y usar el subconjunto admitido."
+				"correction": "Corrige la sintaxis y usa el subconjunto admitido."
 			}
 		},
 		{
@@ -1693,7 +1693,7 @@
 			},
 			"es": {
 				"group": "Restricciones de campos",
-				"correction": "Acotar la repetición externa o simplificar el grupo."
+				"correction": "Acota la repetición externa o simplifica el grupo."
 			}
 		},
 		{
@@ -1707,7 +1707,7 @@
 			},
 			"es": {
 				"group": "Clientes HTTP de Ktor",
-				"correction": "Anotar la función que crea el cliente"
+				"correction": "Anota la función que crea el cliente."
 			}
 		},
 		{
@@ -1721,7 +1721,7 @@
 			},
 			"es": {
 				"group": "Clientes HTTP de Ktor",
-				"correction": "Moverla fuera de la clase o del objeto"
+				"correction": "Mueve la función al nivel superior del archivo."
 			}
 		},
 		{
@@ -1731,11 +1731,11 @@
 			"message": "[Kore] @HttpClientInstance `<X>` must be public or internal because the generated Koin module calls it",
 			"en": {
 				"group": "Ktor HTTP clients",
-				"correction": "Make it public or internal."
+				"correction": "Make the function public or `internal`."
 			},
 			"es": {
 				"group": "Clientes HTTP de Ktor",
-				"correction": "Darle visibilidad pública o interna"
+				"correction": "Declara la función como pública o `internal`."
 			}
 		},
 		{
@@ -1749,7 +1749,7 @@
 			},
 			"es": {
 				"group": "Clientes HTTP de Ktor",
-				"correction": "Declarar las dependencias como parámetros ordinarios."
+				"correction": "Declara las dependencias como parámetros ordinarios."
 			}
 		},
 		{
@@ -1763,7 +1763,7 @@
 			},
 			"es": {
 				"group": "Clientes HTTP de Ktor",
-				"correction": "Quitar el receptor y los parámetros de tipo"
+				"correction": "Quita el receptor y los parámetros de tipo."
 			}
 		},
 		{
@@ -1777,7 +1777,7 @@
 			},
 			"es": {
 				"group": "Clientes HTTP de Ktor",
-				"correction": "Crear el cliente desde una función sin suspensión"
+				"correction": "Crea el cliente desde una función sin suspensión."
 			}
 		},
 		{
@@ -1787,11 +1787,11 @@
 			"message": "[Kore] @HttpClientInstance `<X>` must return HttpClient",
 			"en": {
 				"group": "Ktor HTTP clients",
-				"correction": "Return the non-null Ktor type."
+				"correction": "Return a non-null `io.ktor.client.HttpClient`."
 			},
 			"es": {
 				"group": "Clientes HTTP de Ktor",
-				"correction": "Devolver el tipo de Ktor sin nulabilidad"
+				"correction": "Devuelve un `io.ktor.client.HttpClient` no nulo."
 			}
 		},
 		{
@@ -1805,7 +1805,7 @@
 			},
 			"es": {
 				"group": "Clientes HTTP de Ktor",
-				"correction": "Darle un nombre único en el paquete"
+				"correction": "Dale un nombre único en el paquete."
 			}
 		},
 		{
@@ -1819,7 +1819,7 @@
 			},
 			"es": {
 				"group": "Clientes HTTP de Ktor",
-				"correction": "Dar un nombre a los demás clientes"
+				"correction": "Da un nombre a los demás clientes."
 			}
 		},
 		{
@@ -1833,7 +1833,7 @@
 			},
 			"es": {
 				"group": "Clientes HTTP de Ktor",
-				"correction": "Cambiar uno de los nombres que enumera el diagnóstico"
+				"correction": "Cambia uno de los nombres que enumera el diagnóstico."
 			}
 		},
 		{
@@ -1847,7 +1847,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Activar `networking()`."
+				"correction": "Activa `networking()`."
 			}
 		},
 		{
@@ -1857,11 +1857,11 @@
 			"message": "[Kore] @RemoteDS `<X>` must be named <Base>RemoteDS",
 			"en": {
 				"group": "HTTP remote data sources",
-				"correction": "Give the interface the `RemoteDS` suffix."
+				"correction": "Use a base name followed by `RemoteDS`."
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Dar el sufijo `RemoteDS` a la interfaz."
+				"correction": "Usa un nombre de interfaz que termine en `RemoteDS` y tenga un prefijo."
 			}
 		},
 		{
@@ -1875,7 +1875,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Declarar una interfaz accesible sin parámetros de tipo."
+				"correction": "Declara una interfaz accesible sin parámetros de tipo."
 			}
 		},
 		{
@@ -1889,7 +1889,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Declarar operaciones mediante funciones."
+				"correction": "Declara operaciones mediante funciones."
 			}
 		},
 		{
@@ -1903,7 +1903,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Quitar `client` de la clase."
+				"correction": "Quita `client` de la clase."
 			}
 		},
 		{
@@ -1917,7 +1917,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Declarar la función con `suspend`."
+				"correction": "Declara la función con `suspend`."
 			}
 		},
 		{
@@ -1927,11 +1927,11 @@
 			"message": "[Kore] @RemoteDS `<X>` requires an accessible function without a receiver, type parameters or context parameters",
 			"en": {
 				"group": "HTTP remote data sources",
-				"correction": "Adjust the contract signature."
+				"correction": "Use an accessible function without a receiver, type parameters or context parameters."
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Ajustar la firma del contrato."
+				"correction": "Usa una función accesible sin receptor, parámetros de tipo ni parámetros de contexto."
 			}
 		},
 		{
@@ -1945,7 +1945,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Elegir un método HTTP."
+				"correction": "Elige un método HTTP."
 			}
 		},
 		{
@@ -1959,7 +1959,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Usar `NetworkOutput<T>` o `Output<T, NetworkError>`."
+				"correction": "Usa `NetworkOutput<T>` o `Output<T, NetworkError>`."
 			}
 		},
 		{
@@ -1973,7 +1973,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Declarar los nombres de los parámetros."
+				"correction": "Declara los nombres de los parámetros."
 			}
 		},
 		{
@@ -1987,7 +1987,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Elegir una entre `@Path`, `@Query`, `@Header`, `@Body` y `@Url`."
+				"correction": "Elige una sola anotación entre `@Path`, `@Query`, `@Header`, `@Body` y `@Url`."
 			}
 		},
 		{
@@ -2001,7 +2001,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Resolver el tipo del parámetro en el módulo."
+				"correction": "Resuelve el tipo del parámetro en el módulo."
 			}
 		},
 		{
@@ -2011,11 +2011,11 @@
 			"message": "[Kore] @RemoteDS `<X>` parameter `<p>` cannot be vararg",
 			"en": {
 				"group": "HTTP remote data sources",
-				"correction": "Use a regular parameter. `@Query` also accepts an `Iterable`."
+				"correction": "Remove `vararg`. For repeated `@Query` values, use an `Iterable`."
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Usar un parámetro regular. Para `@Query` se admite un `Iterable`."
+				"correction": "Quita `vararg`. Para enviar varios valores con `@Query`, usa un `Iterable`."
 			}
 		},
 		{
@@ -2029,7 +2029,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Quitar la nulabilidad del segmento."
+				"correction": "Usa un tipo que no admita `null` para el parámetro de ruta."
 			}
 		},
 		{
@@ -2039,11 +2039,11 @@
 			"message": "[Kore] @RemoteDS `<X>` @Url requires a non-null String or Url",
 			"en": {
 				"group": "HTTP remote data sources",
-				"correction": "Use one of these types for the dynamic URL."
+				"correction": "Use a non-null `String` or `Url` for the dynamic URL."
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Usar uno de esos tipos para la URL dinámica."
+				"correction": "Usa un `String` o un `Url` que no admita `null` para la URL dinámica."
 			}
 		},
 		{
@@ -2057,7 +2057,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Usar un nombre de cabecera HTTP válido."
+				"correction": "Usa un nombre de cabecera HTTP válido."
 			}
 		},
 		{
@@ -2071,7 +2071,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Conservar un parámetro de URL dinámica."
+				"correction": "Conserva un parámetro de URL dinámica."
 			}
 		},
 		{
@@ -2085,7 +2085,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Omitir la ruta del método HTTP."
+				"correction": "Omite la ruta del método HTTP."
 			}
 		},
 		{
@@ -2099,7 +2099,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Declarar una ruta relativa o una URL dinámica."
+				"correction": "Declara una ruta relativa o una URL dinámica."
 			}
 		},
 		{
@@ -2113,7 +2113,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Usar una ruta como `notes/{id}`."
+				"correction": "Usa una ruta como `notes/{id}`."
 			}
 		},
 		{
@@ -2127,7 +2127,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Mover la URL completa a `@Url` y los parámetros de consulta a `@Query`."
+				"correction": "Mueve la URL completa a `@Url` y los parámetros de consulta a `@Query`."
 			}
 		},
 		{
@@ -2141,7 +2141,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Usar un parámetro por marcador."
+				"correction": "Usa un parámetro por marcador."
 			}
 		},
 		{
@@ -2155,7 +2155,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Añadir el parámetro que reemplaza cada marcador."
+				"correction": "Agrega el parámetro que reemplaza cada marcador."
 			}
 		},
 		{
@@ -2169,7 +2169,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Añadir los marcadores a la ruta o ajustar los parámetros."
+				"correction": "Agrega los marcadores a la ruta o ajusta los parámetros."
 			}
 		},
 		{
@@ -2183,7 +2183,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Agrupar los campos del cuerpo en un DTO."
+				"correction": "Agrupa los campos del cuerpo en un DTO."
 			}
 		},
 		{
@@ -2197,7 +2197,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Usar parámetros de consulta o un método que admita cuerpo."
+				"correction": "Usa parámetros de consulta o un método que admita cuerpo."
 			}
 		},
 		{
@@ -2211,7 +2211,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Usar parámetros de ruta o un método que admita cuerpo."
+				"correction": "Usa parámetros de ruta o un método que admita cuerpo."
 			}
 		},
 		{
@@ -2225,7 +2225,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Ajustar el formato y el nombre de la cabecera fija."
+				"correction": "Ajusta el formato y el nombre de la cabecera fija."
 			}
 		},
 		{
@@ -2239,7 +2239,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Usar un tipo serializable o convertir el cuerpo con un mapper."
+				"correction": "Usa un tipo serializable o convierte el cuerpo con un mapeador de DTO."
 			}
 		},
 		{
@@ -2253,7 +2253,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Usar un tipo serializable o convertir la respuesta con un mapper."
+				"correction": "Usa un tipo serializable o convierte la respuesta con un mapeador de DTO."
 			}
 		},
 		{
@@ -2267,7 +2267,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Conservar un mapper para ese retorno exacto."
+				"correction": "Conserva un mapeador para ese retorno exacto."
 			}
 		},
 		{
@@ -2281,7 +2281,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Conservar un mapper para ese receptor exacto."
+				"correction": "Conserva un mapeador para ese receptor exacto."
 			}
 		},
 		{
@@ -2295,7 +2295,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Registrar el cliente por defecto o seleccionar un cliente con nombre."
+				"correction": "Registra el cliente por defecto o selecciona un cliente con nombre."
 			}
 		},
 		{
@@ -2309,7 +2309,7 @@
 			},
 			"es": {
 				"group": "Fuentes remotas HTTP",
-				"correction": "Registrar el cliente solicitado en un módulo que cargue la app."
+				"correction": "Registra el cliente solicitado en un módulo que cargue la app."
 			}
 		},
 		{
@@ -2319,11 +2319,11 @@
 			"message": "[Kore] @DtoMapper `<X>` must be a public or internal top-level extension without parameters, type parameters or suspend",
 			"en": {
 				"group": "DTO mappers",
-				"correction": "Adjust the function to match the mapper signature."
+				"correction": "Declare a public or `internal` top-level extension without value, type or context parameters. Omit `suspend`."
 			},
 			"es": {
 				"group": "Mappers DTO",
-				"correction": "Ajustar la función a la firma de mapper."
+				"correction": "Declara una extensión de nivel superior pública o `internal`, sin parámetros de valor, de tipo ni de contexto y sin `suspend`."
 			}
 		},
 		{
@@ -2337,7 +2337,7 @@
 			},
 			"es": {
 				"group": "Mappers DTO",
-				"correction": "Resolver ambos tipos en el módulo."
+				"correction": "Resuelve ambos tipos en el módulo."
 			}
 		},
 		{
@@ -2351,7 +2351,7 @@
 			},
 			"es": {
 				"group": "Mappers DTO",
-				"correction": "Usar `to` seguido del nombre simple del retorno."
+				"correction": "Usa `to` seguido del nombre simple del tipo de retorno."
 			}
 		},
 		{
@@ -2365,7 +2365,7 @@
 			},
 			"es": {
 				"group": "Casos de uso",
-				"correction": "Darle una base y el sufijo `UC`"
+				"correction": "Elige un nombre base y agrega el sufijo `UC`."
 			}
 		},
 		{
@@ -2379,7 +2379,7 @@
 			},
 			"es": {
 				"group": "Casos de uso",
-				"correction": "Declarar un solo `invoke` público y operador"
+				"correction": "Declara un único `operator fun invoke` público."
 			}
 		},
 		{
@@ -2393,7 +2393,7 @@
 			},
 			"es": {
 				"group": "Casos de uso",
-				"correction": "Hacer privado el miembro o moverlo fuera del caso de uso"
+				"correction": "Haz que el miembro sea privado o muévelo fuera del caso de uso."
 			}
 		},
 		{
@@ -2403,11 +2403,11 @@
 			"message": "[Kore] @UseCase `<X>` allows at most one invoke parameter whose class is in the same package",
 			"en": {
 				"group": "Use cases",
-				"correction": "Group the local data into one parameter."
+				"correction": "Group the values whose types come from the use case’s package into one `invoke` parameter."
 			},
 			"es": {
 				"group": "Casos de uso",
-				"correction": "Agrupar los datos propios en un parámetro"
+				"correction": "Agrupa en un solo parámetro de `invoke` los valores cuyos tipos pertenecen al paquete del caso de uso."
 			}
 		},
 		{
@@ -2417,11 +2417,11 @@
 			"message": "[Kore] @UseCase `<X>`: parameter class `<type>` must be named `<expected name>`",
 			"en": {
 				"group": "Use cases",
-				"correction": "Use `<Base>Params` for the class in the same package."
+				"correction": "Use `<Base>Params` for a class declared in the same package outside the use case."
 			},
 			"es": {
 				"group": "Casos de uso",
-				"correction": "Usar `<Base>Params` para la clase del mismo paquete"
+				"correction": "Usa `<Base>Params` para una clase que declares en el mismo paquete, fuera del caso de uso."
 			}
 		},
 		{
@@ -2431,11 +2431,11 @@
 			"message": "[Kore] @UseCase `<X>`: result class `<type>` must be named `<expected name>`",
 			"en": {
 				"group": "Use cases",
-				"correction": "Use `<Base>Result` even inside wrappers such as `Result`."
+				"correction": "Use `<Base>Result` for a result type declared in the same package outside the use case. This also applies inside wrappers such as `Result`."
 			},
 			"es": {
 				"group": "Casos de uso",
-				"correction": "Usar `<Base>Result` también dentro de envoltorios como `Result`"
+				"correction": "Si declaras el tipo de resultado en el mismo paquete y fuera del caso de uso, llámalo `<Base>Result`, aunque lo uses dentro de `Result`."
 			}
 		},
 		{
@@ -2449,7 +2449,7 @@
 			},
 			"es": {
 				"group": "Repositorios",
-				"correction": "Darle una base y el sufijo `RepositoryImpl`"
+				"correction": "Elige un nombre base y agrega el sufijo `RepositoryImpl`."
 			}
 		},
 		{
@@ -2463,7 +2463,7 @@
 			},
 			"es": {
 				"group": "Repositorios",
-				"correction": "Implementar directamente una interfaz con el nombre de la clase sin `Impl`"
+				"correction": "Implementa directamente una interfaz con el nombre de la clase sin `Impl`."
 			}
 		},
 		{
@@ -2477,7 +2477,7 @@
 			},
 			"es": {
 				"group": "Repositorios",
-				"correction": "Mover la anotación a la implementación del repositorio o su función."
+				"correction": "Mueve la anotación a la clase con `@Repository` o a la función que sobrescribe."
 			}
 		},
 		{
@@ -2491,7 +2491,7 @@
 			},
 			"es": {
 				"group": "Repositorios",
-				"correction": "Aplicar la anotación a un parámetro de una sobrescritura del repositorio."
+				"correction": "Anota un parámetro de la función que implementa el contrato del repositorio."
 			}
 		},
 		{
@@ -2505,7 +2505,7 @@
 			},
 			"es": {
 				"group": "Repositorios",
-				"correction": "Aplicar la anotación a una sobrescritura del repositorio."
+				"correction": "Anota la función que sobrescribes en la implementación del repositorio."
 			}
 		},
 		{
@@ -2519,7 +2519,7 @@
 			},
 			"es": {
 				"group": "Repositorios",
-				"correction": "Aplicar la anotación a una sobrescritura del contrato."
+				"correction": "Anota la función que sobrescribes en la implementación del repositorio."
 			}
 		},
 		{
@@ -2529,11 +2529,11 @@
 			"message": "[Kore] @QueueKey `<X>` must override a function of `<repository>`",
 			"en": {
 				"group": "Repositories",
-				"correction": "Annotate an override of the contract."
+				"correction": "Annotate a parameter of a function that overrides the repository contract."
 			},
 			"es": {
 				"group": "Repositorios",
-				"correction": "Aplicar la anotación a una sobrescritura del contrato."
+				"correction": "Anota un parámetro de una función que sobrescriba la del contrato."
 			}
 		},
 		{
@@ -2547,7 +2547,7 @@
 			},
 			"es": {
 				"group": "Repositorios",
-				"correction": "Aplicar la anotación a una sobrescritura del contrato."
+				"correction": "Anota la función que sobrescribes en la implementación del repositorio."
 			}
 		},
 		{
@@ -2561,7 +2561,7 @@
 			},
 			"es": {
 				"group": "Repositorios",
-				"correction": "Quitar la anotación redundante."
+				"correction": "Quita la anotación redundante."
 			}
 		},
 		{
@@ -2575,7 +2575,7 @@
 			},
 			"es": {
 				"group": "Repositorios",
-				"correction": "Usar la anotación en un parámetro de una función en cola."
+				"correction": "Usa la anotación en un parámetro de una función en cola."
 			}
 		},
 		{
@@ -2589,7 +2589,7 @@
 			},
 			"es": {
 				"group": "Repositorios",
-				"correction": "Usar la anotación en una función en cola."
+				"correction": "Usa la anotación en una función en cola."
 			}
 		},
 		{
@@ -2599,11 +2599,11 @@
 			"message": "[Kore] @QueueKey `<X>`(`<p>`) requires a type with structural equality",
 			"en": {
 				"group": "Repositories",
-				"correction": "Use a supported type and keep its equality and hash stable throughout the call."
+				"correction": "Use a supported type. Keep equality and hash codes stable while the call waits and runs."
 			},
 			"es": {
 				"group": "Repositorios",
-				"correction": "Usar un tipo admitido y conservar su igualdad y hash durante la llamada."
+				"correction": "Elige un tipo admitido y mantén estables la igualdad y el código hash durante la espera y la ejecución."
 			}
 		},
 		{
@@ -2617,7 +2617,7 @@
 			},
 			"es": {
 				"group": "Repositorios",
-				"correction": "Declarar un tipo marcador con nombre calificado."
+				"correction": "Declara un tipo marcador con nombre calificado."
 			}
 		},
 		{
@@ -2631,7 +2631,7 @@
 			},
 			"es": {
 				"group": "Repositorios",
-				"correction": "Alinear la cantidad y los tipos de las claves en orden."
+				"correction": "Usa la misma cantidad de claves y los mismos tipos en el mismo orden."
 			}
 		},
 		{
@@ -2645,7 +2645,7 @@
 			},
 			"es": {
 				"group": "Repositorios",
-				"correction": "Aplicar el plugin o agregar el artefacto al classpath."
+				"correction": "Aplica el complemento de Kore o agrega `kore-sync` al classpath."
 			}
 		},
 		{
@@ -2659,7 +2659,7 @@
 			},
 			"es": {
 				"group": "Repositorios",
-				"correction": "Marcar la función con `@Concurrent`."
+				"correction": "Marca la función con `@Concurrent`."
 			}
 		},
 		{
@@ -2673,7 +2673,7 @@
 			},
 			"es": {
 				"group": "Repositorios",
-				"correction": "Resolver el conflicto con el nombre del envoltorio generado."
+				"correction": "Resuelve el conflicto con el nombre del envoltorio generado."
 			}
 		},
 		{
@@ -2687,7 +2687,7 @@
 			},
 			"es": {
 				"group": "Fuentes de datos",
-				"correction": "Darle a la anotación el sufijo `DS`"
+				"correction": "Dale a la anotación el sufijo `DS`."
 			}
 		},
 		{
@@ -2701,7 +2701,7 @@
 			},
 			"es": {
 				"group": "Fuentes de datos",
-				"correction": "Dejar una"
+				"correction": "Deja una sola anotación de fuente de datos."
 			}
 		},
 		{
@@ -2715,7 +2715,7 @@
 			},
 			"es": {
 				"group": "Fuentes de datos",
-				"correction": "Terminar el nombre de la clase con el nombre de la anotación"
+				"correction": "Termina el nombre de la clase con el nombre de la anotación."
 			}
 		},
 		{
@@ -2729,7 +2729,7 @@
 			},
 			"es": {
 				"group": "Calificadores de Koin",
-				"correction": "Omitir `name` o indicar un nombre con al menos un carácter distinto de un espacio."
+				"correction": "Omite `name` o indica un nombre con al menos un carácter distinto de un espacio."
 			}
 		},
 		{
@@ -2743,7 +2743,7 @@
 			},
 			"es": {
 				"group": "Calificadores de Koin",
-				"correction": "Omitir `name` o indicar un nombre con al menos un carácter distinto de un espacio."
+				"correction": "Omite `name` o indica un nombre con al menos un carácter distinto de un espacio."
 			}
 		},
 		{
@@ -2757,7 +2757,7 @@
 			},
 			"es": {
 				"group": "Calificadores de Koin",
-				"correction": "Omitir `name` para el cliente por defecto o indicar un nombre válido."
+				"correction": "Omite `name` para el cliente por defecto o indica un nombre válido."
 			}
 		},
 		{
@@ -2771,7 +2771,7 @@
 			},
 			"es": {
 				"group": "Calificadores de Koin",
-				"correction": "Quitar `@Named` para pedir la dependencia sin nombre o indicar el nombre del registro."
+				"correction": "Quita `@Named` para pedir la dependencia sin nombre o indica el nombre del registro."
 			}
 		},
 		{
@@ -2785,7 +2785,7 @@
 			},
 			"es": {
 				"group": "@Single y @Factory",
-				"correction": "Dejar solo supertipos de la clase en `binds`"
+				"correction": "Deja solo supertipos de la clase en `binds`."
 			}
 		},
 		{
@@ -2799,7 +2799,7 @@
 			},
 			"es": {
 				"group": "@Single y @Factory",
-				"correction": "Moverla al primer nivel del archivo"
+				"correction": "Mueve la función al nivel superior del archivo."
 			}
 		},
 		{
@@ -2809,11 +2809,11 @@
 			"message": "[Kore] `<registration>` must be public or internal because the generated Koin module calls it",
 			"en": {
 				"group": "@Single and @Factory",
-				"correction": "Remove `private`."
+				"correction": "Make the function public or `internal`."
 			},
 			"es": {
 				"group": "@Single y @Factory",
-				"correction": "Quitar `private`"
+				"correction": "Declara la función como pública o `internal`."
 			}
 		},
 		{
@@ -2827,7 +2827,7 @@
 			},
 			"es": {
 				"group": "@Single y @Factory",
-				"correction": "Declarar las dependencias como parámetros ordinarios."
+				"correction": "Declara las dependencias como parámetros ordinarios."
 			}
 		},
 		{
@@ -2841,7 +2841,7 @@
 			},
 			"es": {
 				"group": "@Single y @Factory",
-				"correction": "Declarar las dependencias como parámetros ordinarios."
+				"correction": "Declara las dependencias como parámetros ordinarios."
 			}
 		},
 		{
@@ -2851,11 +2851,11 @@
 			"message": "[Kore] `<registration>` cannot be an extension or generic",
 			"en": {
 				"group": "@Single and @Factory",
-				"correction": "Use a regular function without type parameters."
+				"correction": "Remove the extension receiver and type parameters."
 			},
 			"es": {
 				"group": "@Single y @Factory",
-				"correction": "Usar una función común sin parámetros de tipo"
+				"correction": "Quita el receptor de extensión y los parámetros de tipo."
 			}
 		},
 		{
@@ -2869,7 +2869,7 @@
 			},
 			"es": {
 				"group": "@Single y @Factory",
-				"correction": "Quitar `suspend` y hacer el trabajo suspendido después de crear la dependencia"
+				"correction": "Quita `suspend` y ejecuta las operaciones que puedan suspenderse después de crear la dependencia."
 			}
 		},
 		{
@@ -2883,7 +2883,7 @@
 			},
 			"es": {
 				"group": "@Single y @Factory",
-				"correction": "Quitar `binds` y devolver el tipo que se quiere registrar"
+				"correction": "Quita `binds` y devuelve el tipo que quieras registrar."
 			}
 		},
 		{
@@ -2893,11 +2893,11 @@
 			"message": "[Kore] `<registration>` must return a resolved, non-null type other than Unit or Nothing",
 			"en": {
 				"group": "@Single and @Factory",
-				"correction": "Correct the return type."
+				"correction": "Return a resolved, non-null type other than `Unit` or `Nothing`."
 			},
 			"es": {
 				"group": "@Single y @Factory",
-				"correction": "Corregir el tipo de retorno"
+				"correction": "Devuelve un tipo que KSP pueda resolver, que no admita `null` y que sea distinto de `Unit` y `Nothing`."
 			}
 		},
 		{
@@ -2911,7 +2911,7 @@
 			},
 			"es": {
 				"group": "@Single y @Factory",
-				"correction": "Darle un nombre propio en el paquete"
+				"correction": "Dale un nombre propio en el paquete."
 			}
 		},
 		{
@@ -2925,7 +2925,7 @@
 			},
 			"es": {
 				"group": "Clases que Kore crea por constructor",
-				"correction": "Declarar una clase que se pueda instanciar"
+				"correction": "Declara una clase que se pueda instanciar."
 			}
 		},
 		{
@@ -2935,11 +2935,11 @@
 			"message": "[Kore] `<registration>` cannot be generic or inner because Koin calls its constructor",
 			"en": {
 				"group": "Classes Kore instantiates through constructors",
-				"correction": "Remove type parameters or move the class outside its enclosing instance."
+				"correction": "Remove the type parameters or move the inner class to the top level and drop `inner`."
 			},
 			"es": {
 				"group": "Clases que Kore crea por constructor",
-				"correction": "Quitar los parámetros de tipo o mover la clase fuera de la instancia que la contiene"
+				"correction": "Quita los parámetros de tipo o mueve la clase `inner` al nivel superior y quita `inner`."
 			}
 		},
 		{
@@ -2949,11 +2949,11 @@
 			"message": "[Kore] `<registration>` must be public or internal because the generated Koin module instantiates it",
 			"en": {
 				"group": "Classes Kore instantiates through constructors",
-				"correction": "Make the class and its enclosing declarations visible."
+				"correction": "Declare the class and its enclosing types as public or `internal`."
 			},
 			"es": {
 				"group": "Clases que Kore crea por constructor",
-				"correction": "Hacer visibles la clase y las declaraciones que la contienen"
+				"correction": "Declara la clase y los tipos que la contienen como públicos o `internal`."
 			}
 		},
 		{
@@ -2967,7 +2967,7 @@
 			},
 			"es": {
 				"group": "Clases que Kore crea por constructor",
-				"correction": "Declarar un constructor primario"
+				"correction": "Declara un constructor primario."
 			}
 		},
 		{
@@ -2981,7 +2981,7 @@
 			},
 			"es": {
 				"group": "Clases que Kore crea por constructor",
-				"correction": "Darle visibilidad pública o `internal`"
+				"correction": "Declara el constructor como público o `internal`."
 			}
 		},
 		{
@@ -2995,7 +2995,7 @@
 			},
 			"es": {
 				"group": "Conflictos y duplicados",
-				"correction": "Dejar una anotación de registro"
+				"correction": "Deja una anotación de registro."
 			}
 		},
 		{
@@ -3009,7 +3009,7 @@
 			},
 			"es": {
 				"group": "Conflictos y duplicados",
-				"correction": "Quitar el @Single de Koin Annotations"
+				"correction": "Quita la anotación `@Single` de Koin Annotations."
 			}
 		},
 		{
@@ -3023,7 +3023,7 @@
 			},
 			"es": {
 				"group": "Conflictos y duplicados",
-				"correction": "Quitar el @Factory de Koin Annotations"
+				"correction": "Quita la anotación `@Factory` de Koin Annotations."
 			}
 		},
 		{
@@ -3033,11 +3033,11 @@
 			"message": "[Kore] `<X>` has Kore's `<annotations>` and Koin Annotations' @KoinViewModel, which would register it twice in Koin",
 			"en": {
 				"group": "Conflicts and duplicates",
-				"correction": "Remove `@KoinViewModel`. For `@KoreModel`, see the ViewModel diagnostics."
+				"correction": "Remove `@KoinViewModel`. For `@KoreModel`, see the view model diagnostics."
 			},
 			"es": {
 				"group": "Conflictos y duplicados",
-				"correction": "Quitar @KoinViewModel. Con @KoreModel se usa el mensaje de la tabla de ViewModels"
+				"correction": "Quita `@KoinViewModel`. Si la clase tiene `@KoreModel`, consulta el mensaje de la tabla de ViewModels."
 			}
 		},
 		{
@@ -3051,7 +3051,7 @@
 			},
 			"es": {
 				"group": "Conflictos y duplicados",
-				"correction": "Dejar un solo registro o distinguirlos con nombres donde la anotación lo permita"
+				"correction": "Conserva un solo registro o asigna nombres distintos si la anotación lo permite."
 			}
 		}
 	]

@@ -3,17 +3,17 @@ title: Coordination
 description: Configure the queues that order calls to a repository.
 ---
 
-Kore queues the `suspend` functions of a `@Repository` interface, including inherited functions.
-Non-suspending functions and functions returning `Flow` or a subtype run directly. Each call
-waits its turn by key and gets its own result. You can cancel the wait. The call releases its turn
-when it finishes, even if the operation throws an exception.
+By default, Kore queues calls to `suspend` functions declared or inherited by the repository
+interface. Non-suspending functions and functions that return `Flow` or a subtype bypass the queue.
+
+Calls with the same key run one at a time. Each gets its own result. You can cancel a call while
+it waits. When a call finishes, the next one can start even if the previous call threw an exception.
 
 The default key includes the fully qualified interface name, function name, parameter types
-and bounds of generic type parameters. Overloads have distinct keys. Apply queue annotations
-to the implementation.
+and bounds of generic type parameters. Overloads have distinct keys. Put queue annotations on the `@Repository` implementation.
 
-- `@Concurrent` lets a function that would otherwise queue run directly. On a class, it applies to all
-  functions. The processor reports an error if you annotate a function that already runs directly
+- `@Concurrent` lets a function bypass the queue. On a class, it applies to every function.
+  The processor reports an error if you add it to a function that already bypasses the queue
   because of its signature or a class annotation.
 - `@QueueKey` adds the parameter value to the key. For example, two calls for the same note wait
   their turn while calls for different notes can proceed in parallel.
@@ -68,8 +68,11 @@ factory<NotesRepository> {
 }
 ```
 
-A call on `this` inside the implementation bypasses the wrapper. A function that keeps a connection
-or poll open holds its turn until it finishes. A call that reenters the wrapper with the same key
-and waits for its result blocks the non-reentrant queue. Use `@Concurrent` on the operation that
-should run directly. Member extensions, functions with context parameters and signatures with
-`T & Any` types also require `@Concurrent`.
+Calls on `this` inside the implementation bypass the wrapper. A long-running connection or poll
+holds up other calls with the same key until it finishes. The queue is non-reentrant. If a queued
+function calls back through the wrapper with the same key and waits for the result, neither call
+can finish. Mark the operation that should bypass the queue with `@Concurrent`.
+
+Kore can’t generate queue wrappers for member extensions, functions with context parameters or
+signatures that use `T & Any`. Use `@Concurrent` for these functions only if they would otherwise
+enter the queue.

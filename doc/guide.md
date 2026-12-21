@@ -2,23 +2,26 @@
 
 [Español](guide.es.md)
 
-Build a screen from its MVI contract through the ViewModel, Compose UI, Koin registration,
-application layers and HTTP remote data sources. See [Usage in the README](../README.md#usage)
-for Gradle setup, [Unit, UI and integration tests](testing.md) for testing and
-[The processor](processor.md) for the rules Kore checks at compile time.
+Build a notes screen with Kore. Start with the MVI contract, handle intents in a ViewModel and
+render the screen in Compose. Then set up Koin, split the work between the domain and data layers
+and connect a remote data source to an HTTP API.
 
-The [interactive Kore tutorial](https://docs.keltam.com/kore/tutorial/) builds a task app in 13 steps.
+For Gradle setup, see [Usage in the README](../README.md#usage). For test setup and compile-time
+checks, see [Unit, UI and integration tests](testing.md) and [The processor](processor.md).
+The [interactive Kore tutorial](https://docs.keltam.com/kore/tutorial/) walks you through a task app in 13 steps.
 
 ## 1. The contract
 
-Each screen declares four types. Kore recognizes them by marker interfaces with no members.
+The Notes screen contract uses four types. Each implements a marker interface with no members.
+If a screen sends no effects, you can use `UiEffect` directly. If it has no substates, you can
+omit the substate type.
 
-| Type | Marker | Purpose | Declaration |
+| Type | Marker | Purpose | Typical declaration |
 |---|---|---|---|
-| State | `UiState` | Everything the screen renders | An immutable `data class` with default values |
-| Intent | `UiIntent` | What the user does or the screen requests | A `sealed interface` with a `data object` or `data class` per case |
-| Effect | `UiEffect` | A one-off signal from the ViewModel to the UI, such as a focus request | A `sealed interface` |
-| Substate | `UiSubstate` | A dialog, bottom sheet, snackbar or notice that opens and closes over the screen | A `sealed interface` with one type per item |
+| State | `UiState` | The data the screen displays | An immutable `data class` with default values |
+| Intent | `UiIntent` | A user action or a request from the screen | A `sealed interface` with a `data object` or `data class` for each case |
+| Effect | `UiEffect` | A one-off request from the ViewModel to the UI, such as moving focus | A `sealed interface` |
+| Substate | `UiSubstate` | A dialog, bottom sheet, snackbar or notice the screen can show and dismiss | A `sealed interface` with one type per item |
 
 ```kotlin
 data class NotesUiState(
@@ -43,23 +46,28 @@ sealed interface NotesUiSubstate : UiSubstate {
 }
 ```
 
-Use `com.keltam.kore.Description` on each intent class, each screen route and the properties you want to document.
+Use `@Description` from `com.keltam.kore` to document intent classes, screen routes and their
+properties in the Kore spec.
 
-- **Compute derived state on demand.** If a value depends on other fields, make it a computed `UiState`
-  property. This keeps a filtered list such as `visibleNotes` in the demo up to date.
-- **Give each gesture an intent.** Name it after what happened or what the user requests (`UpdateDraft`, `Add`).
-  The screen sends the intent. The ViewModel decides how to handle it.
-- **Use substates for content you can open and replace.** Kore delivers effects once, in order.
-  A dialog that you can close, replace or restore after recomposition belongs in a substate.
-- **Use `ResourceState` for resources you load.** Its states are `None`, `Loading`, `Success`, `Error`
-  and `LoadMore`. The last keeps earlier data visible while refreshing. `toLoadMoreOrLoading()` chooses
-  between `LoadMore` and `Loading` on reload. `transform { }` changes the data and preserves the loading state.
+- **Compute derived values on demand.** If a value depends on other fields, give it a getter
+  in your `UiState`. In the desktop demo, this keeps `visibleNotes` in sync with the notes and filter.
+- **Give each gesture an intent.** Name it after what happened or what the user wants to do
+  (`UpdateDraft`, `Add`). The screen sends the intent and the ViewModel decides how to handle it.
+- **Use substates for content that stays open.** Kore delivers each effect once to a single collector.
+  The handler processes effects one at a time in send order.
+  A substate lets you replace or dismiss a dialog and keeps it visible across recompositions.
+- **Track loading with `ResourceState`.** Its five states are `None`, `Loading`, `Success`, `Error`
+  and `LoadMore`. On reload, `toLoadMoreOrLoading()` returns `LoadMore` when it can keep existing
+  data on screen and `Loading` otherwise. Use `transform { }` to change the data while preserving
+  the resource state.
 
 ## 2. The ViewModel
 
-A Kore ViewModel extends `KoreViewModel<S, I, E>`, carries `@KoreModel` and handles each intent with an
-`@Action` function. Kore generates intent dispatch (`dispatch<ViewModel>Intent`, a `when` over the intent)
-and the Koin registration.
+Extend `KoreViewModel<S, I, E>`, annotate the class with `@KoreModel` and define an `@Action`
+for each intent. Kore generates the dispatch function in the ViewModel’s package and the Koin
+registration in `com.keltam.kore.generated`.
+The function name follows the pattern `dispatch<ViewModel>Intent`. Here, `dispatchNotesViewModelIntent`
+uses a `when` expression to call the action that handles the incoming intent.
 
 ```kotlin
 @KoreModel
@@ -101,43 +109,54 @@ class NotesViewModel(
 }
 ```
 
-- **Koin supplies constructor arguments.** It calls `get()` for each parameter, including `SavedStateHandle`.
-  Kore’s `@Named(value = "x")` requests that qualifier. Nullable parameters use `getOrNull()`. Parameters with
-  defaults keep those values, which lets tests supply alternatives. `defaultUiState` uses `SavedStateHandle`
-  as its receiver to build the initial state from navigation arguments.
-- **An `@Action` is public and may suspend.** It takes the intent or no argument, with an optional
-  `Navigator` at the end. It accepts no context parameters. An action can handle several intents. Its intent
-  parameter, if present, must then be a common supertype. An intermediate sealed type covers all its subtypes.
-  Compilation fails unless each intent has exactly one action.
-- **`setUiState { copy(…) }` updates state.** The reducer can run more than once. Keep it pure and perform
-  any suspending work beforehand. Read the current state with `uiState`.
-- **`isLoading = true`** turns on the screen’s global loading indicator. The UI reads it with `isLoading()`.
-- **`Effect.send()`** sends an effect. **`Intent.exec()`** queues another intent from the ViewModel.
-  The example uses it to reload after adding a note.
-- **Open a substate** with `value.enable()` or `enable(duration = 2.seconds)` for automatic dismissal.
-  Replace it in place with `enableOrReplace()` and close it with `disableUiSubstate<T>()`.
-  For a substate that simply reflects state, declare `deriveUiSubstate(T::class) { state -> … }` once in `init`.
-  The substate stays open while the function returns a value.
-- **Intents start in order and can run concurrently.** Kore launches one coroutine per intent.
-  Errors that escape an `@Action` go to `UncaughtIntentErrors`. See [Usage in the README](../README.md#usage).
+- **Koin supplies constructor arguments.** The generated code calls `get()` for required dependencies,
+  including `SavedStateHandle`, and `getOrNull()` for nullable ones. Use Kore’s `@Named(value = "x")`
+  to select a qualifier. Kore skips parameters with defaults, so Kotlin uses the defaults and tests
+  can pass other values. Inside `defaultUiState`, read navigation arguments from the `SavedStateHandle`
+  receiver to build the initial state.
+- **Declare each `@Action` as a public member function.** It may suspend. It can take the intent,
+  a non-null `Navigator`, both in that order, or neither. It cannot be generic, take context
+  parameters or be an extension. To handle several intents, list them in `@Action` and use a common
+  supertype if the function takes an intent. An intermediate sealed type covers all its subtypes.
+  Kore checks that every concrete intent reaches exactly one action and every action is reachable.
+- **Read the current state with `uiState` and update it with `setUiState { copy(…) }`.** Kore may run
+  the reducer more than once. Keep it pure and finish any suspending work before you call it.
+- **Set `isLoading = true` to flag the screen as busy.** The UI reads `isLoading()` and decides
+  how to display the loading indicator.
+- **Call `effect.send()` to send an effect and `intent.exec()` to queue another intent.** For example,
+  `NotesUiIntent.Reload.exec()` reloads the list after the app saves a note.
+- **Open a substate with `value.enable()`.** Use `value.enable(duration = 2.seconds)` to dismiss it
+  automatically. A plain `enable()` keeps the current value if the same type is already open.
+  Use `value.enableOrReplace()` to replace it in place and `disableUiSubstate<T>()` to close it.
+  If the substate depends only on UI state, register `deriveUiSubstate(kClass = T::class) { state -> … }`
+  once in `init`. Kore applies it immediately and on state changes. Return a value to show the
+  substate or `null` to close it.
+- **Intents start in order and can run concurrently.** Kore launches a coroutine for each intent.
+  It reports uncaught action errors to `UncaughtIntentErrors`. It skips a `CancellationException`
+  only if the coroutine itself is already canceled. See [Usage in the README](../README.md#usage).
 
-The `kore` module also provides two helpers.
+The desktop demo uses two more helpers from `kore`.
 
-- **`AppSignal`** lets independent screens communicate. Call `AppSignal.send(KEY)`, optionally with data,
-  and listen with `onSignal(KEY) { … }` in the receiving ViewModel. Only current listeners receive the
-  broadcast. In the example, the About screen resets the notes. The Notes screen stays alive behind it and reloads.
-- **`singleJobHandler()`** debounces work that each new call replaces, such as search as you type.
-  `applyFilter { … }` cancels the previous call and runs the latest one after 350 ms. Set `debounce` to change the delay.
+- **Notify other screens with `AppSignal`.** In the receiving ViewModel, call `onSignal(key = KEY) { … }`.
+  Send a signal with `AppSignal.send(key = KEY)`, optionally passing `data`. Only active listeners
+  receive it. When About resets the notes, the Notes ViewModel stays alive on the back stack and
+  reloads the list.
+- **Debounce a search with `singleJobHandler()`.** Keep one handler in the ViewModel with
+  `private val applyFilter = singleJobHandler()`. Each `applyFilter { … }` call cancels the previous
+  job and waits 350 ms before running the block. Set `debounce` to change the delay.
 
 ## 3. The screen
 
-For each `@KoreScreen`, KSP looks for an `@KoreModel` class named `<X>ViewModel` in the same package.
-Name the function `<X>Screen`, even for dialogs and sheets. Use `Stateful<XViewModel> { … }` without
-passing the ViewModel. The host creates the entry’s instance after the guards run. Other parameters need
-defaults. Composables with `@KoreScreen` or `@KoreShell` accept no context parameters.
+Declare a top-level `@Composable` function named `<X>Screen`, even for dialogs and bottom sheets.
+Make it public or `internal`, with no overloads in the package, receiver or type parameters.
+For each `@KoreScreen`, KSP looks in the same package for an `@KoreModel` class named `<X>ViewModel`.
+Use `Stateful<XViewModel> { … }` inside the screen. The host creates the ViewModel for the back
+stack entry after the guards allow navigation. The screen cannot take a `KoreViewModel` or any of its
+subtypes as a parameter. Every parameter needs a default.
+Neither `@KoreScreen` nor `@KoreShell` accepts context parameters.
 
-The screen’s `Stateful` uses the entry’s ViewModel when the `ViewModelStoreOwner` and requested type match.
-Other `Stateful` calls request their own ViewModel from Koin.
+`Stateful` reuses the entry’s ViewModel when both the `ViewModelStoreOwner` and the exact ViewModel
+type match. Otherwise, it asks Koin for the requested type.
 
 ```kotlin
 @KoreScreen(route = NotesRoute::class, deepLink = "notes")
@@ -163,33 +182,40 @@ fun NotesScreen() = Stateful<NotesViewModel> {
 }
 ```
 
-- **`OnInit { }`** runs once per ViewModel. Send the initialization intent here. The flag lives in memory
-  like the state, so initialization runs again when the system recreates the process.
-- **`OnUiEffect { }`** receives effects one at a time, in order. Use it to request focus or open something
-  outside the app.
-- **Each substate has a component.** `DialogUiSubstate`, `BottomSheetUiSubstate` and `FlexModalUiSubstate`
-  show their content while the substate is enabled. The flexible modal uses a dialog in wide windows and
-  a bottom sheet in narrow ones. Call `dismiss()` to close it. Place `SnackbarHostUiSubstate` in the
-  `snackbarHost` of a `Scaffold` to queue snackbars. `UiSubstateIsEnabled<T> { }` renders inline content
-  while the substate is open. Your app supplies the theme and visual content.
-- **Declare global substates** once at the root with `GlobalUiSubstate(substates = { … }) { … }`.
-  Each ViewModel enables them on itself like any other substate (`ErrorNotice(message = message).enable()`).
-  Each `Stateful` renders them with its own ViewModel.
-- **Previews** render a screen without a ViewModel or Koin. Use
+- **Send the initialization intent in `OnInit { }`.** Once the block finishes, Kore skips it on later
+  visits with the same ViewModel. If the screen leaves the composition before the block finishes,
+  Kore retries on the next visit. The flag and UI state live in memory, so initialization runs
+  again after process recreation.
+- **Handle one-off effects in `OnUiEffect { }`.** Use it to request focus or open something outside
+  the app. The handler processes effects in order, one at a time. Kore buffers up to 64 pending
+  effects. If the buffer fills up, Kore drops incoming effects and reports the loss to `UncaughtIntentErrors`.
+- **Choose how to show each substate.** `DialogUiSubstate`, `BottomSheetUiSubstate` and
+  `FlexModalUiSubstate` show content while the substate is active. The flexible modal uses a dialog
+  in wide windows and a bottom sheet in narrow ones. Call `dismiss()` to close it. To show content
+  inline, use `UiSubstateIsEnabled<T> { }`. To queue snackbars, put `SnackbarHostUiSubstate` in the
+  `snackbarHost` slot of a `Scaffold`. Your app supplies the theme and content.
+- **Define global substates once** at the root with `GlobalUiSubstate(substates = { … }) { … }`.
+  Each `Stateful` renders them for its own ViewModel. That ViewModel enables a global substate
+  just like any other, for example with `ErrorNotice(message = message).enable()`.
+- **Preview the screen without a ViewModel or Koin.** Use
   `ScreenPreview(uiState = uiState, substates = { … }, intents = { on<Intent> { … } }) { NotesScreen() }`.
-  In a preview, `Stateful` uses the supplied state and simulated handlers and skips Koin lookups.
+  `Stateful` uses the supplied state and simulated intent handlers. The preview skips `OnInit` and
+  sends no effects to `OnUiEffect`.
 
 ### Navigation
 
-Declare serializable routes in `navigation/routes`. Connect each composable with `@KoreScreen` and mount
-the host at the app root. The About button sends `NotesUiIntent.OpenAbout`. The action uses the `Navigator`
-to open `AboutRoute` and declares it in `navigatesTo`. The host maintains the back stack and provides each
-destination’s ViewModel. Annotate `AboutViewModel` with `@KoreModel` just like the Notes ViewModel.
+Declare serializable routes in `navigation/routes`, connect each route to its composable with
+`@KoreScreen` and place `KoreNavHost` at the app root. The host manages the back stack and supplies
+each destination’s ViewModel. Annotate `AboutViewModel` with `@KoreModel` just like `NotesViewModel`.
 
-For a link to a screen, include each route argument without a default in the path as `{field}`.
-Arguments with defaults can go in the query. When several patterns match, a literal wins at the first
-segment where one pattern uses a literal and another uses a placeholder. `urlFor` publishes a link
-when it resolves to the same route with the same arguments.
+When the user taps About, the screen sends `NotesUiIntent.OpenAbout`. The action lists `AboutRoute`
+in `navigatesTo` and calls `nav.navigate(route = AboutRoute)` to open it.
+
+In a deep link pattern, use a `{field}` placeholder for each required route argument. Optional
+arguments can go in the query string. If several patterns match, Kore compares segments from left
+to right. At the first segment where one pattern has a literal and another has a placeholder,
+the literal wins. `KoreDestinationRegistry.urlFor`
+returns a URL only if it resolves to the same route with the same arguments. Otherwise it returns `null`.
 
 ```kotlin
 @Serializable
@@ -212,37 +238,49 @@ fun App() {
 }
 ```
 
-Graphs share a shell, transitions, hosts and guards. See the
-[navigation guide](https://docs.keltam.com/kore/guides/navigation/) to mount the host and
-[advanced navigation](https://docs.keltam.com/kore/guides/advanced-navigation/) to configure the graph.
+Use a graph to share a shell, transitions, hosts and guards across destinations. See the
+[navigation guide](https://docs.keltam.com/kore/guides/navigation/) for host setup and
+[advanced navigation](https://docs.keltam.com/kore/guides/advanced-navigation/) for graph configuration.
 
 ### Deep links and development tools
 
-Each `@KoreScreen` of kind `Screen` declares a `deepLink` pattern or `KoreScreen.NO_LINK`.
-Use the serial name of each route argument without a default in the path, as in `notes/{id}`.
-Arguments with defaults that you omit from the path can go in the query.
-In the app, `KoreNavigation.open(url)` validates the route and runs its guards.
-Use `KoreDeepLinks.open(url)` to pass in a platform URL. On the web, the main host reads the startup URL.
-The [deep links guide](../site/src/content/docs/guides/deep-links.md) covers all four platform entry points
-and configuration in `kore.json`.
+For each `@KoreScreen` with `kind = DestinationKind.Screen`, set `deepLink` to a pattern or
+`KoreScreen.NO_LINK`. Use each required field’s serial name in the path, as in `notes/{id}`.
+Fields without defaults are required, as are fields marked `@Required` even if they have defaults.
+Optional fields you leave out of the path can go in the query string.
 
-`kore docs` generates documentation from the spec. `kore docs --check` verifies the output.
-Use the [driver](../site/src/content/docs/guides/driver.md) to inspect or operate the app in process.
-The [development MCP server](../site/src/content/docs/guides/mcp.md) exposes the spec and can connect to
-a debuggable app. The [embedded agent](../site/src/content/docs/guides/agent.md) uses driver tools
-under a permission policy.
+From a coroutine in your app, call `KoreNavigation.open(url = url)` to validate the arguments
+and run the destination’s guards. When the platform supplies a URL, queue it for the main host
+with `KoreDeepLinks.open(url = url)`. On the web, the main host reads the startup URL.
+The [deep links guide](../site/src/content/docs/guides/deep-links.md) covers entry points for all
+four platforms and the settings in `kore.json`.
+
+Run `kore docs` to generate documentation from the Kore spec. Use `kore docs --check` to compare
+the generated output with the files on disk without changing them.
+
+The Notes example sends intents as Kotlin objects. To dispatch them by type and JSON, apply
+`org.jetbrains.kotlin.plugin.serialization` and add `kotlinx-serialization-json` to the module.
+Annotate the sealed intent interface and each concrete variant with `@Serializable`. Make sure
+their fields are serializable too, including `note` in `ConfirmDelete`.
+
+The [driver](../site/src/content/docs/guides/driver.md) lets you inspect and control the app from
+within its own process. The [development MCP server](../site/src/content/docs/guides/mcp.md)
+exposes the spec and can connect to a debuggable app. The
+[embedded agent](../site/src/content/docs/guides/agent.md) checks permissions before calling driver tools.
 
 ## 4. Koin registration
 
-The Kore plugin configures the processor. Apply `com.keltam.kore` to modules that provide ViewModels,
-use cases, repositories, data sources or layerless definitions. In the app, use `kore { app() }`.
-The plugin writes both `startKore` overloads in `KoreStart.kt`. KSP generates `koreModules` at compile time.
-On Multiplatform and Android, you can import `startKore` after sync. On the JVM, this depends on whether
-the IDE runs `prepareKotlinIdeaImport`. Run `generateKoreStart` if the IDE skips that task.
-Before the first build, the IDE may flag `koreModules` in `KoreStart.kt` and still resolve your call.
+Apply the `com.keltam.kore` Gradle plugin to each module that provides ViewModels, use cases,
+repositories, data sources or layerless definitions. The plugin configures the symbol processor.
+In the app module, add `kore { app() }`.
 
-In Java, or in Swift when you import a Kotlin/Native framework through the Objective-C bridge, use
-`KoreStartKt.startKore()`. Call the zero-argument overload if you only need the generated modules.
+The plugin writes both `startKore` overloads to `KoreStart.kt`. On Multiplatform and Android,
+you can import `startKore` after Gradle sync. On the JVM, the IDE needs to run `prepareKotlinIdeaImport`.
+If it skips that task, run `generateKoreStart`. KSP generates `koreModules` during compilation,
+so the IDE may resolve `startKore` but flag `koreModules` in `KoreStart.kt` until the first build.
+
+Call `startKore()` to load just the generated modules. In Java, use `KoreStartKt.startKore()`.
+Use the same call in Swift when you import a Kotlin/Native framework through the Objective-C bridge.
 
 ```kotlin
 fun main() {
@@ -251,11 +289,13 @@ fun main() {
 }
 ```
 
-`startKore { … }` applies Koin settings (logger, `allowOverride`, `androidContext` and properties)
-before loading `koreModules`. It also loads extra modules in the block first. If an extra module and Kore
-register the same key, Kore’s definition wins by default. With `allowOverride(false)`, startup fails.
-To override a Kore definition, call `loadKoinModules(…)` after `startKore()` or start Koin manually
-with `startKoin` and load the replacement last.
+Use `startKore { … }` to configure Koin’s logger, `allowOverride`, `androidContext` and properties.
+Koin applies these settings and loads any modules in the block before it loads `koreModules`.
+If both register the same key, Kore’s definition wins by default. With `allowOverride(false)`,
+the conflict causes startup to fail.
+
+To override a Kore definition, call `loadKoinModules(…)` after `startKore()` with overrides enabled.
+If you manage startup yourself with `startKoin`, load the replacement last.
 
 ### Android
 
@@ -275,43 +315,50 @@ class App : Application() {
 }
 ```
 
-If you have a separate Android launcher with `kore { androidHost("com.example.notes") }`, import
-`startKore` from the launcher’s `namespace`. This entry point delegates to the shared app and starts
-the bridge in enabled debuggable variants. See the [MCP guide](../site/src/content/docs/guides/mcp.md).
+If your Android launcher is a separate module with `kore { androidHost("com.example.notes") }`,
+import `startKore` from the launcher’s `namespace`. It delegates startup to the shared app.
+With `kore.mcp=true`, it also starts the bridge in debuggable variants outside the `release` build
+type. See the [MCP guide](../site/src/content/docs/guides/mcp.md).
 
 ### Multi-module projects
 
-1. Apply `id("com.keltam.kore")` to each feature module, shared modules with registrations and the app.
-   Declare Gradle dependencies as usual. The plugin uses the Gradle path as the module ID.
-2. Mark the app with `kore { app() }`. Kore also infers it from `application` or `com.android.application`.
+1. Apply `id("com.keltam.kore")` to each feature module, each shared module with registrations
+   and the app. Declare Gradle dependencies as usual. Kore uses the Gradle path as the module ID.
+2. Mark the app with `kore { app() }`. Kore recognizes `:apps:<name>` as an app and also infers
+   the app role from `application` or `com.android.application` when the module has no assigned layer.
 3. For HTTP remote data sources, configure a client in the networking module. See [HTTP clients](#6-http-clients).
-4. Import `startKore` from the generated package and call `startKore()`. Kore takes the package from
-   `kore { packageName.set("com.example.notes") }`, the Android `namespace` or the Gradle `group`, in that order.
+4. Import `startKore` from the generated package and call `startKore()`. Kore looks for a package
+   name in `kore { packageName.set("com.example.notes") }`, the Android `namespace` and the Gradle
+   `group`, in that order.
 
-Each Koin module includes the registrations the processor discovers on its compile classpath.
-If two feature modules depend on networking through `implementation`, both include the networking module
-and the app loads it with them. Koin loads the same module only once even if it arrives through both paths.
+Each generated Koin module includes the modules the processor discovers on its compile classpath.
+For example, if two features depend on the networking module through `implementation`, both include
+it. When the app loads both features, Koin loads the networking module only once.
 
-The [desktop demo](../samples/desktop/README.md) registers an in-memory mock HTTP engine with `serverModule`.
+The [desktop demo](../samples/desktop/README.md) uses `serverModule` to register an in-memory mock HTTP engine.
 
-To skip a feature, use its Gradle path in `kore { exclude(":feature:x") }`. The processor checks that the
-ID appears in a visible hint or its inclusions. If another hint you plan to load already includes that
-module, also exclude the hint or recompile the module that publishes it without that inclusion.
-The exclusion applies to Koin registration and HTTP client validation in the app.
-Gradle dependencies stay on the classpath.
+To exclude a feature, pass its Gradle path to `kore { exclude(":feature:x") }`. The processor checks
+the module IDs in the metadata it can see on the compile classpath, including indirect dependencies.
+Compilation fails if any of the remaining modules includes the excluded feature. Exclude that
+module too or rebuild it without the feature. Exclusions affect Koin registration and HTTP client validation
+in the app. They leave Gradle dependencies on the classpath.
 
 ## 5. Layers
 
-The ViewModel requests a use case when an operation has rules or coordinates several steps.
-For a direct read or write, it can request the repository interface. In this simplified example,
-`NotesViewModel` uses `AddNoteUC` to add notes and `NotesRepository` to read and delete them.
-Kore checks declarations, names and dependencies between projects with a layer.
-The theme and shared components belong in [`design`](#design-system).
+Put business rules and operations that coordinate several steps in a use case. For a
+straightforward read or write, the ViewModel can call the repository interface directly.
+In this simplified example, `NotesViewModel` uses `AddNoteUC` to add notes and `NotesRepository`
+to read and delete them. The snippets below show the code for adding a note.
+
+Kore checks declarations, naming conventions and dependencies between projects with assigned
+layers. Keep the theme and shared components in [`design`](#design-system).
 
 ### Domain
 
-`@UseCase` marks a domain operation. Kore registers it as a `factory { }` with a new instance per request.
-Here it trims the text and asks the repository to add the note.
+Annotate a domain operation with `@UseCase`. Kore registers it in Koin with `factory { }`, so each
+request gets a separate instance. Here `AddNoteUC` trims the text and passes it to the repository.
+Of the two type arguments in `Output`, only `AddNoteResult` can share a package with `AddNoteUC`.
+Declare `NotesError` in a separate package, such as `domain.error`.
 
 ```kotlin
 import com.keltam.kore.output.Output
@@ -326,19 +373,23 @@ class AddNoteUC(private val repository: NotesRepository) {
 data class AddNoteResult(val note: Note)
 ```
 
-- **Name the class `<Base>UC`**, with a base such as `AddNote`. Declare one public `operator fun invoke`.
-  It may suspend. Keep other declared functions and properties private unless they override a member.
+- **Name the class `<Base>UC`**, for example `AddNoteUC`. Declare exactly one public `operator fun invoke`.
+  It may suspend. Keep other functions and properties private unless they override a member.
   You can declare nested types.
-- **Name types specific to `invoke` after the base.** At most one parameter can have a class from the same
-  package as its type. Name that class `<Base>Params`. For return types, even inside types such as `Result`
-  or `Flow`, name classes from the same package `<Base>Result`. Kore skips types nested in the use case and
-  types from other packages. For parameters, Kore checks the parameter type without inspecting its type arguments.
+- **Use the same base name for types specific to `invoke`.** At most one parameter can have a type
+  declared in the use case’s package. Name that type `<Base>Params`. Kore checks only the parameter’s
+  outer type. For the return type, Kore also checks type arguments inside `Output`, `Result`, `Flow`
+  and other generic types. Any type from the same package must be named `<Base>Result`. Both checks
+  ignore types nested in the use case and types from other packages.
 
 ### Data
 
-`@Repository` marks the data layer implementation. `<Base>RepositoryImpl` directly implements exactly one
-interface named `<Base>Repository`. It may implement other interfaces. The repository interface may live in
-another Gradle module. Kore registers the queue wrapper under the domain interface.
+Annotate the data layer implementation with `@Repository`. A class named `<Base>RepositoryImpl`
+must directly implement exactly one interface named `<Base>Repository`. It can implement other
+interfaces, and the repository interface can live in another Gradle module.
+
+Kore registers a factory under the domain interface. If at least one function uses a queue, Kore
+wraps the implementation as shown below. Otherwise, the factory returns the implementation directly.
 See the [queue rules](processor.md#repository-queues).
 
 ```kotlin
@@ -360,9 +411,9 @@ class NotesRepositoryImpl(private val remote: NotesRemoteDS) : NotesRepository {
 }
 ```
 
-`@RemoteDS` and `@LocalDS` mark remote and local data sources. Each source carries one such annotation
-and its name ends with the annotation name. With `networking()`, you can declare the HTTP contract
-directly in an interface.
+Mark each data source with a single annotation, such as `@RemoteDS` for a remote source or
+`@LocalDS` for a local one. End its name with the annotation name, as in `NotesRemoteDS`.
+With `kore { networking() }`, you can define an HTTP contract directly in an interface.
 
 ```kotlin
 @RemoteDS(client = "notes")
@@ -384,87 +435,101 @@ data class NoteDto(val id: Int, val text: String)
 fun NoteDto.toNote(): Note = Note(id = id, text = text)
 ```
 
-The repository uses `mapFailure` from `com.keltam.kore.output` to convert `NetworkError` to `NotesError`
-and preserve the data on success. Kore generates the implementation and registers a factory for the interface.
-With `@RemoteDS(client = "notes")`, the app loads a module that declares `@HttpClientInstance(name = "notes")`.
-If you omit `client`, the interface requests the unnamed `@HttpClientInstance`.
-See the [HTTP remote data source rules](processor.md#http-remote-data-sources).
+Kore generates the `NotesRemoteDS` implementation and registers a factory for the interface in Koin.
+The generated code sends `NewNoteDto` in the request body and calls `NoteDto.toNote()` to map the
+response to a domain model. The repository uses `mapFailure` from `com.keltam.kore.output` to
+convert `NetworkError` to `NotesError` while preserving successful results.
 
-For a WebSocket connection or an SDK, implement an `@RemoteDS` class with constructor dependencies.
-Kore registers a factory for the class in Koin.
+With `@RemoteDS(client = "notes")`, make sure the app loads a module that declares
+`@HttpClientInstance(name = "notes")`. If you omit `client`, Kore looks for an unnamed
+`@HttpClientInstance`. See the [HTTP remote data source rules](processor.md#http-remote-data-sources).
 
-For a custom data source type, declare an annotation with `@DataSource` and a name ending in `DS`.
-For example, declare `@DataSource annotation class MemoryDS` and mark `AppMemoryDS` with `@MemoryDS`,
-as in [`fixtures/`](../fixtures/README.md). The annotation can live in another Gradle module.
+For a WebSocket connection or an SDK, write an `@RemoteDS` class and pass its dependencies through
+the constructor. Kore registers a factory for the class in Koin.
 
-Use concrete, public or `internal` classes for use cases, repositories and data sources.
-They cannot be `inner` or have type parameters. Their primary constructors must also be public or `internal`.
+To define your own kind of data source, mark an annotation whose name ends in `DS` with `@DataSource`.
+For example, declare `@DataSource annotation class MemoryDS` and annotate `AppMemoryDS` with
+`@MemoryDS`, as in [`fixtures/`](../fixtures/README.md). The annotation can live in another Gradle module.
 
-By default, `suspend` functions in the repository contract go through the queue wrapper.
-Non-suspending functions and functions that return `Flow` or a subtype run directly.
-The default key includes the fully qualified interface name, function name, parameter types
-and generic parameter bounds. Only queued functions accept `@QueueKey` and `@SharedQueue`.
-`@Concurrent` lets an eligible function run directly. On a class, it applies to all functions.
-The processor reports an error if you add `@Concurrent` to a function that already runs directly
-because of its signature or a class annotation.
+Use concrete classes for use cases, repository implementations and class-based data sources.
+Both the class and its primary constructor must be public or `internal`. The class cannot be `inner`
+or have type parameters.
+
+By default, Kore queues calls to `suspend` functions in the repository contract. Non-suspending
+functions and functions that return `Flow` or a subtype run directly. The default queue key
+includes the fully qualified interface name, function name, parameter types and generic parameter bounds.
+
+Configure queues on the `@Repository` implementation. Use `@QueueKey` on parameters and `@SharedQueue`
+on functions only when the function uses a queue. Add `@Concurrent` to an override to bypass its queue
+or to the class to bypass all queues. The processor rejects `@Concurrent` on a function that already
+runs directly because of its signature or the class annotation.
 See [Coordination](../site/src/content/docs/guides/coordination.mdx) and
 [Output](../site/src/content/docs/guides/result.mdx).
 
 ### Layerless definitions
 
-- **`@Single`** shares one instance and creates it on the first request. Use it for a cache or session.
-- **`@Factory`** creates an instance per request. Use it for layerless objects that need separate instances.
-- **`@Named(value = "x")`** on a parameter requests the registration with qualifier `"x"`. Declare it with
-  `@Single(name = "x")` or `@Factory(name = "x")`. The name distinguishes registrations of the same type.
-  An empty or blank name leaves both registration and injection unqualified.
+- **`@Single`** creates an instance on the first request and shares it across subsequent requests.
+  Use it for a cache or session.
+- **`@Factory`** creates a separate instance for each request.
+- **`@Named(value = "x")`** selects the registration with qualifier `"x"` for a parameter.
+  Use `@Single(name = "x")` or `@Factory(name = "x")` to distinguish registrations of the same type.
+  An empty string means no qualifier. Kore rejects names that contain only whitespace, both at
+  registration and at injection.
 
-Apply `@Single` or `@Factory` to a class with the same constructor rules or to a public or `internal` top-level
-function. The function cannot have overloads in its package, an extension receiver, type parameters,
-context parameters or the `suspend` modifier. Kore registers the function by its resolved return type.
-Kotlin can infer that type. It must be non-null and cannot be `Unit` or `Nothing`.
-On a class, `binds` also lets you request the definition by its supertypes.
-Use one registration annotation per declaration. All these annotations come from `com.keltam.kore`.
+Apply `@Single` or `@Factory` to a class that follows the constructor rules above or to a public
+or `internal` top-level function. On a class, use `binds` to register the same definition under
+its supertypes too.
+
+A provider function must have a unique name in its package. It cannot be an extension, be generic,
+take context parameters or suspend. Kore registers the function’s return type, which Kotlin can
+infer. The type must be non-null and cannot be `Unit` or `Nothing`. Use one registration annotation
+per declaration. All these annotations come from `com.keltam.kore`.
 
 ### Design system
 
 Keep the theme and shared components in `:core:design`. If you use another path, include the project
 in `settings.gradle.kts`, apply the Kore plugin and declare `kore { design() }` or
 `kore { layer(KoreLayer.Design) }` in the module.
-Kore discovers `design` modules during project evaluation. If configuration on demand can skip the project,
-list its path in the root `gradle.properties` as `kore.designModules=:brand:theme`. Separate multiple
-paths with commas. The list also assigns the `design` layer to those modules unless their scripts explicitly
-declare another layer.
 
-Modules in `ui`, `app` and `navigation` can depend on `design`. Among projects with a known layer,
-`design` can depend on `core` and other `design` modules. It also accepts layerless projects such as a BOM.
-Keep `design` out of the dependencies of `domain`, `data`, `fixture` and `core`.
+Kore discovers `design` modules when Gradle evaluates their projects. If configuration on demand
+can skip yours, add `kore.designModules=:brand:theme` to the root `gradle.properties`. Separate
+multiple paths with commas. Kore assigns the `design` layer to each listed module unless its
+build script explicitly sets another layer.
 
-- **Theme.** Define concrete colors, typography, shapes and opacity values in `design`.
-  Declare a `<Prefix>Theme(dark = …) { }` composable and an object with the same name that exposes
-  `.colors`, `.typography`, `.shapes` and `.isDark`. The composable maps roles to Material’s
-  `ColorScheme`, `Typography` and `Shapes` so Material components inherit the brand.
-  Mark it with `@KoreTheme` from `com.keltam.kore`. Use a public top-level function with no overloads
-  in its package, receiver, type parameters or context parameters. The last parameter is
-  `content: @Composable () -> Unit`. Give all other parameters defaults. The CLI applies the theme at
-  the app root and in generated previews. Screens read the object.
-- **Colors.** Name each color by its role. Use `background` and `surface` for backgrounds, `textPrimary`
-  and `textSecondary` for text, and `outline` and `divider` for borders. Use `brand` for fills, `accent`
-  for text, icons and controls, and `accentContainer` for a subtle background.
+Modules in `ui`, `app` and `navigation` can depend on `design`. Modules in `domain`, `data`, `fixture`
+and `core` cannot. A `design` module can depend on `core`, other `design` modules and projects with
+no assigned layer, such as a BOM.
+
+- **Theme.** Define colors, typography, shapes and opacity values in `design`. Create a
+  `<Prefix>Theme(dark = …) { }` composable and an object with the same name. Screens read
+  `.colors`, `.typography`, `.shapes` and `.isDark` from this object. Map the roles to Material’s
+  `ColorScheme`, `Typography` and `Shapes` in the composable so Material components inherit the theme.
+  Mark the composable with `@KoreTheme` from `com.keltam.kore`. Use a public top-level function
+  with a unique name in its package and no receiver, type parameters or context parameters.
+  End the parameter list with `content: @Composable () -> Unit` and give all other parameters defaults.
+
+  `kore init` wraps the app in `MaterialTheme`. Replace it in `App.kt` with your theme.
+  `kore new screen` looks for a single `@KoreTheme` in the project’s `commonMain` sources and uses
+  it in generated previews.
+- **Colors.** Name colors by role. Use `background` and `surface` for backgrounds, `textPrimary`
+  and `textSecondary` for text, and `outline` and `divider` for borders. Use `brand` for fills,
+  `accent` for text, icons and controls, and `accentContainer` for a subtle background.
   For each status (`success`, `warning`, `danger`, `info`), define `<status>` for the fill,
-  `<status>Text` for status text with at least 4.5:1 contrast, `<status>Container` for its subtle background
-  and `on<Status>` for content over the fill. Use the matching `on…` role for all content over a fill.
-- **Typography, shapes and opacity.** Name Material and product roles. You can adjust the weight of a role.
-  Define a named radius for each kind of component. Name opacity values, as in `Alpha.Disabled` and `Alpha.Hover`.
-- **Components.** Group colors for all states in an `@Immutable` `data class <Component>Colors`.
-  Declare `object <Component>Defaults` with a `fun colors(…): <Component>Colors` that reads the theme.
-  Use this function as the default for the component’s `colors` parameter. Request variants through
+  `<status>Text` for text with at least 4.5:1 contrast, `<status>Container` for a subtle background
+  and `on<Status>` for content on the fill. Use the matching `on…` role whenever you place content on a fill.
+- **Typography, shapes and opacity.** Name the typography roles for Material and your product.
+  Adjust the font weight of each role as needed. Give each component type a named corner radius
+  and use named opacity values such as `Alpha.Disabled` and `Alpha.Hover`.
+- **Components.** Group the colors for all component states in an `@Immutable` `data class <Component>Colors`.
+  In `object <Component>Defaults`, define `fun colors(…): <Component>Colors` to read the theme.
+  Use its result as the default for the component’s `colors` parameter. Expose variants through
   parameters such as `style`, `tone` or `selected`.
-- **Exceptions.** A map, barcode, drawing, user-selected color or monospaced receipt style may need its
-  own values. Name the element and annotate the smallest scope with `@OutsideTheme(reason = "…")`.
-  Explain why the theme does not apply.
+- **Exceptions.** Maps, barcodes, drawings, user-selected colors and monospaced receipts may need
+  their own values. Give the element a name and apply `@OutsideTheme(reason = "…")` to the smallest
+  scope that needs the exception. Explain why the theme does not apply.
 
-In this abbreviated example, `DemoTokens` groups brand roles and `demoTokens(dark)` selects the light
-or dark palette. The example connects these roles to Material.
+In this abbreviated example, `DemoTokens` groups the brand roles and `demoTokens(dark = dark)`
+selects the light or dark palette. `DemoTheme` passes those roles to Material.
 
 ```kotlin
 private val LocalDemoTokens = staticCompositionLocalOf<DemoTokens> {
@@ -484,13 +549,13 @@ fun DemoTheme(
     dark: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    val tokens = demoTokens(dark)
+    val tokens = demoTokens(dark = dark)
     val colors = tokens.colors
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
         primary = colors.brand, onPrimary = colors.onBrand,
         background = colors.background, onBackground = colors.textPrimary,
     )
-    CompositionLocalProvider(LocalDemoTokens provides tokens) {
+    CompositionLocalProvider(value = LocalDemoTokens provides tokens) {
         MaterialTheme(
             colorScheme = scheme,
             typography = Typography(bodyMedium = tokens.typography.bodyMedium),
@@ -509,10 +574,10 @@ data class NoticeColors(val text: Color, val container: Color)
 
 object NoticeDefaults {
     @Composable
-    fun colors(tone: NoticeTone): NoticeColors = with(DemoTheme.colors) {
+    fun colors(tone: NoticeTone): NoticeColors = with(receiver = DemoTheme.colors) {
         when (tone) {
-            NoticeTone.Info -> NoticeColors(infoText, infoContainer)
-            NoticeTone.Warning -> NoticeColors(warningText, warningContainer)
+            NoticeTone.Info -> NoticeColors(text = infoText, container = infoContainer)
+            NoticeTone.Warning -> NoticeColors(text = warningText, container = warningContainer)
         }
     }
 }
@@ -521,10 +586,10 @@ object NoticeDefaults {
 fun Notice(
     message: String,
     tone: NoticeTone = NoticeTone.Info,
-    colors: NoticeColors = NoticeDefaults.colors(tone),
+    colors: NoticeColors = NoticeDefaults.colors(tone = tone),
 ) {
     Surface(color = colors.container) {
-        Text(message, color = colors.text, style = DemoTheme.typography.bodyMedium)
+        Text(text = message, color = colors.text, style = DemoTheme.typography.bodyMedium)
     }
 }
 
@@ -534,49 +599,60 @@ private val barcodeInk = Color.Black
 
 #### What Kore checks
 
-In builds with `design`, Kore checks the sources KSP processes. On Multiplatform it checks only `commonMain`.
-It skips UI code in target-specific source sets such as `androidMain` and `desktopMain`. In `ui` and `app`,
-each diagnostic gives the file and line of the code to move to the theme.
+When the build includes a `design` module, Kore checks the sources KSP processes. On Multiplatform,
+it checks only `commonMain` and skips platform-specific source sets such as `androidMain` and
+`desktopMain`. In `ui` and `app`, each diagnostic points to the file and line where you should
+use the theme.
 
 | When Kore finds… | Use… |
 |---|---|
 | `MaterialTheme.colorScheme`, `typography` or `shapes`, even with aliases, parentheses around the receiver or inside `with(MaterialTheme) { … }` | The corresponding role in `<Prefix>Theme`. |
 | `Color(0x…)`, `Color(r, g, b…)` with numeric channels or Compose colors such as `Color.White` | A `<Prefix>Theme.colors` role. Kore allows `Color.Transparent` and `Color.Unspecified`. |
 | `isSystemInDarkTheme()` | `<Prefix>Theme.isDark`. |
-| `fontSize`, `lineHeight`, `fontFamily` or `letterSpacing` arguments in recognizable Compose calls such as `Text`, `BasicText`, `TextStyle`, `SpanStyle`, `ParagraphStyle` or `copy` on a text style or typography role | A `<Prefix>Theme.typography` role. |
-| `RoundedCornerShape` or `CutCornerShape` with dimensions outside the theme | A `<Prefix>Theme.shapes` shape. Kore allows `CircleShape` and shapes you build entirely from `<Prefix>Theme.shapes` values. |
+| `fontSize`, `lineHeight`, `fontFamily` or `letterSpacing` arguments in Compose calls Kore recognizes, such as `Text`, `BasicText`, `TextStyle`, `SpanStyle`, `ParagraphStyle` or `copy` on a text style or typography role | A `<Prefix>Theme.typography` role. |
+| `RoundedCornerShape` or `CutCornerShape` with dimensions outside the theme | A shape from `<Prefix>Theme.shapes`. Kore allows `CircleShape` and shapes you build entirely from `<Prefix>Theme.shapes` values. |
 | `copy(alpha = …)` with a numeric literal on a `Color` or theme color role | A named opacity value in `Alpha`. |
 
-Kore skips comments, string text, generated sources, preview functions and classes that implement
-`PreviewParameterProvider`, even through a supertype. It checks code inside `${…}` interpolations.
-It uses KSP symbols to identify annotations and expand type aliases. You can apply Kore’s
-`@OutsideTheme` to classes, functions and properties. `@file:OutsideTheme(reason = "reason")` covers
-a file. Supply a nonblank reason.
+In `ui` and `app`, Kore skips comments, string text, generated sources under the build directory,
+preview functions and classes that implement `PreviewParameterProvider` directly or indirectly.
+It checks code inside `${…}` interpolations. Kore uses KSP symbols to identify annotations and
+expand type aliases.
 
-KSP does not expose how every expression resolves. Kore uses visible imports, scopes and receivers
-to identify calls. If a use matches a rule but its identity remains ambiguous, Kore warns even in `Strict`.
-The analysis covers only some implicit receivers and Kotlin type inference. When these checks run,
-Kore disables incremental KSP so the detector sees every source file in the compilation.
-Adding or removing a declaration can change how a name resolves in another file.
+Apply `@OutsideTheme` to a class, function or property. To cover a file, use
+`@file:OutsideTheme(reason = "reason")`. Supply a nonblank reason.
 
-In `design`, if the module declares a public `@Composable` named `<X>`, the `data class <X>Colors`
-requires `@Immutable` and an `object <X>Defaults` with a `fun colors(…)` that returns this type.
-Among public composables, only `<X>` can accept those colors. The theme may take its overall palette.
-For example, `DemoTheme` can accept `DemoColors` without the component color requirements.
+KSP cannot tell Kore which declaration every expression refers to. Kore uses visible imports,
+scopes and receivers to identify calls. If a call appears to break a rule but Kore cannot identify
+it with certainty, Kore issues a warning even in `Strict` mode. The analysis covers only some cases
+of implicit receivers and Kotlin type inference.
+
+Adding or removing a declaration in one file can change how a name resolves in another.
+While these checks run, the plugin disables incremental KSP in the modules it checks so Kore
+can inspect every source file in the compilation.
+
+In `design`, if a module declares both a public composable `<X>` and a `data class <X>Colors`,
+annotate the class with `@Immutable`. In the same scope as the class, declare `object <X>Defaults`
+with a `colors(…)` function that returns a non-null `<X>Colors`. Among public composables, only
+`<X>` can accept those colors. The rule matches names. For example, `DemoTheme` can take the
+overall `DemoColors` palette if the module has no public `Demo` composable.
 Check role selection, contrast and theme placement during visual review.
 
-Kore validates the structure of the `@KoreTheme` signature independently of `designCheck`.
+The processor checks the `@KoreTheme` signature independently of `designCheck` and allows only
+one `@KoreTheme` declaration per module.
 
-The default is `kore { designCheck = KoreModuleCheck.Strict }`. `KoreModuleCheck.Warn` reports warnings
-and `KoreModuleCheck.Off` skips this validation in the project. Import `com.keltam.kore.gradle.KoreModuleCheck`
-in your Gradle script. Builds without a design system skip theme rules. If an Android launcher configured
-with `androidHost(…)` lacks KSP, `Strict` fails, `Warn` warns and continues, and `Off` skips the check.
+To configure design checks, import `com.keltam.kore.gradle.KoreModuleCheck` in your Gradle script.
+The default, `kore { designCheck = KoreModuleCheck.Strict }`, fails the build on violations.
+`KoreModuleCheck.Warn` reports warnings and `KoreModuleCheck.Off` skips these checks in the project.
+Builds without a `design` module skip these rules.
+
+If the build includes `design` and an Android launcher uses `androidHost(…)` without KSP, `Strict`
+fails the build, `Warn` warns and continues, and `Off` skips the check.
 
 ## 6. HTTP clients
 
 Enable `kore { networking() }` in the networking module and each module that declares an `@RemoteDS`
-interface. Add a Ktor engine per platform. The JVM example uses `io.ktor:ktor-client-cio` with
-`ktor-client-content-negotiation` and `ktor-serialization-kotlinx-json`. Match all Ktor versions.
+interface. Add a Ktor engine for each platform. This JVM example uses `io.ktor:ktor-client-cio`,
+`ktor-client-content-negotiation` and `ktor-serialization-kotlinx-json`. Use the same Ktor version for all three.
 
 ```kotlin
 import com.keltam.kore.networking.HttpClientInstance
@@ -587,28 +663,35 @@ import io.ktor.client.plugins.defaultRequest
 import io.ktor.serialization.kotlinx.json.json
 
 @HttpClientInstance(name = "notes")
-internal fun notesClient(): HttpClient = HttpClient(CIO) {
+internal fun notesClient(): HttpClient = HttpClient(engineFactory = CIO) {
     expectSuccess = true
     defaultRequest { url(urlString = "https://notes.example/") }
     install(plugin = ContentNegotiation) { json() }
 }
 ```
 
-The `@HttpClientInstance` function accepts no context parameters.
-The trailing slash in the base URL lets the client resolve the interfaces’ relative paths.
-The client and interface can live in different modules. At compile time, the app checks that it
-can find each requested client and that each name has a single registration. Koin closes clients
-registered with `@HttpClientInstance` when the application closes.
+Put `@HttpClientInstance` on a public or `internal` top-level function that returns `HttpClient`.
+Give it a unique name in its package. It cannot be an extension, be generic, take context parameters
+or suspend. The trailing slash in the base URL lets the client resolve relative paths such as `notes`.
 
-In tests, register a `fakeHttpClient` with the qualifier the interface requests.
-The test client simulates the server and configures JSON. Check the request and the `NetworkOutput`
-the data source returns without opening a connection.
+The client and interface can live in different modules. When you compile the app, Kore checks
+that every requested client has a registration and that no two registrations share a name.
+Koin shares one instance per name and one for the unnamed client. Closing Koin closes the clients
+you registered with `@HttpClientInstance`.
+
+In tests, register the client returned by `fakeHttpClient` with the qualifier the interface requests.
+It simulates the server and configures JSON conversion, so you can check the request and the
+resulting `NetworkOutput` without opening a connection. Close the test client when you finish.
 
 ## 7. Tests
 
-Create the ViewModel inside `runKoreTest { }`, bind the dispatch function Kore generates and send an intent.
-`awaitIdle(owner = viewModel)` waits for dispatch to finish. Add `@file:OptIn(KoreInternalApi::class)` to the
-test file to use `bindKoreIntents`.
+Keep the test in the same Gradle module as the ViewModel so it can call the `internal` dispatch
+function Kore generates. Add `@file:OptIn(KoreInternalApi::class)` at the top of the test file
+to use `bindKoreIntents`.
+
+Inside `runKoreTest { }`, create the ViewModel, bind the dispatch function and send an intent.
+Call `awaitIdle(owner = viewModel)` to wait for pending intents and their child coroutines to
+finish before you check the state.
 
 ```kotlin
 @Test
@@ -636,13 +719,14 @@ fun givenDraft_whenEdited_thenUpdatesState() = runKoreTest {
 }
 ```
 
-See [Unit, UI and integration tests](testing.md) for setup, effects, substates and errors.
+See [Unit, UI and integration tests](testing.md) for setup and examples covering effects, substates and errors.
 
-The demo tests the app with Compose, Koin and a mock engine in three suites.
+The desktop demo includes three test suites. Together they exercise the app with Compose, Koin
+and a mock HTTP engine.
 
 - [`AppTest`](../samples/desktop/app/src/test/kotlin/com/keltam/kore/sample/app/AppTest.kt)
   checks startup, note management through the driver and navigation between screens.
 - [`AppChatTest`](../samples/desktop/app/src/test/kotlin/com/keltam/kore/sample/app/AppChatTest.kt)
-  checks chat interactions, approval and rejection of changes, and loading errors.
+  covers chat interactions, approval and rejection of changes, and loading errors.
 - [`AppSpecTest`](../samples/desktop/app/src/test/kotlin/com/keltam/kore/sample/app/AppSpecTest.kt)
   validates Kore spec schemas and checks that serialized intents update the text field.

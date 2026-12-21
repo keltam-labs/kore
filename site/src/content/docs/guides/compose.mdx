@@ -1,11 +1,12 @@
 ---
 title: Compose
-description: Observe state, send intents and prepare a screen preview.
+description: Observe state, send intents and preview a screen.
 ---
 
-Enable `compose()` in the [Kore plugin](/kore/reference/plugin/) in the screen’s module. Configure
-the Compose plugins and dependencies the screen uses. Start Koin with the generated modules
-before entering `Stateful<NotesViewModel>`.
+In the screen’s module, use `compose()` in the [Kore plugin](/kore/reference/plugin/) to add
+`kore-compose`. The plugin includes it automatically for structured `ui` and `app` modules.
+Configure the Compose plugins and dependencies your screen needs. Start Koin with the generated
+modules before calling `Stateful<NotesViewModel>`.
 
 ## Inside Stateful
 
@@ -20,29 +21,35 @@ fun NotesScreen() = Stateful<NotesViewModel> {
 }
 ```
 
-The screen’s `Stateful` uses its entry’s ViewModel if the `ViewModelStoreOwner` and requested type
-match. Any other `Stateful` asks Koin for its own ViewModel.
+`Stateful` reuses the back stack entry’s view model when both the `ViewModelStoreOwner` and
+the exact class match. Otherwise, it asks Koin to resolve the view model.
 
-`uiState()` exposes the state so Compose redraws the field when the draft changes.
+`uiState()` lets Compose observe the state and redraw the field when the draft changes.
 
 ## Initialization and effects
 
+The tasks tutorial uses these calls inside `Stateful<TasksViewModel>`.
+
 ```kotlin
-OnInit { execUiIntent(intent = NotesUiIntent.Initialization) }
+OnInit { execUiIntent(intent = TasksIntent.Init) }
 OnUiEffect { effect ->
-    if (effect == NotesUiEffect.FocusDraft) {
+    if (effect == TasksEffect.FocusDraft) {
         draftFocus.requestFocus()
     }
 }
 ```
 
-`OnInit` runs its block the first time the screen enters composition with that ViewModel.
-It saves the flag when the block finishes. If the screen leaves composition before then, the block can
-run again. If the block sends an intent, the flag records the send and the intent finishes independently.
+`OnInit` runs when the screen first enters composition with a given view model. Kore marks
+initialization complete in memory when the block returns. If the screen leaves composition
+midway through the block, Kore can retry it on the next visit. Here the block only sends an
+intent, so initialization doesn’t wait for the action to finish.
 
-`OnUiEffect` receives effects while the collector is in composition. Use one collector per
-ViewModel. In this example, `FocusDraft` requests focus from the draft field’s `FocusRequester`.
-Pending effects can arrive when the collector mounts.
+Use one `OnUiEffect` collector per view model. It can receive pending effects as soon as it enters
+composition and continues listening until it leaves. When the screen receives `TasksEffect.FocusDraft`,
+it calls `requestFocus()` on the `FocusRequester` attached to the draft field.
+
+Kore delivers effects in order, one at a time. It buffers up to 64 pending effects. If the
+buffer fills up, Kore drops the incoming effect and reports it to `UncaughtIntentErrors`.
 
 ## Preview
 
@@ -76,11 +83,11 @@ fun NotesScreenPreview() = MaterialTheme {
 }
 ```
 
-The demo calls `NotesScreen()` in both the destination and the preview. Inside `ScreenPreview`,
-`Stateful` uses simulated handlers without resolving the ViewModel.
+The notes demo calls the same `NotesScreen()` in the destination and the preview. In `ScreenPreview`,
+`Stateful` uses simulated handlers without asking Koin for a view model.
 
-`ScreenPreview` gives the screen an initial in-memory state and optional substates and simulated intents.
-In the notes preview, the example handlers let you edit the draft and request the delete dialog.
-The preview skips `OnInit` and `OnUiEffect` receives no effects.
+Supply an initial in-memory state and, optionally, substates and intent handlers. Here you can
+edit the draft and open the delete dialog. The preview skips `OnInit` and delivers no effects
+to `OnUiEffect`.
 
 Continue with [Substates](/kore/guides/substates/).

@@ -1,28 +1,34 @@
 ---
 title: Result
-description: Model data and failures with Output in the repository, use case and ViewModel.
+description: Handle data and errors with Output in a repository, a use case and a view model.
 ---
 
-`Output<T, E>` is a sealed type in `com.keltam.kore.output`. An operation returns
-`Output.Success(data = data)` with a value of type `T` or `Output.Failure(error = error)` with a value
-of type `E`. Define the error type according to the repository contract.
+Use `Output<T, E>` from `com.keltam.kore.output` to describe both outcomes of an operation.
+This sealed type has two variants. `Output.Success(data = data)` carries a value of type `T`,
+and `Output.Failure(error = error)` carries an error of type `E`. Choose `E` to match the
+repository contract.
 
 | Operation | Effect |
 |---|---|
 | `isSuccess()`, `isFailure()` | Check the variant and allow access to `data` or `error` through a smart cast. |
 | `getOrNull()`, `errorOrNull()` | Extract the data or error. Return `null` for the other variant. For nullable data, distinguish the variant with `isSuccess()` or `when`. |
 | `onSuccess { … }`, `onFailure { … }` | Run an action on the matching variant and return the same result. |
-| `onFailure(type = Type::class) { … }` | Runs the action if the error has the specified type. Preserves the result type when chaining. |
+| `onFailure(type = Type::class) { … }` | Run the action only for errors of the given type and preserve the result type for chaining. |
 | `map`, `mapFailure` | Transform the data or error, respectively. |
-| `mapEach` | Transforms each element of an `Output<List<T>, E>`. |
-| `flatMap` | Chains another operation that returns `Output` with the same error type. |
-| `fold` | Returns a value from either variant. |
-| `toUnit()` | Discards the data on success and keeps the error on failure. |
+| `mapEach` | Transform each element of an `Output<List<T>, E>`. |
+| `flatMap` | Chain another operation that returns `Output` with the same error type. |
+| `fold` | Handle both variants and return a single value. |
+| `toUnit()` | Replace the success value with `Unit` and keep failures unchanged. |
 
 ## From the repository to the UI
 
-The repository translates HTTP failures into the app’s error type. The use case converts the note
-into the operation’s result. The ViewModel updates the state or shows the notification.
+Here the repository maps HTTP failures to `NotesError.Unavailable`. On success, `AddNoteUC`
+wraps the note in `AddNoteResult`. The view model adds the note to the list or shows a save error.
+
+The example spans several files. Put `NotesError` in a separate package from `AddNoteUC`,
+such as `domain.error`. Kore checks the names of all return types in the use case’s package,
+including both type arguments of `Output`. Keep the interface and use case in the domain layer
+and `NotesRepositoryImpl` in the data layer.
 
 ```kotlin
 enum class NotesError { Unavailable }
@@ -48,9 +54,12 @@ class AddNoteUC(
     private val repository: NotesRepository,
 ) {
     suspend operator fun invoke(text: String): Output<AddNoteResult, NotesError> =
-        repository.add(text = text.trim()).map(::AddNoteResult)
+        repository.add(text = text.trim()).map(transform = ::AddNoteResult)
 }
 ```
+
+In this example, the action receives `NotesIntent.Add` with a `text` property. The state holds
+`notes` as a `List<Note>`, and `SaveError` is a `UiSubstate`.
 
 ```kotlin
 @Action(NotesIntent.Add::class)
@@ -61,4 +70,4 @@ suspend fun add(intent: NotesIntent.Add) {
 }
 ```
 
-See [Networking](/kore/guides/networking/) for the failures an HTTP source returns.
+See [Networking](/kore/guides/networking/) for the errors an HTTP data source can return.

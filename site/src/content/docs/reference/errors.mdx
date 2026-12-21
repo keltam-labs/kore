@@ -5,13 +5,14 @@ description: Find Kore compiler messages and learn how to fix each issue.
 
 import DiagnosticsExplorer from '../../../components/DiagnosticsExplorer.astro';
 
-Kore prefixes diagnostics with `[Kore]`. Values in angle brackets, such as `<X>`, stand for data the
-processor inserts into the message. If KSP finds errors, it reports them and skips code generation.
+The Kore processor prefixes its error messages with `[Kore]`. In this catalog, placeholders such as
+`<X>` stand for values from your code. If the processor finds errors, it reports them and skips code
+generation for that module.
 
 The catalog includes errors and warnings about [E3 and Kotlin compatibility](/kore/reference/plugin/#named-arguments-and-formatting).
 
 Search by annotation, such as `@QueueKey`, `@RemoteDS` or `@DtoMapper`, or paste a line from the build.
-KSP emits messages in English. Search also recognizes older messages in Spanish.
+KSP emits messages in English. The search also recognizes Spanish messages from earlier versions.
 
 In `@Single`, `@Factory`, `@HttpClientInstance` and `@Named`, a name consisting only of whitespace causes
 a compile-time error. To use the unnamed registration, omit `name` on the provider and `@Named` on the
@@ -21,31 +22,32 @@ parameter. An empty string (`""`) also means there is no qualifier.
 
 ## Navigation at startup
 
-When building the registry, Kore checks the keys declared directly in `KoreGraph` objects and the
-entries it receives from modules. Check these conditions if startup fails.
+If startup fails, check the keys in your `KoreGraph` objects and the entries each module contributes
+to the registry. Kore validates both when it builds the registry.
 
 | Diagnostic | Fix |
 |---|---|
 | A shell or transition implementation is missing, or a route or graph requires a guard with no implementation. | Include the module that registers the key with `@KoreShell`, `@KoreTransition` or `@KoreGuard` in the app. |
 | There are duplicate shell, transition or guard implementations. | Keep one implementation per key. Built-in transition keys already have implementations. |
 | There are duplicate routes or route serial names. | Register each route class once and use a unique serial name for each one. |
-| The start destination does not belong to the host. | Use a registered destination whose graph points to the host and is in the `graphs` selection, if specified. |
+| The start destination does not belong to the host. | Choose a registered destination whose graph points to the host. If you set `graphs`, include that graph. |
 | A controller is already mounted for the host in this scope. | Give sibling hosts distinct keys or place them in separate scopes. |
 
-If the start destination's guard throws an exception, Kore reports it to `UncaughtIntentErrors` and
-mounts the requested start destination. Kore also reports redirect cycles and redirects that exceed
-the limit as failures.
+If a guard throws an exception at startup, Kore reports it to `UncaughtIntentErrors` and
+opens the requested start destination. A `CancellationException` propagates to the caller.
+Kore also reports redirect cycles, redirects to unregistered destinations and chains that visit
+more than 32 routes, including the initial route.
 
 If an action uses a route or result type outside its contract, `Navigator` throws
 `UndeclaredNavigationException` and identifies the action and annotation parameter.
 
 ## Gradle plugin
 
-| Message | Fix |
+| Message or excerpt | Fix |
 |---|---|
 | Kore (`<project>`) requires Gradle 9.6.0 or later. | Update the wrapper. |
 | Kore (`<project>`): the application plugin does not match layer `<layer>`. Declare `kore { app() }` or move the module to `:apps:<name>`. | Declare `app()` or use an app path. |
-| Kore (`<project>`): feature(...) requires layer(...) if the path does not identify a layer. | Declare `layer(...)` or use a recognized path. |
+| Kore (`<project>`): feature(...) requires layer(...) if the path does not identify a layer. | Declare `layer(...)` or use a recognized path. This warning means Kore skips module checks for this project. |
 | Kore (`<project>`): the design system requires KSP. Apply the com.google.devtools.ksp plugin. | Make KSP available to the Android launcher. |
 | The Kore feature name cannot be blank. | Pass a name to `feature(...)`. |
 

@@ -1,15 +1,16 @@
 ---
 title: ViewModel y acciones
-description: 'Declara el contrato, conecta intents con acciones y controla el trabajo de un filtro.'
+description: Conecta los intents con sus acciones y aplica un filtro cuando el usuario deja de escribir.
 ---
 
 ## El contrato y el despacho
 
-`NotesViewModel` extiende `KoreViewModel<NotesUiState, NotesUiIntent, NotesUiEffect>`. El constructor recibe
-`SavedStateHandle`, el caso de uso de alta y el repositorio. `defaultUiState` construye el primer estado.
-`@KoreModel` hace que Kore genere el registro de Koin y conecte el dispatcher al crear el ViewModel.
+`NotesViewModel` extiende `KoreViewModel<NotesUiState, NotesUiIntent, NotesUiEffect>`. Su constructor
+recibe un `SavedStateHandle`, el caso de uso para agregar una nota y el repositorio. El bloque
+`defaultUiState` crea el estado inicial. Con `@KoreModel`, Kore genera el registro en Koin y conecta
+el código de despacho de intents al crear el ViewModel.
 
-`@Action` vincula la edición del borrador con una actualización de estado.
+Usa `@Action` para indicar qué función atiende los cambios del borrador.
 
 ```kotlin title="NotesViewModel.kt"
 @Action(NotesUiIntent.UpdateDraft::class)
@@ -18,11 +19,13 @@ fun updateDraft(intent: NotesUiIntent.UpdateDraft) {
 }
 ```
 
-Declara los intents en una raíz sellada. Cada intent concreto queda cubierto por una sola acción, directamente
-o a través de un subtipo sellado que lo contiene. Una `@Action` es una función miembro pública, sin genéricos,
-receptor de extensión ni parámetros de contexto. Puede suspender. Puede recibir el intent o prescindir del parámetro. Si atiende varios
-intents con un parámetro, el tipo del parámetro debe ser un supertipo común de esos intents.
-`load()` atiende tanto a `Initialization` como a `Reload` y elige la variante sin parámetro.
+Declara los intents en una jerarquía sellada. Cada intent concreto debe llegar a una sola acción,
+directamente o por medio de un antecesor sellado. Cada acción debe atender al menos un intent concreto.
+
+Anota con `@Action` una función miembro pública. Puede ser `suspend`, pero no puede declarar parámetros
+de tipo, receptor de extensión ni parámetros de contexto. Si recibe un intent, el parámetro debe
+admitir todos los intents que atiende la acción y no puede aceptar `null`. También puedes omitirlo,
+como hace `load()` con `Initialization` y `Reload`. La acción puede recibir un `Navigator` como último parámetro.
 
 ## Reducir el estado y esperar al último gesto
 
@@ -39,16 +42,19 @@ fun updateFilter(intent: NotesUiIntent.UpdateFilter) {
 }
 ```
 
-Estos fragmentos pertenecen al cuerpo de `NotesViewModel`. La escritura actualiza `filter` enseguida. La
-extensión `singleJobHandler()` crea un `SingleJobHandler` ligado al `viewModelScope`. Cada llamada cancela
-el trabajo anterior, incluso si sigue en su espera de 350 ms. Cuando pasa el plazo se actualiza `appliedFilter`
-y la lista se vuelve a calcular.
+Coloca ambos fragmentos dentro de `NotesViewModel`. Cada cambio actualiza `filter` de inmediato.
+La extensión `singleJobHandler()` crea un `SingleJobHandler` ligado a `viewModelScope`. Cada llamada
+a `applyFilter` cancela el trabajo anterior y reinicia la espera de 350 ms. Cuando dejas de escribir
+durante ese intervalo, `applyFilter` quita los espacios de los extremos y actualiza `appliedFilter`.
+La próxima vez que leas `visibleNotes`, la lista reflejará ese filtro.
 
-`setUiState { }` lee el estado actual como receptor y devuelve el siguiente. El reductor puede evaluarse más de
-una vez. Déjalo puro y calcula antes las llamadas que suspenden. Los intents se pueden enviar desde cualquier
-hilo con `execUiIntent`. Las mutaciones de estado y las llamadas al handler se hacen desde el `main` del
-ViewModel. Los intents empiezan en orden y cada uno corre en su propia corrutina. Si una acción se
-suspende, otra puede avanzar. Por eso, tras guardar una nota, la demo limpia el campo solo si aún tiene
-el texto enviado.
+El bloque que pasas a `setUiState { }` usa el estado actual como receptor y devuelve el siguiente.
+Kore puede ejecutar este reductor más de una vez. Evita los efectos secundarios y espera a que terminen
+las llamadas a funciones de suspensión antes de llamar a `setUiState`.
+
+Puedes llamar a `execUiIntent` desde cualquier hilo. Para cambiar el estado o llamar a `applyFilter`,
+usa el despachador `main` del ViewModel. Los intents empiezan en orden, cada uno en su propia
+corrutina. Si la acción de guardar se suspende, el usuario puede empezar a escribir otra nota.
+Por eso la demo solo vacía el campo si al terminar de guardar aún contiene el texto enviado.
 
 Conecta la pantalla en [Compose](/kore/es/guides/compose/) o revisa las [reglas del procesador](/kore/es/reference/errors/).

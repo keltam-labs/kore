@@ -1,11 +1,15 @@
 # 09-tests
 
-Run these commands from the Kore root directory with JDK 17 and the Android SDK configured.
+`SnackbarTest` uses virtual time to check the focus effect and the three-second timeout.
+`TasksScreenTest` clicks “Open sync” in Compose and checks that “Reload tasks” appears.
+
+Set up JDK 17 and the Android SDK. From the root of the Kore repository, run the first command to
+open the desktop app. Close the window, then run the second command. The JVM tests check generated
+intent dispatch without opening a window.
 
 ```sh
 ./gradlew -p site/tutorial/09-tests -Pkore.ios=false :app:run
 ./gradlew -p site/tutorial/09-tests -Pkore.ios=false :app:test
 ```
 
-The JVM tests exercise generated intent dispatch and Compose navigation without opening a window.
-To export the recording for the site, run `npm run record -- 09-tests` from `site/`.
+To regenerate the site’s test recording, run `npm run record -- 09-tests` from `site/`.

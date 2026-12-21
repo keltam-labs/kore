@@ -1,11 +1,12 @@
 ---
 title: Compose
-description: 'Observa estado, envía intents y prepara una vista previa de la pantalla.'
+description: Observa el estado, envía intents y prepara una vista previa de la pantalla.
 ---
 
-Activa `compose()` en el [plugin de Kore](/kore/es/reference/plugin/) en el módulo de la pantalla. Configura
-también los plugins y dependencias de Compose que use esa pantalla. Inicia Koin con los módulos generados
-antes de entrar en `Stateful<NotesViewModel>`.
+En el módulo de la pantalla, usa `compose()` en el [complemento de Kore](/kore/es/reference/plugin/)
+para agregar `kore-compose`. El complemento lo incluye automáticamente en los módulos `ui` y `app`
+de un proyecto por capas. Configura los complementos y las dependencias de Compose que necesite
+la pantalla. Inicia Koin con los módulos generados antes de llamar a `Stateful<NotesViewModel>`.
 
 ## Dentro de Stateful
 
@@ -20,30 +21,35 @@ fun NotesScreen() = Stateful<NotesViewModel> {
 }
 ```
 
-El `Stateful` de la pantalla usa el ViewModel de su entrada si coinciden el `ViewModelStoreOwner` y el tipo
-solicitado, y cualquier otro `Stateful` pide el suyo a Koin.
+`Stateful` reutiliza el ViewModel de la entrada de la pila si coinciden tanto el
+`ViewModelStoreOwner` como la clase exacta. En los demás casos, pide el ViewModel a Koin.
 
-`uiState()` expone el estado para que Compose vuelva a dibujar
-el campo cuando cambia el borrador.
+Con `uiState()`, Compose observa el estado y vuelve a dibujar el campo cuando cambia el borrador.
 
 ## Inicialización y efectos
 
+El tutorial de tareas usa estas llamadas dentro de `Stateful<TasksViewModel>`.
+
 ```kotlin
-OnInit { execUiIntent(intent = NotesUiIntent.Initialization) }
+OnInit { execUiIntent(intent = TasksIntent.Init) }
 OnUiEffect { effect ->
-    if (effect == NotesUiEffect.FocusDraft) {
+    if (effect == TasksEffect.FocusDraft) {
         draftFocus.requestFocus()
     }
 }
 ```
 
-`OnInit` ejecuta su bloque la primera vez que la pantalla entra en composición con ese ViewModel.
-La marca se guarda cuando termina el bloque. Si la composición sale antes de que termine, puede volver
-a ejecutarse. Si el bloque envía un intent, la marca corresponde al envío y el intent termina por su cuenta.
+`OnInit` ejecuta el bloque la primera vez que la pantalla entra en composición con ese ViewModel. Cuando termina el bloque, Kore guarda en memoria una marca de inicialización. Si la pantalla
+sale de la composición a mitad del bloque, Kore puede volver a ejecutarlo en la próxima visita.
+En este ejemplo, la inicialización termina al enviar el intent, sin esperar el resultado de la acción.
 
-`OnUiEffect` recibe los efectos mientras el colector está en composición. Usa un solo colector por
-ViewModel. En este ejemplo, `FocusDraft` pide el foco al `FocusRequester` asociado al campo del
-borrador. Los efectos pendientes pueden entregarse al montar el colector.
+Usa un solo colector `OnUiEffect` por ViewModel. Al entrar en composición puede recibir
+efectos pendientes y sigue escuchando hasta salir de ella. Cuando recibe `TasksEffect.FocusDraft`,
+la pantalla llama a `requestFocus()` en el `FocusRequester` del campo del borrador.
+
+Kore entrega los efectos de uno en uno, en orden. Puede conservar hasta 64 efectos pendientes.
+Si se alcanza ese límite, descarta el efecto que acaba de llegar e informa del error a
+`UncaughtIntentErrors`.
 
 ## Vista previa
 
@@ -77,11 +83,11 @@ fun NotesScreenPreview() = MaterialTheme {
 }
 ```
 
-La demo llama a `NotesScreen()` tanto en el destino como en la preview. Dentro de `ScreenPreview`,
-`Stateful` usa los handlers simulados sin resolver el ViewModel.
+La demo usa la misma función `NotesScreen()` en el destino y en la vista previa. Dentro de
+`ScreenPreview`, `Stateful` usa funciones simuladas sin pedirle a Koin un ViewModel.
 
-`ScreenPreview` da a la pantalla un estado inicial en memoria y, opcionalmente, substates e intents simulados.
-En la preview de notas puedes editar el borrador y pedir el diálogo de borrado, con los handlers del ejemplo.
-En la preview se omite `OnInit` y `OnUiEffect` no recibe efectos.
+Define un estado inicial en memoria. También puedes incluir subestados y funciones para atender
+los intents. En este ejemplo puedes editar el borrador y abrir el diálogo de confirmación.
+La vista previa omite `OnInit` y `OnUiEffect` no recibe efectos.
 
 Sigue con [Substates](/kore/es/guides/substates/).

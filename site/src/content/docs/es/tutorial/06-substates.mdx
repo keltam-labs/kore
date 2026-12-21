@@ -1,6 +1,6 @@
 ---
-title: Substates
-description: Abre la confirmación, reemplaza la edición y muestra el snackbar.
+title: Subestados
+description: Usa subestados para editar tareas, confirmar que quieres eliminarlas y mostrar avisos temporales.
 ---
 
 import TutorialCode from '../../../../components/TutorialCode.astro';
@@ -13,23 +13,29 @@ import MviTimeline from '../../../../components/MviTimeline.astro';
 
 export const step = '06-substates';
 
-La confirmación de borrado y el aviso tienen su propio slot de `UiSubstate`.
+El diálogo, el formulario de edición y el aviso usan distintos tipos de `UiSubstate`. `ConfirmDelete`
+controla el diálogo, `EditTask` controla el formulario de edición y `Notice` contiene el mensaje del
+aviso.
 
 ## Abre y cierra una confirmación
 
-`AskDelete` abre la confirmación con `enableOrReplace()`. Si el usuario confirma,
-`Delete` quita la tarea, cierra el slot y muestra un aviso que vence en tres segundos.
+Al recibir `AskDelete`, el ViewModel llama a `enableOrReplace()` para abrir el diálogo con la
+tarea seleccionada. Si confirmas, `Delete` elimina la tarea, desactiva `ConfirmDelete` y activa `Notice`
+durante tres segundos.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksViewModel.kt" lines={[135, 145]} />
 
-`DialogUiSubstate` muestra el diálogo mientras el slot está abierto. «Cancel» lo cierra
-con `dismiss()`. La edición usa el mismo patrón en una hoja.
+`DialogUiSubstate` muestra el diálogo mientras `ConfirmDelete` está activo. El botón «Cancel» llama a
+`dismiss()` para cerrarlo. El formulario de edición funciona igual en una hoja inferior. Si llamas a
+`enableOrReplace()` con otro `EditTask`, puedes cambiar de tarea sin cerrar la hoja.
 
 <TutorialCode step={step} file="app/src/main/kotlin/TasksScreen.kt" lines={[95, 107]} />
 
 ## Pruébalo
 
-Compara `ask-delete` y `delete` para ver cómo se abre y se cierra la confirmación. En `add` y `notice-expires` puedes observar el aviso temporizado.
+Compara `ask-delete` con `delete` para ver cuándo se abre y se cierra el diálogo. Selecciona `edit`
+y luego `replace-edit` para ver qué tarea muestra el formulario. Compara `add` con `notice-expires`.
+La prueba verifica que el subestado `Notice` se desactiva tras tres segundos de tiempo virtual.
 
 <MviTimeline step={step} />
 
@@ -40,7 +46,9 @@ Compara `ask-delete` y `delete` para ver cómo se abre y se cierra la confirmaci
 ## Punto de control
 
 <Checkpoint command="./gradlew -p site/tutorial/06-substates -Pkore.ios=false :app:test">
-  La prueba verifica apertura, reemplazo y cierre, y comprueba que guardar y borrar modifican la lista.
+  La prueba abre el formulario de edición, cambia de tarea y guarda los cambios. También verifica que al
+  guardar o eliminar una tarea se actualice la lista y se cierre el formulario o el diálogo
+  correspondiente.
 </Checkpoint>
 
 <Quiz

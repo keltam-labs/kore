@@ -3,8 +3,9 @@ title: Annotations
 description: Check the Kotlin target, retention and registration for each annotation.
 ---
 
-The tables show the targets and retention declared by the Kotlin annotations. KSP applies additional
-rules, such as requiring a concrete class or a top-level function.
+Use the **Target** column to see where Kotlin lets you place an annotation. **Retention** tells
+you whether it stays in the compiled binary. KSP also checks requirements such as whether a class
+is concrete or a function is top-level.
 
 ## Runtime and Koin registration
 
@@ -15,16 +16,19 @@ through `api` and contains `@KoreModel` and the MVI runtime.
 
 | Annotation | Target | Retention | Purpose |
 |---|---|---|---|
-| `@KoreModel` | `CLASS` | `BINARY` | Marks a `KoreViewModel` for generation of its dispatcher and Koin registration. |
-| `@Action` | `FUNCTION` | `SOURCE` | Maps a public member function to one or more intents. On each intent class, `@Description` explains what it requests. The `navigatesTo` parameter lists route classes and `returnsResult` lists result classes. The optional `Navigator` must be the last parameter if the action takes one. Use `driver = false` to exclude the action from the driver. The function cannot have context parameters. |
+| `@KoreModel` | `CLASS` | `BINARY` | Tells KSP to generate an intent dispatcher and register the `KoreViewModel` in Koin. |
+| `@Action` | `FUNCTION` | `SOURCE` | Maps one or more intents to a public member function, which can be `suspend`. Describe each intent with `@Description` on its class. List route classes in `navigatesTo` and result classes in `returnsResult`. If the function takes a `Navigator`, put it last. Context parameters are not allowed. Set `driver = false` to hide the action from the driver. |
 | `@UseCase` | `CLASS` | `BINARY` | Registers a domain class with the `UC` suffix as a factory. |
-| `@Repository` | `CLASS` | `BINARY` | Registers the implementation as a factory for its repository interface. |
+| `@Repository` | `CLASS` | `BINARY` | Registers `<Base>RepositoryImpl` as a Koin factory for `<Base>Repository`. |
 | `@DataSource` | `ANNOTATION_CLASS` | `BINARY` | Defines a data source annotation with the `DS` suffix. |
-| `@LocalDS` | `CLASS` | `BINARY` | Registers a local data source as a factory. |
-| `@RemoteDS` | `CLASS` | `BINARY` | Registers a remote data source as a factory. On interfaces, Kore generates the HTTP implementation and `client` selects the client. On classes, it registers the constructor. |
-| `@Single` | `CLASS`, `FUNCTION` | `BINARY` | Registers a shared instance with an optional `name` and support for `binds` on classes. The function cannot have context parameters. |
-| `@Factory` | `CLASS`, `FUNCTION` | `BINARY` | Registers a new instance per resolution with an optional `name` and support for `binds` on classes. The function cannot have context parameters. |
+| `@LocalDS` | `CLASS` | `BINARY` | Registers a class whose name ends in `LocalDS` as a factory. |
+| `@RemoteDS` | `CLASS` | `BINARY` | Registers a factory for a type whose name ends in `RemoteDS`. For an interface, enable `networking()` so Kore can generate the HTTP implementation. Use `client` to select the client. For a class, omit `client`. Kore calls the constructor. |
+| `@Single` | `CLASS`, `FUNCTION` | `BINARY` | Registers a shared instance. Set `name` for a qualifier or `binds` on a class to register supertypes. Provider functions cannot take context parameters. |
+| `@Factory` | `CLASS`, `FUNCTION` | `BINARY` | Creates an instance each time Koin resolves the dependency. Set `name` for a qualifier or `binds` on a class to register supertypes. Provider functions cannot take context parameters. |
 | `@Named` | `VALUE_PARAMETER` | `BINARY` | Selects a dependency qualifier. In `@Named`, `@Single` and `@Factory`, an empty string is equivalent to omitting the name. Kore rejects whitespace-only names. |
+
+For `@Single`, `@Factory` and `@HttpClientInstance`, declare provider functions at the top level
+with `public` or `internal` visibility. They cannot be generic, `suspend` or extension functions.
 
 ## Design system
 
@@ -32,7 +36,7 @@ Import `KoreTheme` and `OutsideTheme` from `com.keltam.kore`.
 
 | Annotation | Target | Retention | Purpose |
 |---|---|---|---|
-| `@KoreTheme` | `FUNCTION` | `SOURCE` | Marks the theme the CLI uses. Each module can have one public top-level `@Composable` function without a receiver, type parameters or context parameters. The last parameter is `content: @Composable () -> Unit` and the others have defaults. |
+| `@KoreTheme` | `FUNCTION` | `SOURCE` | Marks the theme for CLI-generated previews. Annotate at most one function per module. It must be a public top-level `@Composable` function without a receiver, type parameters or context parameters. The last parameter is `content: @Composable () -> Unit` and the others have defaults. |
 | `@OutsideTheme` | `FILE`, `CLASS`, `FUNCTION`, `PROPERTY` | `SOURCE` | Excludes a component with its own values from visual checks. Explain why in `reason`. |
 
 ## Navigation
@@ -42,7 +46,7 @@ in this table from `com.keltam.kore.navigation`.
 
 | Annotation | Target | Retention | Purpose |
 |---|---|---|---|
-| `@KoreScreen` | `FUNCTION` | `SOURCE` | Binds a top-level composable to a serializable `route`. Accepts `graph` (default `Main`) and `kind` (`Screen`, `Dialog` or `BottomSheet`). Describe the screen with `@Description` on the route class. Each `Screen` declares `deepLink` with a pattern or `KoreScreen.NO_LINK`. Use `driver = false` to exclude the destination from the driver. For all three kinds, `<X>Screen` uses `Stateful<XViewModel>` without taking the ViewModel as a parameter. KSP looks for an `<X>ViewModel` with `@KoreModel` in the same package. Every parameter requires a default. The function cannot have context parameters. |
+| `@KoreScreen` | `FUNCTION` | `SOURCE` | Binds a top-level composable to a serializable `route`. Accepts `graph` (default `Main`) and `kind` (`Screen`, `Dialog` or `BottomSheet`). Describe the screen with `@Description` on the route class. For `Screen`, set `deepLink` to a relative pattern that includes all required route arguments or to `KoreScreen.NO_LINK`. Use `driver = false` to exclude the destination from the driver. For all three kinds, `<X>Screen` uses `Stateful<XViewModel>` without taking the ViewModel as a parameter. KSP looks for an `<X>ViewModel` with `@KoreModel` in the same package. Every parameter requires a default. The function cannot have context parameters. |
 | `@InShell` | `FUNCTION` | `SOURCE` | Selects a shell key for the destination. |
 | `@NoShell` | `FUNCTION` | `SOURCE` | Skips the graph's shell. Incompatible with `@InShell`. |
 | `@WithTransition` | `FUNCTION` | `SOURCE` | Selects a transition key for a `Screen` destination. |
@@ -55,6 +59,8 @@ See [Navigation](/kore/guides/navigation/) and [Advanced navigation](/kore/guide
 To configure URLs, see [Deep links](/kore/guides/deep-links/).
 
 ## Kore spec fields
+
+Import these annotations from `com.keltam.kore`.
 
 | Annotation | Target | Retention | Purpose |
 |---|---|---|---|
@@ -74,7 +80,7 @@ Import these annotations from `com.keltam.kore.sync`.
 
 | Annotation | Target | Retention | Purpose |
 |---|---|---|---|
-| `@Concurrent` | `CLASS`, `FUNCTION` | `BINARY` | Bypasses the queue for the function or all functions in the implementation. |
+| `@Concurrent` | `CLASS`, `FUNCTION` | `BINARY` | Lets a repository method run without waiting in the queue. On a class, applies to all its methods. |
 | `@QueueKey` | `VALUE_PARAMETER` | `BINARY` | Adds the parameter value to the queue key. |
 | `@SharedQueue` | `FUNCTION` | `BINARY` | Shares the queue with functions that use the same marker class. |
 
@@ -90,11 +96,17 @@ Import these annotations from `com.keltam.kore.networking` and `@RemoteDS` from 
 | `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete` | `FUNCTION` | `BINARY` | Declare the HTTP method and a relative path without a leading `/`. Leave the path empty when using `@Url`. |
 | `@Path` | `VALUE_PARAMETER` | `BINARY` | Replaces a path placeholder with an encoded segment. |
 | `@Query` | `VALUE_PARAMETER` | `BINARY` | Adds a query parameter, repeats it for each element in an `Iterable` and skips null values. |
-| `@Header` | `VALUE_PARAMETER` | `BINARY` | Adds a dynamic header if the value exists. |
+| `@Header` | `VALUE_PARAMETER` | `BINARY` | Adds a header unless the value is `null`. |
 | `@Headers` | `FUNCTION` | `BINARY` | Declares fixed headers in the format `"Name: value"`. |
 | `@Body` | `VALUE_PARAMETER` | `BINARY` | Sends a JSON body with POST, PUT or PATCH. |
 | `@Url` | `VALUE_PARAMETER` | `BINARY` | Takes the full URL as a non-null `String` or `Url`. |
 | `@DtoMapper` | `FUNCTION` | `BINARY` | Marks a top-level extension that converts HTTP responses or bodies. |
+
+In an `@RemoteDS` interface, these rules apply only to abstract methods. Kore ignores functions
+that already have an implementation. Declare each abstract method as `suspend` with return type
+`NetworkOutput<T>`.
+Use exactly one HTTP method annotation per function and one HTTP parameter annotation per argument.
+Each path placeholder needs a matching non-null `@Path` parameter.
 
 `@Path`, `@Query` and `@Header` use the Kotlin parameter name if you omit the name.
 See [Networking](/kore/guides/networking/) and [diagnostics](/kore/reference/errors/).

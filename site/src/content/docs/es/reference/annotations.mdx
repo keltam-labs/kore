@@ -1,30 +1,34 @@
 ---
 title: Anotaciones
-description: 'Consulta el target Kotlin, la retención y el registro que indica cada anotación.'
+description: 'Consulta dónde puedes usar cada anotación, cuánto tiempo se conserva y qué hace Kore con ella.'
 ---
 
-Los targets y la retención de estas tablas son los que declaran las anotaciones de Kotlin. KSP aplica reglas
-adicionales, como exigir que una clase sea concreta o que una función sea de primer nivel.
+La columna **Target** indica dónde puedes colocar cada anotación en Kotlin. **Retención** indica
+si la anotación se conserva en el binario. KSP también comprueba requisitos específicos, como que
+una clase sea concreta o que una función sea de nivel superior.
 
 ## Runtime y registro en Koin
 
-Estas anotaciones se importan desde `com.keltam.kore`. `kore-annotations` declara `@Action`,
-`UiIntent` y las anotaciones de capa, registro en Koin, navegación, campos del Kore spec y
-design system (`@KoreTheme` y `@OutsideTheme`). El artefacto `kore` expone `kore-annotations`
-mediante `api` y contiene `@KoreModel` y el runtime MVI.
+Importa estas anotaciones de `com.keltam.kore`. `kore-annotations` declara `@Action`,
+`UiIntent` y las anotaciones de capa, registro en Koin, navegación, campos de la especificación de Kore y
+sistema de diseño (`@KoreTheme` y `@OutsideTheme`). El artefacto `kore` expone `kore-annotations`
+como dependencia `api` e incluye `@KoreModel` y el entorno de ejecución de MVI.
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
-| `@KoreModel` | `CLASS` | `BINARY` | Marca un `KoreViewModel` para generar su despacho y registro en Koin. |
-| `@Action` | `FUNCTION` | `SOURCE` | Asocia una función miembro pública con uno o varios intents. `@Description` en cada clase de intent explica qué solicita. `navigatesTo` enumera sus clases de ruta y `returnsResult` sus clases de resultado. `Navigator` es opcional. Si la acción lo recibe, va como último parámetro. Usa `driver = false` para excluirla del driver. La función no admite parámetros de contexto. |
-| `@UseCase` | `CLASS` | `BINARY` | Registra una clase de dominio con sufijo `UC` como factory. |
-| `@Repository` | `CLASS` | `BINARY` | Registra la implementación como factory de su interfaz de repositorio. |
-| `@DataSource` | `ANNOTATION_CLASS` | `BINARY` | Define una anotación de fuente de datos, con sufijo `DS`. |
-| `@LocalDS` | `CLASS` | `BINARY` | Registra una fuente local como factory. |
-| `@RemoteDS` | `CLASS` | `BINARY` | Registra una fuente remota como factory. En interfaces genera la implementación HTTP y `client` selecciona el cliente. En clases registra el constructor. |
-| `@Single` | `CLASS`, `FUNCTION` | `BINARY` | Registra una instancia compartida, con `name` opcional y `binds` en clases. La función no admite parámetros de contexto. |
-| `@Factory` | `CLASS`, `FUNCTION` | `BINARY` | Registra una instancia por resolución, con `name` opcional y `binds` en clases. La función no admite parámetros de contexto. |
-| `@Named` | `VALUE_PARAMETER` | `BINARY` | Selecciona el qualifier de una dependencia. En `@Named`, `@Single` y `@Factory`, la cadena vacía equivale a omitir el nombre. Kore rechaza los nombres formados solo por espacios. |
+| `@KoreModel` | `CLASS` | `BINARY` | Indica a KSP que genere el código para despachar intents y registre el `KoreViewModel` en Koin. |
+| `@Action` | `FUNCTION` | `SOURCE` | Asocia uno o varios intents con una función miembro pública que puede ser `suspend`. Describe cada intent con `@Description` en su clase. Indica las clases de ruta en `navigatesTo` y las de resultado en `returnsResult`. Si la función recibe un `Navigator`, colócalo al final. No admite parámetros de contexto. Usa `driver = false` para ocultar la acción al driver. |
+| `@UseCase` | `CLASS` | `BINARY` | Registra como fábrica una clase de dominio cuyo nombre termina en `UC`. |
+| `@Repository` | `CLASS` | `BINARY` | Registra `<Base>RepositoryImpl` en Koin como fábrica de la interfaz `<Base>Repository`. |
+| `@DataSource` | `ANNOTATION_CLASS` | `BINARY` | Define una anotación de fuente de datos cuyo nombre termina en `DS`. |
+| `@LocalDS` | `CLASS` | `BINARY` | Registra como fábrica una fuente de datos local cuyo nombre termina en `LocalDS`. |
+| `@RemoteDS` | `CLASS` | `BINARY` | Registra una fábrica para un tipo cuyo nombre termina en `RemoteDS`. Si es una interfaz, activa `networking()` para que Kore genere la implementación HTTP y usa `client` para elegir el cliente. Si es una clase, omite `client`. Kore llama al constructor. |
+| `@Single` | `CLASS`, `FUNCTION` | `BINARY` | Registra una instancia compartida. Usa `name` para indicar un calificador y, en clases, `binds` para registrar supertipos. La función no admite parámetros de contexto. |
+| `@Factory` | `CLASS`, `FUNCTION` | `BINARY` | Crea una instancia cada vez que Koin resuelve la dependencia. Usa `name` para indicar un calificador y, en clases, `binds` para registrar supertipos. La función no admite parámetros de contexto. |
+| `@Named` | `VALUE_PARAMETER` | `BINARY` | Selecciona el calificador de una dependencia. En `@Named`, `@Single` y `@Factory`, la cadena vacía equivale a omitir el nombre. Kore rechaza los nombres formados solo por espacios. |
+
+Si usas `@Single`, `@Factory` o `@HttpClientInstance` en una función, declárala en el nivel superior
+con visibilidad `public` o `internal`. No puede ser genérica, de extensión ni `suspend`.
 
 ## Design system
 
@@ -32,28 +36,30 @@ Importa `KoreTheme` y `OutsideTheme` desde `com.keltam.kore`.
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
-| `@KoreTheme` | `FUNCTION` | `SOURCE` | Marca el tema que usa la CLI. Admite una función `@Composable` pública de nivel superior por módulo, sin receptor, parámetros de tipo ni parámetros de contexto. El último parámetro es `content: @Composable () -> Unit` y los demás tienen valor por defecto. |
-| `@OutsideTheme` | `FILE`, `CLASS`, `FUNCTION`, `PROPERTY` | `SOURCE` | Excluye del chequeo visual una pieza con valores propios. Explica el motivo en `reason`. |
+| `@KoreTheme` | `FUNCTION` | `SOURCE` | Marca el tema que usa la CLI en las vistas previas. Anota como máximo una función por módulo. Debe ser una función `@Composable` pública de nivel superior, sin receptor, parámetros de tipo ni parámetros de contexto. El último parámetro es `content: @Composable () -> Unit` y los demás tienen valor por defecto. |
+| `@OutsideTheme` | `FILE`, `CLASS`, `FUNCTION`, `PROPERTY` | `SOURCE` | Excluye de las comprobaciones visuales un componente que usa valores propios. Explica el motivo en `reason`. |
 
 ## Navegación
 
-Importa `KoreScreen` y `DestinationKind` desde `com.keltam.kore`. Las demás anotaciones de
-esta tabla se importan desde `com.keltam.kore.navigation`.
+Importa `KoreScreen` y `DestinationKind` desde `com.keltam.kore`. Las demás anotaciones
+de esta tabla están en `com.keltam.kore.navigation`.
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
-| `@KoreScreen` | `FUNCTION` | `SOURCE` | Vincula un composable de nivel superior con una `route` serializable. Acepta `graph` (por defecto `Main`) y `kind` (`Screen`, `Dialog` o `BottomSheet`). Describe la pantalla con `@Description` en la clase de la ruta. Cada `Screen` declara `deepLink` con un patrón o `KoreScreen.NO_LINK`. Usa `driver = false` para excluir el destino del driver. Para los tres tipos, `<X>Screen` usa `Stateful<XViewModel>` sin recibir el ViewModel. KSP busca `<X>ViewModel` con `@KoreModel` en el mismo paquete. Todo parámetro requiere un valor por defecto. La función no admite parámetros de contexto. |
-| `@InShell` | `FUNCTION` | `SOURCE` | Selecciona una clave de Shell para el destino. |
-| `@NoShell` | `FUNCTION` | `SOURCE` | Omite la Shell del grafo. Es incompatible con `@InShell`. |
+| `@KoreScreen` | `FUNCTION` | `SOURCE` | Vincula un composable de nivel superior con la ruta serializable que indiques en `route`. Acepta `graph` (por defecto `Main`) y `kind` (`Screen`, `Dialog` o `BottomSheet`). Describe la pantalla con `@Description` en la clase de la ruta. Para `Screen`, asigna a `deepLink` un patrón relativo que incluya todos los argumentos obligatorios de la ruta o usa `KoreScreen.NO_LINK`. Usa `driver = false` para excluir el destino del driver. En los tres casos, `<X>Screen` usa `Stateful<XViewModel>` sin recibir el ViewModel. KSP busca `<X>ViewModel` con `@KoreModel` en el mismo paquete. Asigna un valor predeterminado a cada parámetro. La función no admite parámetros de contexto. |
+| `@InShell` | `FUNCTION` | `SOURCE` | Selecciona la clave de la shell para el destino. |
+| `@NoShell` | `FUNCTION` | `SOURCE` | Omite la shell del grafo. Es incompatible con `@InShell`. |
 | `@WithTransition` | `FUNCTION` | `SOURCE` | Selecciona una clave de transición para un destino `Screen`. |
 | `@Guarded` | `FUNCTION` | `SOURCE` | Añade un guard después de los guards del grafo. Se puede repetir con claves distintas. |
 | `@KoreShell` | `FUNCTION` | `SOURCE` | Vincula una clave a un composable de nivel superior con `content: @Composable () -> Unit` y valores por defecto en los demás parámetros. La función no admite parámetros de contexto. |
-| `@KoreGuard` | `CLASS` | `SOURCE` | Vincula una clave a una clase concreta que implementa `Guard` y que Koin construye. |
+| `@KoreGuard` | `CLASS` | `SOURCE` | Asocia una clave con una clase concreta que implementa `Guard`. Koin crea la instancia. |
 | `@KoreTransition` | `CLASS` | `SOURCE` | Vincula una clave propia a un objeto que implementa `NavTransition`. |
 
 Consulta [Navegación](/kore/es/guides/navigation/) y [Navegación avanzada](/kore/es/guides/advanced-navigation/). Para configurar URLs, consulta [Deep links](/kore/es/guides/deep-links/).
 
 ## Campos del Kore spec
+
+Importa estas anotaciones de `com.keltam.kore`.
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
@@ -61,11 +67,11 @@ Consulta [Navegación](/kore/es/guides/navigation/) y [Navegación avanzada](/ko
 | `@Min`, `@Max` | `PROPERTY` | `BINARY` | Límites inclusivos para enteros con signo. |
 | `@DecimalMin`, `@DecimalMax` | `PROPERTY` | `BINARY` | Límites inclusivos y finitos para `Float` y `Double`. |
 | `@Length` | `PROPERTY` | `BINARY` | Longitud de un `String` en puntos de código Unicode. |
-| `@Size` | `PROPERTY` | `BINARY` | Cantidad de elementos de una lista o set. |
+| `@Size` | `PROPERTY` | `BINARY` | Cantidad de elementos de una lista o un conjunto. |
 | `@Pattern` | `PROPERTY` | `BINARY` | Busca una coincidencia en un `String` y requiere `@Length(max = …)`. |
-| `@NotBlank` | `PROPERTY` | `BINARY` | Exige al menos un carácter que no sea un espacio. |
+| `@NotBlank` | `PROPERTY` | `BINARY` | Exige al menos un carácter que no sea un espacio en blanco. |
 
-Consulta el [Kore spec](/kore/es/reference/kore-spec/) para ver cómo se publican y validan.
+Consulta cómo publica y valida Kore estos campos en la [especificación de Kore](/kore/es/reference/kore-spec/).
 
 ## Coordinación
 
@@ -73,7 +79,7 @@ Importa estas anotaciones desde `com.keltam.kore.sync`.
 
 | Anotación | Target | Retención | Para qué se usa |
 |---|---|---|---|
-| `@Concurrent` | `CLASS`, `FUNCTION` | `BINARY` | Saca de la cola la función o todas las funciones de la implementación. |
+| `@Concurrent` | `CLASS`, `FUNCTION` | `BINARY` | Permite que un método del repositorio se ejecute sin esperar en la cola. En una clase, se aplica a todos sus métodos. |
 | `@QueueKey` | `VALUE_PARAMETER` | `BINARY` | Añade el valor del parámetro a la clave de la cola. |
 | `@SharedQueue` | `FUNCTION` | `BINARY` | Comparte la cola con las funciones que usan la misma clase marcadora. |
 
@@ -88,13 +94,19 @@ Importa estas anotaciones desde `com.keltam.kore.networking` y `@RemoteDS` desde
 |---|---|---|---|
 | `@HttpClientInstance` | `FUNCTION` | `SOURCE` | Registra la función que devuelve `HttpClient`. Con `name` vacío se usa el cliente por defecto. Kore rechaza los nombres formados solo por espacios. La función no admite parámetros de contexto. |
 | `@Get`, `@Post`, `@Put`, `@Patch`, `@Delete` | `FUNCTION` | `BINARY` | Declaran el método HTTP y una ruta relativa sin `/` inicial. La ruta queda vacía al usar `@Url`. |
-| `@Path` | `VALUE_PARAMETER` | `BINARY` | Sustituye un marcador de ruta con un segmento codificado. |
+| `@Path` | `VALUE_PARAMETER` | `BINARY` | Sustituye un marcador de la ruta por un segmento codificado. |
 | `@Query` | `VALUE_PARAMETER` | `BINARY` | Agrega un parámetro de consulta, lo repite para cada elemento de un `Iterable` y omite valores nulos. |
-| `@Header` | `VALUE_PARAMETER` | `BINARY` | Agrega una cabecera dinámica si el valor existe. |
+| `@Header` | `VALUE_PARAMETER` | `BINARY` | Agrega una cabecera salvo que el valor sea `null`. |
 | `@Headers` | `FUNCTION` | `BINARY` | Declara cabeceras fijas con el formato `"Nombre: valor"`. |
 | `@Body` | `VALUE_PARAMETER` | `BINARY` | Envía un cuerpo JSON con POST, PUT o PATCH. |
 | `@Url` | `VALUE_PARAMETER` | `BINARY` | Recibe la URL completa como `String` o `Url` no nulo. |
 | `@DtoMapper` | `FUNCTION` | `BINARY` | Marca una extensión de primer nivel que convierte respuestas o cuerpos HTTP. |
 
-`@Path`, `@Query` y `@Header` usan el nombre del parámetro de Kotlin si se omite el nombre.
+En una interfaz `@RemoteDS`, estas reglas solo se aplican a los métodos abstractos. Kore ignora las
+funciones que ya tienen implementación. Declara cada método abstracto como `suspend` con tipo de
+retorno `NetworkOutput<T>`.
+Usa una sola anotación de método HTTP por función y una de parámetro HTTP por argumento.
+Cada marcador de la ruta debe tener un parámetro `@Path` que no admita nulos.
+
+`@Path`, `@Query` y `@Header` usan el nombre del parámetro de Kotlin si no indicas otro.
 Consulta [Red](/kore/es/guides/networking/) y los [diagnósticos](/kore/es/reference/errors/).

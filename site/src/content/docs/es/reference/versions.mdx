@@ -5,35 +5,49 @@ description: 'Instala Kore 0.2.0 desde GitHub Packages y consulta los requisitos
 
 ## Artefactos
 
-Todos usan el grupo Maven `com.keltam.kore`.
+Todos los artefactos pertenecen al grupo de Maven `com.keltam.kore`.
 
 | Artefacto | Para qué se usa |
 |---|---|
 | `kore` | Anotaciones de presentación, runtime MVI y ViewModel. Expone `kore-annotations`. |
-| `kore-annotations` | Anotaciones de capa, registro en Koin, navegación y campos del Kore spec. |
-| `kore-spec` | Modelo tipado y serialización JSON del spec de Kore. |
+| `kore-annotations` | `@Action`, `UiIntent` y anotaciones para las capas, el registro en Koin, la navegación, el sistema de diseño y los campos de la especificación de Kore. |
+| `kore-spec` | Modelo tipado para leer y escribir la especificación de Kore en JSON. |
 | `kore-compose` | Interactores y componentes para Compose Multiplatform. |
 | `kore-navigation` | Rutas tipadas, destinos generados y hosts sobre Navigation Compose. |
-| `kore-driver` | Consulta pantallas activas, despacha intents y opera la navegación en proceso. Es opcional. [Guía del driver](/kore/es/guides/driver/). |
-| `kore-mcp` | Conecta la app depurable con `kore mcp` por WebSocket local. Es opcional. [Guía de MCP](/kore/es/guides/mcp/). |
+| `kore-driver` | Consulta pantallas activas, despacha intents y controla la navegación dentro del proceso de la app. Es opcional. [Guía del driver](/kore/es/guides/driver/). |
+| `kore-mcp` | Conecta la app depurable con `kore mcp` por una conexión WebSocket local. Es opcional. [Guía de MCP](/kore/es/guides/mcp/). |
 | `kore-agent` | Integra un agente embebido con permisos por herramienta y cliente de Claude. Es opcional. [Guía del agente](/kore/es/guides/agent/). |
-| `kore-agent-ui` | ViewModel y componentes del chat, con confirmaciones, dictado y modo voz. Es opcional. [Guía del chat](/kore/es/guides/kore-agent-ui/). |
-| `kore-speech` | Contrato y controladores de voz multiplataforma, con reconocedor integrado en Web JS y Wasm. Incluye `WakeWord`, `WakeWordMatcher`, `WakeWordMatch`, `WakeWordRecognizer`, `WakeWordDetector`, `WakeWordState` y `FakeWakeWordRecognizer`. Usa `KoreSpeech.wakeWordRecognizer()` para consultar la disponibilidad de activación con el módulo base. Los eventos de texto admiten audio opcional del tramo en `SpeechAudio` (PCM mono de 16 bits con signo). Es opcional. [Guía de voz](/kore/es/guides/kore-speech/). `WakeWordState.AwaitingCommand` indica que el detector oyó la frase sola y espera la orden. |
-| `kore-speech-whisper` | Reconocimiento local opcional en Android, iOS y Desktop, con `KoreSpeechWhisper.wakeWordRecognizer()` para la activación. Usa `WhisperSpeechRecognizer.wakeWordRecognizer()` cuando la app también dicta y quieres compartir el motor, el modelo y el micrófono. El dictado adjunta el PCM a 16 kHz de los tramos transcritos al resultado final. En activación, el aviso de espera y el resultado final adjuntan el tramo de la frase, con la orden si viene en el mismo tramo. Requiere Android API 26 y JVM 21 en Desktop. [Guía de voz](/kore/es/guides/kore-speech/). |
+| `kore-agent-ui` | ViewModel y componentes del chat, con confirmaciones, dictado y modo de voz. Es opcional. [Guía del chat](/kore/es/guides/kore-agent-ui/). |
+| `kore-speech` | API y controladores de voz opcionales. En JS y Wasm, `KoreSpeech.recognizer()` usa el reconocimiento de voz del navegador. En el módulo base, `KoreSpeech.wakeWordRecognizer().availability` devuelve `SpeechAvailability.Unavailable`. Consulta la [guía de voz](/kore/es/guides/kore-speech/). |
+| `kore-speech-whisper` | Reconocimiento de voz local opcional para Android, iOS y Desktop. Requiere la API 26 en Android o la JVM 21 en Desktop. Consulta la [guía de voz](/kore/es/guides/kore-speech/). |
 | `kore-output` | Resultados tipados con `Output<T, E>`. |
 | `kore-sync` | Colas por clave para los repositorios generados. |
-| `kore-test` | Helpers de ViewModel, reloj virtual y `fakeHttpClient` con MockEngine para integración en `commonTest`. Compose UI Test y Robolectric se declaran por target. |
-| `kore-compiler` | Procesador KSP2, para la configuración de procesamiento. |
+| `kore-test` | Funciones para probar el ViewModel, un reloj virtual y `fakeHttpClient` con `MockEngine` para pruebas de integración en `commonTest`. Declara Compose UI Test y Robolectric en las plataformas que correspondan. |
+| `kore-compiler` | Procesador KSP2 que valida declaraciones y genera código Kotlin. Decláralo en `kspCommonMainMetadata` para Kotlin Multiplatform o en `ksp` para proyectos JVM y apps Android. |
 | `kore-networking` | Contratos HTTP, clientes Ktor y errores de red tipados. |
-| `kore-gradle-plugin` | Implementación del plugin Gradle `com.keltam.kore`, con su marcador y Mokkery para tests. |
+| `kore-gradle-plugin` | Implementación del complemento de Gradle `com.keltam.kore`, con su marcador y Mokkery para pruebas. |
 | `kore-ktlint-rules` | Reglas de formato de Kore para ktlint y Spotless. |
-| `kore-named-arguments` | Plugin FIR para comprobar y migrar los argumentos nombrados (E3). |
+| `kore-named-arguments` | Complemento FIR que comprueba los argumentos nombrados (E3) y genera el informe que usa `koreNameArguments` para insertar los nombres que faltan. |
+
+La API de `kore-speech` incluye `WakeWord`, `WakeWordMatcher`, `WakeWordMatch`, `WakeWordRecognizer`,
+`WakeWordDetector`, `WakeWordState` y `FakeWakeWordRecognizer`. Si el detector solo oye la frase de
+activación, pasa al estado `WakeWordState.AwaitingCommand` y espera la orden. Los eventos de texto
+pueden incluir audio en `SpeechAudio` (PCM mono de 16 bits con signo).
+
+Para detectar la frase de activación con Whisper, usa `KoreSpeechWhisper.wakeWordRecognizer()`.
+Si tu app también admite dictado, llama a `WhisperSpeechRecognizer.wakeWordRecognizer()` en el
+reconocedor de dictado para compartir el motor, el modelo y el micrófono.
+
+- El resultado final del dictado incluye audio PCM a 16 kHz de la última ventana transcrita.
+- Si la frase de activación y la orden llegan juntas, el resultado final incluye el audio de ambas.
+  Si llega solo la frase, el resultado parcial incluye su audio mientras el detector espera.
+  Cuando llega la orden, el resultado final incluye el audio de la frase y de la orden.
 
 ## Resolver desde GitHub Packages
 
 La suscripción comercial incluye acceso de lectura al repositorio privado `keltam-labs/kore`.
-Para descargar el plugin y los artefactos Maven, usa un *personal access token (classic)* con
-`read:packages`, emitido por un usuario con acceso de lectura al repositorio. GitHub Packages
+Para descargar el complemento y los artefactos de Maven, usa una cuenta con acceso de lectura al
+repositorio y crea un *personal access token (classic)* con el permiso `read:packages`. GitHub Packages
 para Maven requiere un token clásico y rechaza los tokens *fine-grained*.
 
 Instala Kore **0.2.0**. Usa la misma versión para el plugin, el runtime, el procesador y las integraciones.
@@ -92,9 +106,9 @@ dependencyResolutionManagement {
 
 ### Configurar CI
 
-En el repositorio de tu app, crea la variable `KORE_PACKAGES_USER` con el usuario de GitHub
-y el secreto `KORE_PACKAGES_TOKEN` con su token clásico con `read:packages`. Pasa el par en el
-paso de Gradle del workflow del cliente.
+En el repositorio de tu app, guarda tu nombre de usuario de GitHub en la variable `KORE_PACKAGES_USER`
+y el token clásico de esa cuenta con permiso `read:packages` en el secreto `KORE_PACKAGES_TOKEN`.
+Pasa ambos valores al paso de Gradle en el flujo de CI.
 
 ```yaml
 - run: ./gradlew build
@@ -111,17 +125,17 @@ desde el repositorio de tu app se requiere el token clásico.
 
 | Requisito | Versión o plataforma |
 |---|---|
-| Kotlin | 2.5 o superior para las bibliotecas. E3 y su migración requieren 2.5.x. Con otra versión se omite E3 y se avisa una vez por build. |
-| Mokkery | 3.7.0 con Kotlin 2.5.x. Tests de KMP, JVM y Android. [Configuración para AGP 9](/kore/es/reference/plugin/#mocks). |
+| Kotlin | 2.5 o superior para las bibliotecas. E3 y `koreNameArguments` requieren Kotlin 2.5.x. Con otras versiones, Kore omite E3 y avisa una vez por compilación de Gradle. |
+| Mokkery | 3.7.0 con Kotlin 2.5.x. Pruebas de KMP, JVM y Android. [Configuración para AGP 9](/kore/es/reference/plugin/#mocks). |
 | Compose UI Test | 1.13.0. Pantallas y raíz de la app en `desktopTest` y pruebas JVM de escritorio. |
 | Robolectric | 4.17. Arranque de la app Android en `androidHostTest`, sobre la JVM. |
 | Gradle | 9.6.0 o superior para el plugin de Kore. |
 | KSP | KSP2 (2.3.15). |
-| JVM y Android | JDK 17 o superior. |
-| Android en ejecución | API 24 como mínimo (`minSdk`). |
+| JVM y Android | JDK 17 o superior para los artefactos base. En Desktop, `kore-speech-whisper` requiere la JVM 21. |
+| Android en ejecución | API 24 como mínimo (`minSdk`) o 26 para `kore-speech-whisper`. |
 | Android para compilar | Instala `platforms;android-37.1` para compilar los módulos Android de Kore y del proyecto generado por la CLI. |
 | iOS | `iosArm64` e `iosSimulatorArm64`. |
 | Desktop y Web | JVM en Desktop. `js` y `wasmJs` en navegador. |
 | Dependencias de `kore` | Coroutines 1.11.0, Lifecycle ViewModel y Saved State 2.11.0, Koin 4.2.2. |
 | Dependencias de `kore-compose` | Compose Multiplatform 1.13.0 y Koin Compose ViewModel 4.2.2. |
-| Dependencia de `kore-networking` | Ktor 3.6.2. |
+| Dependencias de `kore-networking` | Ktor Client Core 3.6.2 y Kotlin Serialization JSON 1.11.0. |

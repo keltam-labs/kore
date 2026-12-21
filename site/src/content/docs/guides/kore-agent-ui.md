@@ -13,11 +13,10 @@ Configure [GitHub Packages access](/kore/reference/versions/#resolve-from-github
 implementation("com.keltam.kore:kore-agent-ui:0.2.0")
 ```
 
-The app supplies an `LlmClient` and its navigation scope's `KoreDriver`. Register the client
-in Koin and pass it in a module to `startKore`. The Kore plugin discovers the chat module and
-registers its view model. If KSP doesn't have the driver on its classpath, add `kore-driver`
-as a direct app dependency. See the [agent guide](/kore/guides/agent/) to choose the client
-and connect your backend.
+Provide an `LlmClient` and the `KoreDriver` from your app’s navigation scope. Register the client
+in a Koin module and pass that module to `startKore`. Kore discovers the chat module and registers
+its view model. If KSP can’t find the driver on its classpath, add `kore-driver` directly to the app.
+See the [agent guide](/kore/guides/agent/) to choose a client and connect your backend.
 
 ```kotlin
 val chatDependencies = module {
@@ -33,9 +32,9 @@ If you also load `koreModules`, use
 
 ## Mount the chat
 
-Inside a bounded container, render the chat alongside `KoreNavHost`, outside navigation entries.
-That keeps the session alive as the destination changes. The chat mounts as a composable
-and stays out of the driver's screen catalog.
+Place `AgentChat` next to `KoreNavHost` in a container with bounded dimensions. Keep it outside
+individual navigation entries so the conversation survives destination changes. The chat is a
+composable and doesn’t appear in the driver’s screen catalog.
 
 With `LocalViewModelStoreOwner`, the chat lives until the owner's store clears. Without an external
 owner, it lives until it leaves the composition.
@@ -56,9 +55,10 @@ Box(modifier = Modifier.fillMaxSize()) {
 - `Embedded` fills the allotted space. Give it a bounded height, for example with
   `Modifier.heightIn(max = 480.dp)` inside a scrollable parent.
 
-The view model takes the explicit `AgentChat` configuration when creating the session. If you
-omit it, the view model uses the Koin registration or the defaults. `AgentChatConfig` lets you
-adjust `systemPrompt` and `approvalPolicy` along with these values.
+When the view model creates the session, it uses the `config` you pass to `AgentChat`. This replaces
+the Koin configuration, so the example above disables voice and uses the default language tag `en`.
+If you omit `config`, the view model uses the Koin registration or falls back to the defaults.
+`AgentChatConfig` lets you set `systemPrompt`, `approvalPolicy` and the following options.
 
 | Option | Default |
 |---|---|
@@ -78,7 +78,7 @@ and `empty`. You can reuse public components from `AgentChatDefaults` in your sl
 
 If you render the entire UI, use `items` for messages and steps, `input` for the draft,
 `running` and `thinking` for progress, and `error` for failures. Send `UpdateInput`, `Send`,
-`Cancel` or `Clear` to the view model via `execUiIntent`. `Clear` starts a new session.
+`Cancel` or `Clear` to the view model via `execUiIntent`. `Clear` stops listening, cancels any active turn and starts a fresh session.
 
 ## Confirm tool calls
 
@@ -106,9 +106,9 @@ On Web, the chat uses the browser's recognizer by default. On Android, iOS or De
 register a `SpeechRecognizer` in Koin with your platform's backend. Voice is enabled by default.
 You can change its language with `voiceLanguageTag`.
 
-With Whisper, request permission before starting to listen from the chat. You can request it
-from an app control or replace the scaffold's `input` slot and intercept
-`StartDictation` and `EnableVoiceMode`. Send the start intent only if `request()` returns `true`.
+On Android and iOS, get microphone permission before starting Whisper from the chat. Request it from
+an app control, or replace the scaffold’s `input` slot to intercept `StartDictation` and
+`EnableVoiceMode`. Send the start intent only if `request()` returns `true`.
 
 - **Android.** Check that the merged manifest includes `android.permission.RECORD_AUDIO`.
   Create `AndroidMicrophonePermission(activity = activity)` in `onCreate` and call `request()` from a user gesture.

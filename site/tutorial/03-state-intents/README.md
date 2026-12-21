@@ -1,11 +1,15 @@
 # 03-state-intents
 
-Run these commands from the Kore root directory with JDK 17 and the Android SDK configured.
+Type a title and click “Add”. The test checks that typing changes only the draft and that adding the
+task appends it to the list and clears the field.
+
+Set up JDK 17 and the Android SDK. From the root of the Kore repository, run the first command to
+open the desktop app. Close the window, then run the second command. The JVM tests check generated
+intent dispatch without opening a window.
 
 ```sh
 ./gradlew -p site/tutorial/03-state-intents -Pkore.ios=false :app:run
 ./gradlew -p site/tutorial/03-state-intents -Pkore.ios=false :app:test
 ```
 
-The JVM tests exercise generated intent dispatch without opening a window.
-To export the recording for the site, run `npm run record -- 03-state-intents` from `site/`.
+To regenerate the site’s test recording, run `npm run record -- 03-state-intents` from `site/`.

@@ -2,44 +2,49 @@
 
 [English](testing.md)
 
-| Nivel | Qué comprueba | Dónde vive | Clase | Herramientas | Qué se sustituye | Tarea Gradle |
+| Nivel | Qué comprueba | Ubicación | Clase | Herramientas | Qué se sustituye | Tarea Gradle |
 |---|---|---|---|---|---|---|
 | Unitaria | Estado, efectos o resultado de un tipo | `commonTest` del módulo | `NotesViewModelTest` | `runKoreTest`, Mokkery, `kotlin.test` | Interfaces externas al tipo, con casos de uso reales | `desktopTest` o `testAndroidHostTest` |
 | UI | Interacciones y contenido de la pantalla real | `ui/src/desktopTest` | `NotesScreenTest` | `runComposeUiTest`, Koin y Mokkery | Repositorios o fuentes externas a la pantalla | `desktopTest` |
 | UI de Android | Arranque, recursos y configuración de la raíz | `apps/main/src/androidHostTest` | `AndroidAppTest` | Robolectric y JUnit 4 | Entorno Android en la JVM | `testAndroidHostTest` |
 | Integración | Capa de datos real desde el repositorio o la fuente remota | `data/src/commonTest` | `NotesRepositoryIntegrationTest` o `NotesRemoteDSIntegrationTest` | `runTest`, `fakeHttpClient` y MockEngine | Servidor externo. Base de datos en memoria si existe | `desktopTest` o `testAndroidHostTest` |
 
-En un proyecto de la CLI, `./gradlew desktopTest testAndroidHostTest` ejecuta los tres niveles.
-Los tests de `commonTest` también corren en los demás targets del módulo. En la muestra JVM
-`samples/desktop`, las pruebas viven en `src/test` y corren con
+Si creaste el proyecto con la CLI, `./gradlew desktopTest testAndroidHostTest` ejecuta las pruebas
+unitarias, de interfaz y de integración.
+Las pruebas de `commonTest` también se ejecutan en las demás plataformas del módulo. En el ejemplo
+para JVM (`samples/desktop`), las pruebas están en `src/test`. Ejecútalas con
 `./gradlew :samples:desktop:feature:notes:test :samples:desktop:app:test`.
 
 ## Pruebas unitarias
 
-`kore-test` trae lo necesario para probar un `KoreViewModel` en un test común (`commonTest`), en cualquier
-plataforma: `runKoreTest { }`, que corre el test con los dispatchers de Kore cambiados por uno de test;
-`awaitIdle` y `awaitCondition`, que esperan a que el ViewModel termine o a que se cumpla una condición y fallan con
-un mensaje claro si no pasa, y `collectUiEffects`, que junta los efectos que envía el ViewModel.
-Los tests de Kore usan este mismo artefacto.
+Con `kore-test` puedes probar un `KoreViewModel` en `commonTest` en cualquier plataforma.
+`runKoreTest { }` usa un dispatcher de prueba para ejecutar las corrutinas de Kore.
+Usa `awaitIdle` para esperar a que terminen los intents y `awaitCondition` para esperar a que
+se cumpla una condición. Ambas funciones lanzan `AssertionError` si se agota el tiempo.
+Con `collectUiEffects` puedes comprobar qué efectos envió el ViewModel y en qué orden.
+Kore usa este mismo artefacto en sus pruebas.
 
 ## Qué se prueba y qué se sustituye
 
-El tipo bajo prueba es real. Mokkery sustituye interfaces externas, como repositorios, fuentes de datos y servicios.
-Para probar un ViewModel, construye sus casos de uso reales e inyecta los mocks en sus constructores.
-Para probar un caso de uso, llama a su único `invoke` y comprueba el resultado y las llamadas al repositorio.
-Para probar un repositorio, sustituye sus fuentes. Los mappers son funciones puras y se prueban sin mocks.
+Prueba la implementación real y sustituye las dependencias externas con mocks de Mokkery.
 
-El módulo `fixture` reúne los builders de modelos que comparten los tests de `data` y `ui`.
-Los builders de `Params` y `Result` de cada caso de uso viven junto a su test en `commonTest` de `domain`.
-Cada función da valores por defecto que el test puede
-sobrescribir, por ejemplo `buildNote(text = "Water plants")`. El mock se crea en el test que define su comportamiento.
+- Para probar un ViewModel, crea sus casos de uso reales e inyecta los mocks de los repositorios
+  o servicios en sus constructores.
+- Para probar un caso de uso, llama a su único `invoke` y comprueba el resultado y las llamadas al repositorio.
+- Para probar un repositorio, sustituye sus fuentes de datos.
+- Prueba los mapeadores como funciones puras, sin mocks.
+
+`kore new repository` guarda en `fixture` las funciones que crean modelos para las pruebas de `data` y `ui`.
+Deja las que construyen `Params` y `Result` junto a la prueba de cada caso de uso, en `commonTest`
+del módulo `domain`. Define valores por defecto para que cada prueba solo indique los que necesita
+cambiar, como en `buildNote(text = "Water plants")`. Crea cada mock en la prueba que define su comportamiento.
 
 ## La dependencia
 
-Con Kotlin 2.5.x, el plugin de Kore configura Mokkery 3.7.0 para tests de KMP, JVM y Android.
-Para los tests unitarios de apps con Kotlin integrado de AGP 9, declara
+Con Kotlin 2.5.x, el complemento de Kore configura Mokkery 3.7.0 para pruebas de KMP, JVM y Android.
+Si tu app usa el Kotlin integrado de AGP 9 y la versión no es 2.5.x, declara
 `id("org.jetbrains.kotlin.jvm") version "2.5.0" apply false` en el bloque `plugins` de la raíz.
-Con una versión de Kotlin incompatible, Kore omite Mokkery y avisa una vez por build.
+Con una versión de Kotlin incompatible, Kore omite Mokkery y emite un aviso por compilación.
 `kore { mocks = false }` lo desactiva sin aviso. Usa `kore { testing() }` para agregar `kore-test` de forma independiente.
 
 Si configuras las dependencias a mano, aplica `id("dev.mokkery") version "3.7.0"` al módulo y agrega lo siguiente.
@@ -60,8 +65,10 @@ kotlin {
 }
 ```
 
-`kore-test` trae `kotlinx-coroutines-test` como `api`: `runTest`, `TestScope`, `advanceTimeBy` y los
-dispatchers de test quedan a mano sin otra dependencia. Usa la misma versión que `kore`.
+Usa la misma versión de `kore-test` y `kore`. Como `kore-test` expone `kotlinx-coroutines-test`
+con `api`, puedes usar `runTest`, `TestScope`, `advanceTimeBy` y los dispatchers de prueba sin agregar
+otra dependencia. Para llamar a `bindKoreIntents`, debes aceptar el uso de `KoreInternalApi`.
+La CLI agrega `@file:OptIn(KoreInternalApi::class)` al archivo de prueba.
 
 ## Un test
 
@@ -105,53 +112,62 @@ class SessionViewModelTest {
 }
 ```
 
-Paso a paso:
+1. **Usa `runKoreTest { }` en lugar de `runTest { }`.** Durante la prueba, `KoreDispatchers.provider`
+   usa un `UnconfinedTestDispatcher` con el reloj de la prueba. Al salir del bloque, `runKoreTest`
+   restaura el proveedor original aunque la prueba falle.
+2. **Crea el ViewModel dentro del bloque.** El ViewModel conserva el proveedor que lee al construirse.
+   Si lo creas fuera del bloque, por ejemplo en una propiedad de la clase de prueba, usará por defecto
+   los dispatchers de la plataforma.
+3. **Llama a `bindKoreIntents` una sola vez por ViewModel.** Así conectas los intents con la función
+   `dispatch<ViewModel>Intent` que Kore genera para cada `@KoreModel`. Como la función es `internal`,
+   puedes llamarla desde las pruebas del mismo módulo de Gradle. En la app, el módulo de Koin que
+   genera Kore se encarga de la conexión. Sin ella, los intents quedan pendientes. A los cinco segundos
+   del primer intent, Kore envía un único aviso a `UncaughtIntentErrors`. Si se agota el tiempo de
+   `awaitIdle`, el mensaje también te recuerda que revises la conexión.
+4. **Guarda la lista que devuelve `collectUiEffects(handler = viewModel)`.** Recibe los efectos pendientes
+   de inmediato y agrega los demás en orden hasta que termina la prueba, sin que tengas que adelantar
+   el reloj. El búfer admite 64 efectos pendientes. Si se llena, Kore descarta los que lleguen y avisa
+   a `UncaughtIntentErrors`. Evita llamar también a `viewModel.collectUiEffects { }` porque los dos
+   receptores se repartirían los efectos. `kore-test` usa la API experimental `UnconfinedTestDispatcher`
+   e incluye el `@OptIn` necesario para esta llamada.
+5. **Envía el intent con `execUiIntent`**, igual que la pantalla. Con el dispatcher de `runKoreTest`,
+   el intent se ejecuta de inmediato hasta la primera suspensión, sin adelantar el reloj.
+6. **Espera con `awaitIdle(owner = viewModel)`.** Kore cuenta cada intent desde que lo envías hasta
+   que termina su corrutina, incluidas las corrutinas hijas de operaciones como
+   `coroutineScope { launch { } }` y `awaitAll`. También cuenta los intents que se envían desde
+   esa acción al mismo ViewModel. Después puedes comprobar `uiState`, los subestados y los efectos.
+7. **Comprueba la llamada con `verifySuspend`** cuando termine el intent. Si el trabajo se ejecuta
+   por separado, espera a que cambie el estado con `awaitCondition` y verifica la llamada una sola vez.
 
-1. **`runKoreTest { }`** en lugar de `runTest { }`. Mientras dura el bloque, `KoreDispatchers.provider` es uno con
-   un `UnconfinedTestDispatcher` del reloj del test; al terminar, aunque el test falle, vuelve el que había.
-2. **El ViewModel se construye dentro del bloque.** Lee `KoreDispatchers.provider` al construirse y lo usa toda su
-   vida: uno construido fuera (en una propiedad de la clase de test, por ejemplo) corre en los dispatchers de la
-   plataforma.
-3. **`bindKoreIntents`** conecta el despacho de intents con la función que genera Kore para cada `@KoreModel`,
-   `dispatch<ViewModel>Intent`: es `internal`, así que la ve el test del mismo módulo Gradle. En la app lo conecta
-   el módulo de Koin generado. Se conecta una sola vez por ViewModel. Sin
-   `bindKoreIntents`, los intents esperan sin atenderse: a los 5 segundos del primer intent Kore avisa una vez en
-   `UncaughtIntentErrors`, y el mensaje de `awaitIdle` sugiere esa causa.
-4. **`collectUiEffects(handler = viewModel)`** empieza a recibir los efectos hasta que termine el test y devuelve la lista que
-   los va juntando, en orden. Cada efecto queda en la lista en cuanto se envía, sin avanzar el reloj, y los que se
-   enviaron antes de llamarla llegan enseguida. Como cada efecto se entrega una sola vez, el test no colecta además
-   con `viewModel.collectUiEffects { }`. Recibe con un `UnconfinedTestDispatcher`, que es API experimental de
-   coroutines, pero el opt-in queda dentro de `kore-test`: el test no necesita `@OptIn`.
-5. **`execUiIntent`** envía el intent, como la pantalla. Con el dispatcher de `runKoreTest`, el intent empieza a
-   correr ahí mismo, sin avanzar el reloj, hasta su primera suspensión.
-6. **`awaitIdle(owner = viewModel)`** espera a que no queden intents en curso: cada intent cuenta desde que se envía hasta
-   que termina su corrutina, con lo que lanzó dentro (`coroutineScope { launch { } }`, `awaitAll`), y también los
-   intents que envió a su vez. Después, el test afirma sobre `uiState`, los substates o los efectos recibidos.
-7. **`verifySuspend`** comprueba la llamada una vez que termina el intent. Para trabajo independiente,
-   espera con `awaitCondition` un cambio observable de estado y verifica la llamada una sola vez.
+Para probar la navegación, llama a `collectNavigation(viewModel = viewModel)` antes de enviar el
+intent. Usa el objeto `NavigationAssertions` que devuelve para comprobar la secuencia de navegación
+con `assertNavigated`, `assertBack`, `assertBackTo` o `assertReplacedAll`. Si la primera orden
+pendiente coincide con la esperada, la comprobación la elimina de la lista. Al final, llama a
+`assertNoNavigation()` para confirmar que no quedan órdenes pendientes.
 
 ## Esperar
 
 | Función | Espera a | Al agotarse el tiempo (10 s por defecto) |
 |---|---|---|
 | `awaitIdle(owner = viewModel)` | Que el ViewModel no tenga intents en curso | Falla con `AssertionError`: «`SessionViewModel` still has pending intents after waiting 10s (did you forget to call bindKoreIntents?)» |
-| `awaitCondition { condition }` | Que la condición se cumpla; la vuelve a evaluar cada pocos milisegundos | Falla con `AssertionError`: «awaitCondition was not satisfied after waiting 10s» |
+| `awaitCondition { condition }` | Que se cumpla la condición (la revisa cada 5 ms) | Falla con `AssertionError`: «awaitCondition was not satisfied after waiting 10s» |
 
-`awaitIdle` es la que conviene casi siempre. `awaitCondition` sirve para lo que no cuenta como intent en curso: lo que
-el ViewModel lanza aparte en su `viewModelScope` (una suscripción a un `Flow`, `onSignal`) o un error que llega a
-`UncaughtIntentErrors`. Las dos aceptan otro plazo: `awaitIdle(owner = viewModel, timeout = 2.seconds)`.
+Usa `awaitIdle` en la mayoría de las pruebas. Para el trabajo que el ViewModel inicia por separado
+en `viewModelScope`, como una suscripción a un `Flow` o un listener de `onSignal`, usa `awaitCondition`.
+También te sirve para esperar a que un error llegue a `UncaughtIntentErrors`. Puedes ajustar el
+tiempo de espera en ambas funciones, por ejemplo con `awaitIdle(owner = viewModel, timeout = 2.seconds)`.
 
-Las dos vuelven sin suspender si el ViewModel ya está ocioso o la condición ya se cumple. Si no, esperan con el reloj
-real, en un hilo de `Dispatchers.Default`: el intent puede estar esperando a otro hilo (un
-`withContext(context = Dispatchers.Default)` en un repositorio) y con el reloj del test el plazo vencería enseguida. Mientras
-esperan, el test queda suspendido y `runTest` avanza el reloj del test, así que los temporizadores del ViewModel
-pueden vencer entretanto (ver abajo).
+Si no quedan intents pendientes o la condición se cumple desde el inicio, la función correspondiente
+vuelve sin suspender la corrutina. De lo contrario, mide el tiempo real con `Dispatchers.Default`.
+Así, si el repositorio usa `withContext(context = Dispatchers.Default)`, el reloj virtual no agota
+el plazo mientras el intent espera a otro hilo. Durante la espera, `runTest` puede adelantar el
+reloj virtual y hacer que venzan los temporizadores del ViewModel.
 
 ## Temporizadores
 
-El `viewModelScope` corre en el dispatcher del test, así que los substates temporizados (`enable(duration = …)`),
-`singleJobHandler()` y cualquier `delay` del ViewModel usan el reloj virtual: no tardan en tiempo real, y el test los
-controla con `advanceTimeBy` y `runCurrent`.
+`viewModelScope` usa el dispatcher de la prueba. Por eso puedes controlar los subestados con duración
+limitada (`enable(duration = …)`), `singleJobHandler()` y los `delay` que usan ese dispatcher con
+`advanceTimeBy` y `runCurrent`, sin esperar en tiempo real.
 
 ```kotlin
 @Test
@@ -166,19 +182,29 @@ fun givenSaved_whenTwoSecondsPass_thenToastCloses() = runKoreTest {
 }
 ```
 
-Para comprobar un substate temporizado antes de que venza, el test lo mira antes de llamar a `awaitIdle` o
-`awaitCondition`, o sin esperar si el intent no suspende: mientras el test espera, `runTest` salta el tiempo del
-temporizador.
+El ejemplo supone que `Save` activa `Saved` durante dos segundos. `advanceTimeBy` se detiene justo antes
+de ejecutar las tareas programadas para el instante final. Por eso la prueba avanza 2001 ms y cubre
+los dos segundos completos.
 
-`enable()` habilita el substate en el slot de la clase del valor, aunque se declare con su supertipo, así que el test
-lo observa por esa clase concreta (`EditorUiSubstate.Saved`). Para el slot de un supertipo, el ViewModel usa
-`enableUiSubstate(kClass = Supertype::class, value = value)` y el test lo observa por el supertipo.
+Comprueba el subestado mientras siga activo. Si el intent no se suspende, hazlo de inmediato.
+Si llamas a `awaitIdle` o `awaitCondition`, `runTest` puede adelantar el reloj hasta que venza el plazo.
+
+`enable()` identifica el subestado por la clase concreta del valor, aunque lo declares con un supertipo.
+En el ejemplo, observa `EditorUiSubstate.Saved`. Para identificarlo por el supertipo, llama a
+`enableUiSubstate(kClass = Supertype::class, value = value)` en el ViewModel y observa ese supertipo en la prueba.
 
 ## Errores no atrapados
 
-Un error que se escapa de una `@Action` no hace fallar el test: el runtime lo atrapa, sigue con el siguiente intent
-y lo entrega a `UncaughtIntentErrors`, que por defecto imprime la traza. Para comprobarlo, el test instala un
-registro y lo quita al terminar, porque es un objeto único:
+Kore inicia los intents en el orden en que llegan. Si una acción se suspende, la siguiente puede
+empezar mientras la primera espera. Una excepción que escapa de una `@Action` no hace fallar la
+prueba por sí sola ni detiene los demás intents. Kore la envía a `UncaughtIntentErrors`, que por
+defecto imprime la traza. Esto incluye los errores por tiempo de espera dentro de una acción si
+su corrutina sigue activa. Cancelar el propio intent no cuenta como error.
+
+Para comprobar los errores, instala una función que los registre y quítala al terminar. Como todas
+las pruebas comparten `UncaughtIntentErrors`, ejecuta en serie las que cambien esa función. La lista
+del ejemplo supone que los errores llegan de uno en uno. Si varios hilos pueden informar errores a
+la vez, usa una estructura de datos que admita escrituras simultáneas.
 
 ```kotlin
 private val errors = mutableListOf<Throwable>()
@@ -190,20 +216,21 @@ private val errors = mutableListOf<Throwable>()
 
 ## Lo que hay que saber
 
-- **No instala `Dispatchers.Main`.** Con el proveedor de `runKoreTest`, Kore no lo usa: el `viewModelScope` y los
-  intents corren en el `DispatcherProvider`. Solo lo necesita el código propio que lance en `Dispatchers.Main`
-  directamente (o un `ViewModel` de androidx sin scope propio, cuyo `viewModelScope` usa `Dispatchers.Main`); ese
-  test llama a `Dispatchers.setMain(StandardTestDispatcher())` antes de `runKoreTest` y a `Dispatchers.resetMain()`
-  al terminar. `setMain` y `resetMain` son API experimental de coroutines: ese test lleva
-  `@OptIn(ExperimentalCoroutinesApi::class)`, y también el que use `UnconfinedTestDispatcher` por su cuenta.
-- **No fija un hilo.** Tras suspender, la corrutina sigue en el hilo que la reanuda. Para comprobar qué corre en
-  `main`, el test instala a mano en `KoreDispatchers.provider` un `DispatcherProvider` con un
-  `StandardTestDispatcher` propio del mismo `testScheduler`, distinto del de `runTest`, y lo restaura al terminar.
-- **Al terminar el bloque, `runTest` corre lo que quede en el reloj del test.** Una corrutina del `viewModelScope`
-  que repite un `delay` para siempre (un sondeo) no lo deja terminar: el test cancela antes el `viewModelScope`
-  (`viewModel.viewModelScope.cancel()`, con la extensión de androidx).
-- **`KoreDispatchers.provider` es uno solo para todo el proceso.** Los tests que lo cambian no corren en paralelo
-  dentro del mismo proceso.
+- **`runKoreTest` no cambia `Dispatchers.Main`.** Kore ejecuta `viewModelScope` y los intents con
+  `DispatcherProvider`. Si tu código usa `Dispatchers.Main` directamente o mediante un `ViewModel`
+  de AndroidX sin un ámbito propio, llama a `Dispatchers.setMain(StandardTestDispatcher())` antes
+  de `runKoreTest` y a `Dispatchers.resetMain()` al terminar. Ambas funciones son experimentales.
+  Agrega `@OptIn(ExperimentalCoroutinesApi::class)` a esa prueba y a las que usen
+  `UnconfinedTestDispatcher` directamente.
+- **Una corrutina puede cambiar de hilo.** Después de una suspensión, continúa en el hilo que la
+  reanuda. Para comprobar qué se ejecuta en `main`, asigna a `KoreDispatchers.provider` un
+  `DispatcherProvider` con su propio `StandardTestDispatcher`. Usa el mismo `testScheduler`
+  que `runTest` y otro dispatcher. Restaura el proveedor al terminar.
+- **Al salir del bloque, `runTest` ejecuta las tareas pendientes del reloj virtual.** Si una
+  corrutina de `viewModelScope` repite un `delay` indefinidamente, por ejemplo para hacer consultas
+  periódicas, la prueba no termina. Cancela el ámbito al final del bloque con
+  `viewModel.viewModelScope.cancel()` y la extensión de AndroidX.
+- **Todo el proceso comparte `KoreDispatchers.provider`.** Ejecuta en serie las pruebas que lo cambian.
 
 ## Probar la pantalla
 
@@ -211,20 +238,23 @@ private val errors = mutableListOf<Throwable>()
 en el objeto `<X>Tags` junto a `<X>Screen`. El tag identifica un control de Compose y queda fuera
 del contrato MVI. Usa `<screen>.<element>` en minúsculas, por ejemplo `notes.add`, y agrega el
 ID estable para filas repetidas, como `notes.delete.1`. Aplica `Modifier.testTag(tag = NotesTags.ADD)`
-al botón. El texto sirve para comprobar lo que ve la persona y el tag permanece al traducirlo.
+al botón. Usa el texto para comprobar lo que ve el usuario. Los tags no cambian con el idioma.
 
 Cada componente declara los tags de los controles que crea. El chat de Kore encapsula sus botones
 y su campo de entrada sin exponer tags. Por eso `AppChatTest` usa el texto de los botones y la
 descripción accesible del campo. Si cambia el idioma, revisa esos selectores.
 
-Importa `androidx.compose.ui.test.v2.runComposeUiTest` para que Compose encole las corrutinas del test.
-En un host, `Stateful<VM>` usa el ViewModel de la entrada si coinciden el propietario y la clase.
-Fuera del host, lo resuelve con `koinViewModel`. En la feature construye el ViewModel real con
-`SavedStateHandle`, sus casos de uso reales y el repositorio de Mokkery. En `commonTest`, una sola función por ViewModel
-construye la instancia y conecta `bindKoreIntents` al despacho de KSP. La prueba unitaria y la de
-pantalla llaman a esa función, como `notesViewModel(repository = repository)` en la muestra.
-Solo la prueba de pantalla registra esa instancia en Koin y lo cierra en `@AfterTest`.
-`ScreenPreview` omite esta resolución y sirve para previews.
+Importa `androidx.compose.ui.test.v2.runComposeUiTest` para que Compose encole las corrutinas de la prueba.
+`Stateful<VM>` reutiliza el ViewModel de la entrada de navegación solo si coinciden el
+`ViewModelStoreOwner` y la clase exacta. En los demás casos, lo busca con `koinViewModel`, salvo
+en `ScreenPreview`, que proporciona los datos de la vista previa directamente.
+
+En `commonTest` del módulo de la feature, define una función auxiliar por ViewModel. Crea la
+instancia con `SavedStateHandle`, los casos de uso reales y un mock del repositorio que crees con Mokkery.
+Luego llama a `bindKoreIntents` con la función de despacho que genera KSP. Usa la misma función
+auxiliar en la prueba unitaria y en la de pantalla, como hace el ejemplo de escritorio con
+`notesViewModel(repository = repository)`.
+Solo la prueba de pantalla registra la instancia en Koin y llama a `stopKoin()` en `@AfterTest`.
 
 ```kotlin
 @OptIn(ExperimentalTestApi::class)
@@ -259,21 +289,22 @@ class NotesScreenTest {
 }
 ```
 
-`waitForIdle()` espera a Compose. Para una corrutina del ViewModel usa `waitUntil` con una
-condición observable y un límite. No anides `runKoreTest` en `runComposeUiTest`. Los tests que
-usan Koin global se ejecutan en serie y `@AfterTest` cierra Koin incluso si falla una aserción.
+`waitForIdle()` espera a que Compose termine su trabajo. Para esperar a una corrutina del ViewModel,
+usa `waitUntil` con una condición observable y un tiempo límite. No anides `runKoreTest` dentro de
+`runComposeUiTest`. Ejecuta en serie las pruebas que usan la instancia global de Koin. Llama a
+`stopKoin()` en `@AfterTest` para cerrar Koin aunque falle una aserción.
 
-Para comprobar navegación monta la raíz con `startKore()` y `setContent { App() }`, pulsa el control
-y comprueba el destino visible. El plugin genera `KoreStart.kt` en la app y KSP genera `koreModules`.
-El arranque carga esos módulos después de la configuración inicial. La feature usa su propio módulo
-de test porque carece del arranque de la app.
+Para probar la navegación, inicia la app con `startKore()` y `setContent { App() }`, pulsa el control
+y comprueba el destino visible. El complemento genera `KoreStart.kt` en la app y KSP genera `koreModules`.
+`startKore()` carga esos módulos después de aplicar la configuración inicial. Como la feature no
+tiene acceso al código de arranque de la app, usa su propio módulo de Koin para las pruebas.
 
 `kore init` declara Compose UI Test y el runtime de escritorio en el proyecto generado. En
 `androidHostTest` de la app compartida agrega Robolectric, Activity Compose y JUnit, y activa
-`isIncludeAndroidResources` en `withHostTest`. El test monta `App()` en una `ComponentActivity`
-y comprueba que Compose recibe el idioma configurado. Las interacciones se cubren en escritorio.
-El catálogo limita esas dependencias a los targets que las usan. `testing()` agrega `kore-test`
-sin arrastrar Compose ni Robolectric a `commonTest`.
+`isIncludeAndroidResources` en `withHostTest`. La prueba monta `App()` en una `ComponentActivity`
+y comprueba que Compose recibe el idioma configurado. Las pruebas de escritorio cubren las interacciones.
+Gradle agrega esas dependencias solo a los conjuntos de fuentes que las necesitan. `testing()` incluye `kore-test`
+sin añadir Compose ni Robolectric a `commonTest`.
 
 ## Integración de datos
 
@@ -281,16 +312,19 @@ Prueba la capa de datos real en `data/src/commonTest`. Si hay repositorio, empie
 `kore new repository` genera `<X>RepositoryIntegrationTest` con el almacén real en memoria.
 Si usas una base de datos, crea una en memoria por prueba.
 
-Cuando no hay repositorio, empieza por la fuente remota. `kore new api` genera
-`<X>RemoteDSIntegrationTest` y la receta `// kore:test api v3` en el contrato.
-Como en CI, crea la API con `kore new api profile Profile` en la feature `profile`.
-Para regenerar su prueba, ejecuta `kore new test profile ProfileRemoteDS --force`.
+Si no tienes repositorio, empieza por la fuente de datos remota. `kore new api` genera
+`<X>RemoteDSIntegrationTest` tanto si la feature tiene repositorio como si no. También agrega a la
+interfaz el comentario `// kore:test api v3`, que le indica a la CLI qué prueba generar.
 
-Sustituye el servidor con `fakeHttpClient`. En el caso de éxito comprueba que `request.method` es
+Para crear la API en la feature `profile`, ejecuta `kore new api profile Profile`, igual que en CI.
+Si quieres regenerar la prueba, ejecuta `kore new test profile ProfileRemoteDS --force`. Este comando
+sobrescribe el archivo de prueba.
+
+Simula el servidor con `fakeHttpClient`. Para probar una respuesta correcta, comprueba que `request.method` es
 `HttpMethod.Get` y que `request.url.encodedPath` es `/items`. Devuelve JSON con
 `Content-Type: application/json` y compara `Output.Success` con la lista de modelos esperada.
-Así se ejercitan la decodificación del DTO y el mapper real desde la implementación generada de
-`@RemoteDS`. Ante un rechazo HTTP, comprueba el tipo de error y el código de respuesta.
+Así compruebas que la implementación de `@RemoteDS` que genera Kore decodifica el DTO y aplica
+el mapeador real. Si el servidor devuelve un error HTTP, verifica el tipo de error y el código de respuesta.
 
 ```kotlin
 @Test
@@ -324,8 +358,12 @@ fun `Given an HTTP error when fetching items then the status code is preserved`(
 
 ### Fuentes remotas HTTP
 
-Usa `fakeHttpClient` para responder sin red. Si la fuente pide
-`@RemoteDS(client = "status")`, registra el cliente de prueba en Koin con
-`single(named("status")) { client }` o pásalo al proveedor con ese nombre.
-El fixture usa este segundo camino con `@HttpClientInstance(name = "status")`.
-[Prueba del cliente con nombre](../fixtures/app/src/commonTest/kotlin/com/keltam/kore/fixtures/app/WiringTest.kt#L164).
+Usa `fakeHttpClient` para simular respuestas sin conexión. La función usa `MockEngine` de Ktor,
+configura la negociación de contenido para JSON y usa `expectSuccess = true` por defecto.
+Cierra el cliente en un bloque `finally`.
+
+Si la fuente declara `@RemoteDS(client = "status")`, registra el cliente en un módulo de prueba con
+`single(named("status")) { client }` o pásaselo al proveedor con ese nombre. En la
+[prueba del cliente con nombre](../fixtures/app/src/commonTest/kotlin/com/keltam/kore/fixtures/app/WiringTest.kt#L175),
+Koin recibe `StatusClientConfig(client = client)` para que el proveedor con
+`@HttpClientInstance(name = STATUS_CLIENT)` use el cliente de prueba.

@@ -1,20 +1,20 @@
 ---
 title: Multimódulo y plugin
-description: 'Carga features directas y dependencias indirectas con el descubrimiento de Kore.'
+description: Descubre cómo carga Kore los registros de Koin de las dependencias directas e indirectas.
 ---
 
 import { Steps } from '@astrojs/starlight/components';
 
-En este ejemplo, `app` depende de `feature:notes` y `feature:about`. Las dos features dependen de
-`core:network` con `implementation`. Cada feature incluye el módulo de Koin que genera la red.
-Al cargar ambas, Koin recibe la misma instancia del módulo de red.
+En este ejemplo, `app` depende de `feature:notes` y `feature:about`. Las dos features declaran
+`core:network` como dependencia con `implementation`. Ambas incluyen la misma instancia del
+módulo de Koin que Kore genera para `core:network`.
 
 <Steps>
 
-1. Declara las versiones del plugin y KSP en la configuración Gradle, como en el
-   [instalación del plugin](/kore/es/tutorial/01-installation/). Aplica `com.keltam.kore` en cada módulo que aporte
-   registros y activa las integraciones que use ese módulo.
-2. Configura el plugin y las dependencias de las features en la app.
+1. Sigue la [guía de instalación](/kore/es/tutorial/01-installation/) para declarar en Gradle las
+   versiones de los complementos de Kore y KSP. Aplica `com.keltam.kore` en cada módulo que aporte
+   registros y activa las integraciones que necesite.
+2. Configura el complemento en la app y agrega las dos features como dependencias.
 
    ```kotlin title="app/build.gradle.kts"
    group = "com.ejemplo.app"
@@ -30,9 +30,9 @@ Al cargar ambas, Koin recibe la misma instancia del módulo de red.
    }
    ```
 
-3. En `core:network`, agrega el motor de la plataforma. Este ejemplo JVM usa `io.ktor:ktor-client-cio`
-   con la misma versión que el resto de Ktor. Registra el motor y el cliente con `@Single`. Koin pasa
-   el motor al cliente.
+3. Agrega a `core:network` el motor de Ktor para tu plataforma. Este ejemplo para la JVM usa
+   `io.ktor:ktor-client-cio` con la misma versión que las demás dependencias de Ktor. Registra
+   el motor y el cliente con `@Single`. Koin inyecta el motor en `httpClient`.
 
    ```kotlin
    import com.keltam.kore.Single
@@ -55,18 +55,24 @@ Al cargar ambas, Koin recibe la misma instancia del módulo de red.
 
 </Steps>
 
-`startKore { … }` aplica la configuración de Koin (logger, `allowOverride`, `androidContext` y propiedades)
-antes de cargar `koreModules`. Los módulos adicionales del bloque también se cargan primero. Si un módulo
-adicional y Kore registran la misma clave, gana la definición de Kore con la política predeterminada y el
-arranque falla con `allowOverride(override = false)`. Para reemplazar una definición de Kore, llama a
-`loadKoinModules(…)` después de `startKore()` o arranca manualmente con `startKoin` y carga el reemplazo al final.
+El ejemplo usa un registro común de Koin. Si usas interfaces HTTP `@RemoteDS`, registra el cliente
+con [`@HttpClientInstance`](/kore/es/guides/networking/) en lugar de `@Single` para que Kore
+pueda validarlo al compilar.
+
+En `startKore { … }` puedes configurar el registro de eventos, `allowOverride`, `androidContext`
+y las propiedades de Koin. Kore carga primero los módulos que agregues en el bloque y luego
+`koreModules`. Si ambos registran la misma clave, prevalece la definición de Kore por defecto.
+Con `allowOverride(override = false)`, una clave duplicada impide que la app arranque.
+Para reemplazar una definición de Kore, llama a `loadKoinModules(…)` después de `startKore()`
+o inicia Koin con `startKoin` y carga el reemplazo al final.
 
 ## Cómo se propagan los módulos
 
-El plugin usa la ruta Gradle como id. La app reúne los registros de las dependencias directas
-e indirectas. Por ejemplo, la feature puede usar el cliente HTTP de un módulo de red sin que la
-app declare otra dependencia sobre ese módulo.
+El complemento identifica cada módulo por su ruta de Gradle. Kore reúne los registros de las
+dependencias directas e indirectas. Así, las features pueden usar el cliente HTTP sin que `app`
+tenga que declarar una dependencia directa de `core:network`.
 
-`exclude(…)` recibe ids de módulos. Conserva las dependencias de Gradle y controla qué módulos
-carga Kore y qué clientes HTTP valida. Si otro módulo incluido depende del que quieres excluir y
-ya incluye sus registros, exclúyelo también o recompílalo sin esa inclusión.
+Pasa los identificadores de módulo a `exclude(…)` para elegir qué módulos carga Kore y qué
+clientes HTTP valida. Las dependencias de Gradle se mantienen intactas. La compilación falla
+si Kore no encuentra un identificador o si otro módulo incluido aporta los registros que quieres
+excluir. En ese caso, excluye también ese módulo o vuelve a compilarlo sin esos registros.

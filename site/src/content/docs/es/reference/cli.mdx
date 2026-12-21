@@ -5,35 +5,39 @@ description: 'Instala kore y genera proyectos, features, componentes y pruebas d
 
 ## Instalar
 
-Con la suscripción tienes acceso de lectura al repositorio privado `keltam-labs/kore`, necesario
-también para descargar los binarios de Releases. Hay binarios para macOS, Linux y Windows en amd64
-y arm64. Puedes cotejar el SHA-256 con `checksums.txt`. Extrae `kore` (o `kore.exe` en Windows) y
-ponlo en tu `PATH`.
+Tu suscripción te da acceso de lectura al repositorio privado `keltam-labs/kore`. Con ese acceso
+puedes descargar desde Releases los binarios para macOS, Linux y Windows en amd64 y arm64.
+Compara el SHA-256 del archivo descargado con el valor de `checksums.txt`. Extrae `kore`
+(`kore.exe` en Windows) y colócalo en un directorio de tu `PATH`.
 
-Para instalar con Go 1.26 o posterior, marca primero el módulo como privado.
+Si prefieres instalar la CLI con Go 1.26 o posterior, marca primero el módulo como privado.
 
 ```sh
 go env -w GOPRIVATE=github.com/keltam-labs/kore
 ```
 
 Si ya tienes otros patrones en `GOPRIVATE`, consérvalos y agrega `github.com/keltam-labs/kore`
-separado por comas. Puedes usar `github.com/keltam-labs/*` si también consumes otros módulos privados
+al final de la lista, después de una coma. Puedes usar `github.com/keltam-labs/*` si también usas otros módulos privados
 de la misma organización.
 
-Configura Git para autenticar en `github.com` por SSH, redirigiendo las URL HTTPS de GitHub a SSH,
-o agrega un token con acceso de lectura a `~/.netrc`.
+Para autenticarte en `github.com` por SSH, configura Git para que reescriba las URL HTTPS de GitHub
+como URL SSH. También puedes guardar un token de lectura en `~/.netrc`.
 
 ```sh
 go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.0
 kore init Notas --package com.ejemplo.notas
 ```
 
-`kore init` usa la versión de la CLI por defecto. `kore version` muestra la versión instalada y `kore --help` muestra la ayuda.
+Por defecto, `kore init` usa la versión de la CLI. Ejecuta `kore version` para consultar la versión
+instalada y `kore --help` para ver la ayuda.
 
 Para compilar el proyecto generado, configura las
 [credenciales de GitHub Packages](/kore/es/tutorial/01-installation/#credenciales-de-github-packages).
-Desde la raíz del proyecto, ejecuta `./gradlew spotlessCheck build`, igual que el workflow generado.
-Las plantillas ya nombran los argumentos y no requieren migración. Fuera de macOS, agrega `-Pkore.ios=false` para desactivar iOS.
+Desde la raíz del proyecto, ejecuta `./gradlew spotlessCheck build`. El flujo de CI generado ejecuta
+`./gradlew spotlessCheck desktopTest testAndroidHostTest build` para incluir explícitamente las
+pruebas de escritorio y las de Android en la JVM. Las plantillas ya usan argumentos nombrados,
+así que no necesitas ejecutar `koreNameArguments` en un proyecto recién generado.
+Si no usas macOS, agrega `-Pkore.ios=false` para desactivar iOS.
 
 ## Comandos
 
@@ -44,42 +48,48 @@ kore new feature perfil
 kore new screen perfil Detalle --description "Muestra el perfil"
 ```
 
-| Comando | Opciones propias | Qué genera |
+| Comando | Opciones del comando | Qué genera |
 |---|---|---|
-| `kore init <nombre>` | `--no-shell` abre Notas en el grafo `Main` sin generar una Shell. `--package <paquete>` obligatorio. `--dir <ruta>` elige el directorio exacto. `--web` agrega JS y Wasm. Para desplegar en una subruta, usa `--web-base-path <ruta>` (base predeterminada `/`). `--link-scheme <esquema>` y `--link-domains <dominio,...>` configuran la recepción de enlaces. `--kore-version <versión>` elige la versión de Kore. `--maven-local` habilita Maven Local y omite el workflow de CI generado. | Proyecto con wrapper de Gradle, Android, iOS, Desktop y una feature de notas. Por defecto usa el nombre del proyecto como directorio y la versión de la CLI como versión de Kore. |
-| `kore new feature <nombre>` | | Módulos `domain`, `data` y `ui`. Incluye la feature en Gradle y conecta la app con su módulo de UI. |
-| `kore new screen <feature> <Nombre>` | `--graph <Grafo>` selecciona el grafo. `--shell <Clave>` agrega `@InShell`. `--description <texto>` genera `@Description` en la clase de la ruta. `--route-args <campo,...>` agrega argumentos obligatorios al patrón predeterminado. `--deep-link <patrón>` elige el patrón completo y genera un argumento obligatorio por cada marcador `{campo}`. | Ruta tipada, pantalla con `@KoreScreen`, contrato MVI, ViewModel, test unitario y `<X>ScreenTest` de escritorio. |
-| `kore new graph <Nombre>` | `--shell <Clave>` y `--host <Clave>` eligen claves existentes de rutas. | Objeto `KoreGraph` en `navigation/routes`. |
+| `kore init <nombre>` | `--package <paquete>` es obligatorio. Con `--no-shell`, la app abre Notas en el grafo `Main` sin una shell. `--dir <ruta>` elige el directorio exacto. `--web` agrega JS y Wasm. Para desplegar en una subruta, usa `--web-base-path <ruta>` (base predeterminada `/`). `--link-scheme <esquema>` y `--link-domains <dominio,...>` configuran la recepción de enlaces. `--kore-version <versión>` elige la versión de Kore. `--maven-local` habilita Maven Local y omite la creación del flujo de CI. | Proyecto con wrapper de Gradle, Android, iOS, Desktop y una feature de notas. Por defecto usa el nombre del proyecto como directorio y la versión de la CLI como versión de Kore. |
+| `kore new feature <nombre>` | | Crea los módulos `domain`, `data` y `ui`, registra los tres en Gradle y los agrega como dependencias de `:apps:main`. |
+| `kore new screen <feature> <Nombre>` | `--graph <Grafo>` selecciona el grafo. `--shell <Clave>` agrega `@InShell`. `--description <texto>` define `@Description` en la clase de la ruta. Si omites la opción, la CLI genera una descripción. Con `--description ""`, omite la anotación. Elige entre `--route-args <campo,...>` para añadir campos al patrón predeterminado y `--deep-link <patrón>` para indicar el patrón completo. Cada `{campo}` genera un argumento obligatorio de tipo `String`. | Ruta tipada, pantalla con `@KoreScreen`, contrato MVI, ViewModel, prueba unitaria y `<X>ScreenTest` de escritorio. |
+| `kore new graph <Nombre>` | `--shell <Clave>` y `--host <Clave>` seleccionan claves que hayas declarado en `navigation/routes`. | Objeto `KoreGraph` en `navigation/routes`. |
 | `kore new shell <Nombre>` | | Clave con sufijo `Shell` en rutas y composable `@KoreShell` en `apps/main`. |
-| `kore new usecase <feature> <Nombre>` | `--params` y `--result` agregan los tipos correspondientes. | Caso de uso con sufijo `UC`, test y builders de los tipos solicitados en el archivo del test de `commonTest` de `domain`. |
-| `kore new repository <feature> <Nombre>` | | Contrato `Repository` en dominio, `RepositoryImpl` en datos, builder de datos en `fixture` y prueba unitaria con Mokkery y prueba de integración con el almacén real. |
-| `kore new datasource <feature> <Nombre>` | Exactamente uno de `--local` y `--remote`. | Fuente `LocalDS` o `RemoteDS` y test. |
-| `kore new api <feature> <Nombre>` | | Interfaz `@RemoteDS`, modelo, DTO y mapper. `<X>RemoteDSIntegrationTest` comprueba el GET, el mapeo y un error HTTP con `fakeHttpClient`. Configura `networking()`, `testing()` y serialización en datos. |
-| `kore new test <feature> <Clase>` | | Reproduce el test del componente generado, incluidos sus mocks de Mokkery. Para un componente propio con anotación compatible, crea un escenario con `@Ignore` que debes completar y habilitar. |
-| `kore docs` | `--spec`, `--out`, `--observed`, `--check`, `--force`. | Documentación a partir del Kore spec v4. La CLI también lee v2 y v3. |
-| `kore mcp` | `--dir <ruta>` selecciona la raíz del proyecto. | Servidor MCP por stdio para consultar el spec y operar una app depurable con el puente activo. |
+| `kore new usecase <feature> <Nombre>` | `--params` y `--result` agregan los tipos correspondientes. | Caso de uso con sufijo `UC` y prueba en `commonTest` del módulo `domain`. El archivo de la prueba incluye funciones para construir los tipos que pidas. |
+| `kore new repository <feature> <Nombre>` | | Contrato `Repository` en `domain`, `RepositoryImpl` en `data` y una función para crear datos de prueba en `fixture`. Incluye una prueba unitaria con Mokkery y otra de integración con el almacén real. |
+| `kore new datasource <feature> <Nombre>` | Elige una sola opción, `--local` o `--remote`. | Fuente de datos `LocalDS` o `RemoteDS` y su prueba. |
+| `kore new api <feature> <Nombre>` | | Interfaz `@RemoteDS`, modelo, DTO y mapeador. `<X>RemoteDSIntegrationTest` comprueba la solicitud GET, el mapeo y un error HTTP con `fakeHttpClient`. Configura `networking()`, `testing()` y serialización en `data`. |
+| `kore new test <feature> <Clase>` | | Vuelve a crear la prueba de un componente de la CLI, incluidos sus mocks de Mokkery. Para un componente propio con anotación compatible, crea un escenario con `@Ignore` que debes completar y habilitar. |
+| `kore docs` | `--spec <archivo>`, `--out <directorio>`, `--observed[=<archivo>]`, `--check`, `--force`. | Documentación a partir de la especificación de Kore v4. La CLI también lee v2 y v3. |
+| `kore mcp` | `--dir <ruta>` selecciona la raíz del proyecto. | Servidor MCP por stdio para consultar la especificación y controlar una app depurable con el puente activo. |
 | `kore version` | `--json` permite leer la versión desde un script. | La versión de la CLI. |
 
-Usa minúsculas o kebab-case para las features y PascalCase para los nombres de clase. Los comandos
+Usa minúsculas y dígitos para los nombres de las features. Puedes separar las palabras con guiones.
+Empieza cada palabra con una letra. Para las clases, usa PascalCase. Los comandos
 `init` y `new` aceptan `--force` para autorizar reemplazos. Revisa el plan antes de usarlo.
-`new feature` exige un nombre libre en el directorio y en los registros del proyecto incluso con `--force`.
+Con `new feature`, el nombre debe estar libre tanto en el directorio como en los registros del proyecto,
+aunque uses `--force`.
 
 `init` monta `KoreNavHost` y genera por defecto los grafos `Public` y `Session`, con Notas
 en `Session`. Sin `--graph`, `new screen` usa el grafo común de la feature. Usa `Main` si
 la feature está vacía o combina grafos. Para claves anidadas, indica su nombre con el
 contenedor, como `Graphs.Cuenta`. El host predeterminado es `MainHost`.
 
-Los comandos `new` consultan `koreVersion` en `kore.json`.
-Las plantillas de `kore init` y `kore new` requieren Kore 0.3.0 o superior y admiten las versiones preliminares de 0.3.0 y las de desarrollo `0.0.0-*`.
+`kore new` lee `koreVersion` de `kore.json`. Si `gradle/libs.versions.toml` declara `kore` en
+`[versions]`, los dos valores deben coincidir. Las plantillas de `kore init` y `kore new` requieren
+Kore 0.3.0 o superior. También admiten versiones preliminares de 0.3.0 y versiones de desarrollo
+`0.0.0-*`. La CLI rechaza versiones de Kore que superen su versión mayor o menor, pero acepta un número
+de parche superior.
 
 ### Tema de la app
 
 `kore init` siempre genera la raíz de la app con `MaterialTheme`, incluso con `--force`.
-Cuando agregues tu tema, declara la dependencia al módulo de diseño en `:apps:main`
+Para usar tu propio tema, agrega el módulo de diseño como dependencia de `:apps:main`
 y reemplaza a mano `MaterialTheme` por tu composable en `App.kt`.
 
-`kore new screen` usa el composable marcado con `@KoreTheme` en la preview de cada pantalla nueva.
-Por ejemplo, la pantalla de Notas importa su contrato con alias y genera esta preview con el tema predeterminado.
+`kore new screen` usa el composable con `@KoreTheme` en la vista previa de cada pantalla.
+En el ejemplo de Notas que genera `kore init`, la pantalla importa su contrato con alias
+y usa el tema predeterminado en la vista previa.
 
 ```kotlin
 import com.ejemplo.notas.features.notes.ui.notes.NotesUiState as UiState
@@ -87,17 +97,16 @@ import com.ejemplo.notas.features.notes.ui.notes.NotesUiState as UiState
 @Preview
 @Composable
 private fun NotesScreenPreview() = MaterialTheme {
-    ScreenPreview(uiState = UiState(notes = listOf(element = "Comprar pan"))) {
+    ScreenPreview(uiState = UiState(notes = listOf(element = "Buy bread"))) {
         NotesScreen()
     }
 }
 ```
 
-Si el tema vive en otro módulo, el comando agrega la dependencia en `commonMain` del módulo `ui`.
-La CLI solo acepta el tema en
-`:core:design`, en un módulo que declare `kore { design() }`
-en su `build.gradle.kts` o en uno cuya
-ruta figure en `kore.designModules` del `gradle.properties` de la raíz (rutas separadas por comas).
+Si el tema está en otro módulo, la CLI agrega la dependencia a `commonMain` del módulo `ui`.
+La CLI reconoce `:core:design` y los módulos que declaran `design()` o `layer(KoreLayer.Design)`
+en el bloque `kore` de `build.gradle.kts`. También reconoce las rutas que indiques en
+`kore.designModules` en el archivo `gradle.properties` de la raíz. Separa las rutas con comas.
 
 La CLI solo busca archivos `.kt` en `src/commonMain/kotlin` de cada módulo y omite los directorios
 ocultos y los directorios `build/` fuera de `src/`. Si no encuentra un tema,
@@ -105,35 +114,40 @@ usa `MaterialTheme`. Si encuentra varios, indica las rutas y se detiene antes de
 
 ## Documentar la app
 
-Desde la raíz del proyecto, ejecuta `kore docs`. La CLI ejecuta la tarea incremental
-`koreSpec` del módulo de la app y lee la ruta que Gradle informa. La tarea exporta el spec
-desde el target JVM sin abrir la app. Para leer el spec desde un archivo sin invocar Gradle,
-ejecuta `kore docs --spec /ruta/kore-spec.json`.
+Ejecuta `kore docs` desde la raíz del proyecto. La CLI ejecuta la tarea `koreSpec` del módulo
+de la app y lee el archivo en la ruta que muestra Gradle. En JVM, Gradle exporta la especificación
+de forma incremental sin abrir la app. Si el módulo no tiene un destino JVM, la CLI busca
+`build/kore/kore-spec-captured.json` en ese módulo. Para capturar la especificación, conecta la
+app depurable a `kore mcp`.
 
-En `docs/kore` quedan un índice de features y grafos, una página por feature con pantallas e
-intents, diagramas Mermaid y los índices `llms.txt` e `index.jsonl`. Usa `--out` para elegir
-otro directorio.
+Para leer un archivo sin ejecutar Gradle, usa `kore docs --spec /ruta/kore-spec.json`.
 
-Versiona la salida con su manifiesto `.kore-docs.json` y compruébala en CI.
+La CLI crea en `docs/kore` un índice de features y grafos, una página por feature con sus pantallas
+e intents, diagramas Mermaid y los índices `llms.txt` e `index.jsonl`. Usa `--out` para elegir otro directorio.
+
+Incluye los archivos generados y su manifiesto `.kore-docs.json` en el control de versiones.
+Para comprobarlos en CI, ejecuta el siguiente comando.
 
 ```sh
 kore docs --check
 ```
 
-El check enumera los archivos generados faltantes, modificados y sobrantes e ignora los
-archivos ajenos. Al ejecutar `kore docs`, la CLI lista las páginas retiradas que elimina. Usa
-`--force` para eliminar una página retirada que cambió o cuyo hash falta en el manifiesto,
-reemplazar un archivo ajeno o reconstruir un manifiesto inválido.
+La CLI indica qué archivos generados faltan, cuáles cambiaron y cuáles sobran. Ignora los demás.
+Al ejecutar `kore docs` sin `--check`, la CLI elimina las páginas que dejó de generar y muestra
+cuáles borró. Si editaste una de esas páginas o falta su hash en el manifiesto, necesitas `--force`
+para eliminarla. Esta opción también permite sobrescribir archivos ajenos a la documentación
+y reconstruir un manifiesto inválido.
 
-Usa `kore docs --observed=navegaciones.jsonl` para añadir aristas punteadas con la causa y
+Usa `kore docs --observed=navegaciones.jsonl` para dibujar líneas punteadas con la causa y
 el host de cada flujo observado. El archivo tiene un evento de `kore_history` por línea.
 Si pasas solo `--observed`, la CLI busca `build/kore/observed.jsonl` en el módulo de la app
 y lo lee si existe.
 
 ## Simulación y salida JSON
 
-`--dry-run` muestra el plan sin escribir archivos. Con `--json` el informe va a stdout. Este es el
-resultado de `kore new feature perfil --dry-run --json` desde la raíz de `Notas`, formateado para leerlo:
+En `init` y `new`, usa `--dry-run` para ver el plan sin escribir archivos y `--json` para recibir
+el informe por la salida estándar. Este ejemplo muestra el resultado de ejecutar
+`kore new feature perfil --dry-run --json` desde la raíz de `Notas`, con sangría para facilitar la lectura.
 
 ```json
 {
@@ -151,17 +165,18 @@ resultado de `kore new feature perfil --dry-run --json` desde la raíz de `Notas
 ```
 
 Las rutas son relativas a la raíz del proyecto. Si un comando falla, sale con código 1 y escribe
-`{"error":"…"}` en stderr con `--json`. Si una escritura falla y durante la reversión se detectan
-cambios ajenos, el error JSON incluye las rutas correspondientes en `rollbackSkipped`.
+`{"error":"…"}` en stderr con `--json`. Si la escritura falla y la CLI detecta cambios ajenos al deshacer la operación,
+incluye las rutas que dejó intactas en `rollbackSkipped`.
 
 ## Marcadores y configuración
 
-Los comentarios `// kore:…` anclan las inserciones. `// kore:features` señala los registros de Gradle.
-KSP descubre los destinos de la app a través de los módulos de UI. Datos usa
-`// kore:networking`, `// kore:plugins`, `// kore:dependencies` y `// kore:test-dependencies` para su
-configuración. Conserva los marcadores de cada bloque. Si un marcador que requiere la operación falta
-o es ambiguo, Kore indica el archivo y detiene el plan antes de escribir. `// kore:test …` identifica
-la plantilla de test de una clase generada.
+Los comentarios `// kore:…` indican dónde inserta código la CLI. El marcador `// kore:features`
+señala dónde registrar las features en Gradle. KSP encuentra los destinos de la app en los módulos
+de UI. En `data`, `new api` usa `// kore:networking`
+y `// kore:plugins`. La plantilla también incluye `// kore:dependencies`. El comando `new repository`
+usa `// kore:test-dependencies` en `data` y `ui`. Conserva cada marcador en su bloque.
+Si falta un marcador obligatorio o hay más de una coincidencia, la CLI indica el archivo y se detiene
+sin escribir cambios. El marcador `// kore:test …` identifica la plantilla de prueba de una clase generada.
 
 Consulta los campos de [`kore.json`](/kore/es/reference/kore-json/). Para registrar
 `kore mcp` y activar el puente, sigue la [guía de MCP](/kore/es/guides/mcp/).
@@ -173,6 +188,6 @@ Simula cada paso con `--dry-run --json`, revisa `created` y `modified`, y repite
 para aplicar el plan. Comprueba el código de salida antes de encadenar el siguiente comando y lee
 stderr si falla.
 
-`next` contiene comandos sugeridos, en orden. Puede incluir `cd` hacia la raíz antes de
+`next` contiene comandos sugeridos, en orden. Puede incluir un `cd` para volver a la raíz antes de
 `./gradlew build`. La CLI los devuelve como texto para que los revises y los ejecutes desde el
 directorio indicado.

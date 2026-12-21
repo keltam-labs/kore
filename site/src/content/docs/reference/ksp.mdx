@@ -1,9 +1,9 @@
 ---
 title: KSP options
-description: Configure processor options in KSP.
+description: Check which options the Gradle plugin passes to KSP and how to set them manually.
 ---
 
-The `com.keltam.kore` plugin passes these options. If you configure KSP manually, pass each option like this.
+The `com.keltam.kore` plugin configures KSP for you. For manual setup, call `arg` once per option.
 
 ```kotlin
 ksp {
@@ -16,22 +16,29 @@ ksp {
 
 | Option | Purpose | Value with the plugin |
 |---|---|---|
-| `kore.moduleId` | Unique module ID. Defaults to `kore.package` if omitted in the app. | Gradle project path, such as `:feature:notes`. |
-| `kore.app` | `true` enables app generation and validation. `false` prevents you from declaring an `@Kore` entry point. | Passes `true` for the `App` layer (`app()`) or for a layerless module with `application` or `com.android.application`. Passes `false` for any other declared or inferred layer. Omits it for layerless modules that are not apps. |
-| `kore.start` | Accepts `true` or `false`. By default, KSP includes both `startKore` overloads in the app's `KoreModules.kt`. With `false` it omits those functions. | `false` in apps, where the plugin writes them. Omitted in features. |
+| `kore.moduleId` | Unique module ID. If you omit it, Kore uses the entry point’s fully qualified name. In an app without an entry point, it uses `kore.package`. | Gradle project path, such as `:feature:notes`. |
+| `kore.app` | `true` enables app generation and validation. `false` prevents you from declaring an `@Kore` entry point. | `true` for the `App` layer and for layerless modules with `application` or `com.android.application`. `false` for other declared or inferred layers. The plugin omits this option in other layerless modules. |
+| `kore.start` | Accepts `true` or `false`. In an app without `@Kore`, KSP includes both `startKore` overloads in `KoreModules.kt` by default. With `false` it omits those functions. | `false` in apps because the plugin generates both functions. The plugin omits this option in features. |
 | `kore.package` | App entry point package. | `packageName`, Android `namespace` or `group`, in that order. |
 | `kore.exclude` | Comma-separated list of IDs. Applies to module discovery in a feature or app. | IDs from `exclude(…)` or an empty string. |
-| `kore.layer` | Identifies the layer the sources belong to. | Lowercase layer name. |
+| `kore.layer` | Identifies the layer the sources belong to. | Lowercase layer name, if known. Apps use `app`. |
 | `kore.design` | Enables [design system](/kore/guides/design-system/) rules. | `true` if the build has a `Design` module. |
 | `kore.designCheck` | Sets the level of checking. | `strict` by default, `warn` or `off`. |
 
-Validation of the `@KoreTheme` signature is structural and independent of `designCheck`.
+Whenever the Kore processor runs, it checks the `@KoreTheme` signature regardless of `designCheck`.
+When the build includes a design system and checks are enabled, the plugin passes `kore.buildDir`
+for `ui`, `app` and `design` so KSP skips generated sources under that directory. Only under those
+conditions does the plugin add the processor to an Android launcher with `androidHost(…)`.
+It passes `kore.designOnly=true` to run only the theme and design checks. The shared module handles
+app generation.
 
-The app requires `kore.package`. It defines the package for `KoreStart.kt` and `koreModules`.
-If the plugin cannot resolve a package, it passes an empty string.
+The plugin fails to configure an app if it cannot determine the package for `KoreStart.kt` and
+`koreModules`. In other modules it can pass an empty string. If you configure KSP manually, an app
+without `@Kore` requires `kore.package`.
 
 `exclude(…)` keeps Gradle dependencies in place and controls which modules Kore loads and which
-HTTP clients it validates.
+HTTP clients it validates. KSP rejects unknown IDs and exclusions that would leave an included
+module depending on an excluded one.
 
 ## Manual setup
 
@@ -54,7 +61,8 @@ dependencies {
 ```
 
 Also add `kore` to `implementation` on JVM or to the dependencies of `commonMain` on Kotlin Multiplatform.
-On Kotlin Multiplatform, add the generated sources to `commonMain` and connect the tasks as the
+For multiplatform projects, add `build/generated/ksp/metadata/commonMain/kotlin` to `commonMain`
+and make Kotlin compilations and other KSP tasks depend on `kspCommonMainKotlinMetadata`, as the
 [plugin](/kore/reference/plugin/) does.
 
 See [Generated files](/kore/reference/generated-files/) and [Processor errors](/kore/reference/errors/).
