@@ -254,7 +254,7 @@ class KoreMcpTest {
                 projectKey = key,
                 hello = hello,
                 receive = { challenge.copy(protocol = 3) },
-                send = { error("Sent hello to an incompatible CLI") },
+                send = { error(message = "Sent hello to an incompatible CLI") },
             )
         }
         assertEquals(
