@@ -22,6 +22,9 @@ permissions:
 jobs:
   build:
     runs-on: [self-hosted, kore]
+    # Gradle's file watcher on macOS can miss files written right before a build and leave KSP up to date.
+    env:
+      GRADLE_OPTS: -Dorg.gradle.vfs.watch=false
     # The CLI generates another project. Its first build downloads the wrapper and also targets the web.
     timeout-minutes: 60
     steps:
@@ -157,6 +160,9 @@ jobs:
   build-macos:
     if: github.event_name == 'workflow_dispatch'
     runs-on: [self-hosted, kore]
+    # Gradle's file watcher on macOS can miss files written right before a build and leave KSP up to date.
+    env:
+      GRADLE_OPTS: -Dorg.gradle.vfs.watch=false
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
