@@ -19,8 +19,8 @@ the first window still waiting takes it. Get `KoreDriver` from Koin.
 
 ## Inspect and dispatch
 
-`screens()` returns a `List<KoreDriverScreen>`. Every entry carries a Kotlin `host` key and
-the `hostName` used by tools. An `Excluded` entry exposes only those two fields. A `Visible` entry
+`screens()` returns a `List<KoreDriverScreen>` for all active hosts, including unnamed ones.
+An `Excluded` entry exposes only its `host` key (`KoreHostKey`). A `Visible` entry also
 includes the `screen` instance ID, a `KoreObservedRoute` with its `type` and `arguments`, a description,
 state and available intents. Each `KoreDriverIntent` lists its type, description, `inputSchema` and
 permitted destinations in `navigatesTo`. Screen and destination descriptions come from the route's
@@ -84,8 +84,10 @@ emission. It emits only changes to the visible list. Use `driver.history().first
 
 ## Tools and limits
 
-`tools()` publishes the available names, descriptions and schemas. `call` accepts a JSON object or its
-text representation and returns JSON. Failures include `error.code` and `error.message`.
+`tools()` publishes the available names, descriptions and schemas. `call(name, arguments)` takes a
+`JsonElement` containing an object and returns a `JsonElement`. Omit `arguments` for an empty object.
+Parse text with `Json.parseToJsonElement(string = text)` before calling the tool.
+Failures include `error.code` and `error.message`.
 
 | Tool | Arguments |
 | --- | --- |
@@ -96,9 +98,10 @@ text representation and returns JSON. Failures include `error.code` and `error.m
 | `kore_history` | `{}` |
 | `kore_spec` | `{}` |
 
-In tool calls, `json` is the arguments object and `host` is the `hostName` from
-`screens()`. The key uses its fully qualified name or the name KSP generates for its graph.
-You can also declare a unique `serialName` on the key. `screens()` skips unnamed hosts.
+In tool calls, `json` is the arguments object. Copy the `host` string from `kore_screen`.
+The key uses its fully qualified name or the name KSP generates for its graph.
+You can also declare a unique `serialName` on the key.
+Both `kore_screen` and `kore_history` omit entries for unnamed hosts.
 For `kore_dispatch`, take the required `screen` value and choose the `type` from the intents
 that `kore_screen` returns for that host. The tool schema stays the same when the screen changes
 and the active host validates the intent. The dispatch JSON result identifies each effect by type.

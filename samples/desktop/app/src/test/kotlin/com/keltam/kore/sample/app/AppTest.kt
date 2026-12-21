@@ -25,6 +25,7 @@ import com.keltam.kore.sample.notes.domain.NotesRepository
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -71,7 +72,7 @@ class AppTest {
         val screen = assertIs<KoreDriverScreen.Visible>(value = driver.screens().single())
         assertEquals(
             expected = "com.keltam.kore.navigation.MainHost",
-            actual = screen.hostName,
+            actual = screen.host.serialName,
         )
         val state = assertIs<KoreDriverState.Encoded>(value = screen.state)
         val notes = state.value.jsonObject
@@ -101,9 +102,11 @@ class AppTest {
         val added = driver
             .call(
                 name = "kore_dispatch",
-                argumentsJson = """{"type":"com.keltam.kore.sample.notes.NotesUiIntent.Add","json":{"text":"Note via driver"},"screen":${JsonPrimitive(
-                    value = screen.screen,
-                )}}""",
+                arguments = Json.parseToJsonElement(
+                    string = """{"type":"com.keltam.kore.sample.notes.NotesUiIntent.Add","json":{"text":"Note via driver"},"screen":${JsonPrimitive(
+                        value = screen.screen,
+                    )}}""",
+                ),
             ).jsonObject
         assertNull(actual = added["error"])
         awaitText(text = "Note added: Note via driver")

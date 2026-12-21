@@ -60,6 +60,7 @@ import kotlinx.coroutines.yield
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -250,7 +251,7 @@ class KoreDriverDesktopTest {
         )
         assertIs<KoreDriverState.Encoded>(value = panel.state)
         val expected = before.map { entry ->
-            if (entry.jsonObject.string(key = "host") == main.hostName) {
+            if (entry.jsonObject.string(key = "host") == MainHost.serialName) {
                 JsonObject(
                     content = entry.jsonObject + mapOf(
                         "stateAvailable" to JsonPrimitive(value = false),
@@ -288,7 +289,7 @@ class KoreDriverDesktopTest {
         val shape = """"stateShape":{"name":"State","fields":[]}"""
         val validation = driver.call(
             name = "kore_dispatch",
-            argumentsJson = """{"type":"open","json":{"value":0},"screen":$id}""",
+            arguments = Json.parseToJsonElement(string = """{"type":"open","json":{"value":0},"screen":$id}"""),
         )
         assertEquals(
             expected = """{"stateAvailable":true,"state":{},$shape,"effects":[],"navigation":[],"error":""" +
@@ -333,7 +334,9 @@ class KoreDriverDesktopTest {
             actual = driver
                 .call(
                     name = "kore_dispatch",
-                    argumentsJson = """{"type":"open","json":{"stay":true},"screen":$id}""",
+                    arguments = Json.parseToJsonElement(
+                        string = """{"type":"open","json":{"stay":true},"screen":$id}""",
+                    ),
                 ).toString(),
         )
         model.bindDriverState {
@@ -357,7 +360,9 @@ class KoreDriverDesktopTest {
             actual = driver
                 .call(
                     name = "kore_dispatch",
-                    argumentsJson = """{"type":"open","json":{"stay":true},"screen":$id}""",
+                    arguments = Json.parseToJsonElement(
+                        string = """{"type":"open","json":{"stay":true},"screen":$id}""",
+                    ),
                 ).toString(),
         )
         val timed = driver.dispatch(
@@ -393,7 +398,7 @@ class KoreDriverDesktopTest {
             actual = driver
                 .call(
                     name = "kore_navigate",
-                    argumentsJson = """{"type":"main","json":{}}""",
+                    arguments = Json.parseToJsonElement(string = """{"type":"main","json":{}}"""),
                 ).toString(),
         )
         val event = driver.history().first().single()
@@ -419,7 +424,7 @@ class KoreDriverDesktopTest {
             actual = driver
                 .call(
                     name = "kore_navigate",
-                    argumentsJson = """{"type":"missing","json":{}}""",
+                    arguments = Json.parseToJsonElement(string = """{"type":"missing","json":{}}"""),
                 ).toString(),
         )
     }
@@ -589,7 +594,7 @@ class KoreDriverDesktopTest {
         val entry = assertIs<KoreDriverScreen.Visible>(value = driver.screens().single { it.host == Panel })
         assertEquals(
             expected = panelName,
-            actual = entry.hostName,
+            actual = driver.driverName(host = entry.host),
         )
         assertEquals(
             expected = "panel",
@@ -624,7 +629,9 @@ class KoreDriverDesktopTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_dispatch",
-                    argumentsJson = """{"type":"secret","json":{},"host":"$otherName","screen":$otherScreen}""",
+                    arguments = Json.parseToJsonElement(
+                        string = """{"type":"secret","json":{},"host":"$otherName","screen":$otherScreen}""",
+                    ),
                 ),
             ),
         )
@@ -633,7 +640,7 @@ class KoreDriverDesktopTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_back",
-                    argumentsJson = """{"host":"$otherName"}""",
+                    arguments = Json.parseToJsonElement(string = """{"host":"$otherName"}"""),
                 ),
             ),
         )
@@ -689,9 +696,11 @@ class KoreDriverDesktopTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_dispatch",
-                    argumentsJson = """{"type":"secret","json":{},"host":"$panelName","screen":${panel.getValue(
-                        key = "screen",
-                    )}}""",
+                    arguments = Json.parseToJsonElement(
+                        string = """{"type":"secret","json":{},"host":"$panelName","screen":${panel.getValue(
+                            key = "screen",
+                        )}}""",
+                    ),
                 ),
             ),
         )
@@ -939,7 +948,7 @@ class KoreDriverDesktopTest {
         val excludedJson = driver
             .call(
                 name = "kore_navigate",
-                argumentsJson = """{"type":"protected","json":{}}""",
+                arguments = Json.parseToJsonElement(string = """{"type":"protected","json":{}}"""),
             ).jsonObject
         assertEquals(
             expected = setOf("status", "excluded"),
@@ -1064,7 +1073,7 @@ class KoreDriverDesktopTest {
                 actual = errorCode(
                     json = driver.call(
                         name = "kore_dispatch",
-                        argumentsJson = arguments,
+                        arguments = arguments,
                     ),
                 ),
             )
@@ -1142,7 +1151,7 @@ class KoreDriverDesktopTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_dispatch",
-                    argumentsJson = """{"type":"open","json":{},"screen":$first}""",
+                    arguments = Json.parseToJsonElement(string = """{"type":"open","json":{},"screen":$first}"""),
                 ),
             ),
         )
@@ -1152,7 +1161,7 @@ class KoreDriverDesktopTest {
             val dispatch = async(start = CoroutineStart.UNDISPATCHED) {
                 driver.call(
                     name = "kore_dispatch",
-                    argumentsJson = """{"type":"open","json":{},"screen":$second}""",
+                    arguments = Json.parseToJsonElement(string = """{"type":"open","json":{},"screen":$second}"""),
                 )
             }
             assertTrue(actual = !model.pendingWork.isIdle)
@@ -1237,7 +1246,7 @@ class KoreDriverDesktopTest {
             val tool = async(start = CoroutineStart.UNDISPATCHED) {
                 driver.call(
                     name = "kore_dispatch",
-                    argumentsJson = """{"type":"open","json":{},"screen":$id}""",
+                    arguments = Json.parseToJsonElement(string = """{"type":"open","json":{},"screen":$id}"""),
                 )
             }
             yield()
@@ -1399,7 +1408,9 @@ class KoreDriverDesktopTest {
             val request = async(context = Dispatchers.Main.immediate) {
                 driver.call(
                     name = "kore_dispatch",
-                    argumentsJson = """{"type":"open","json":{"back":true},"screen":$second}""",
+                    arguments = Json.parseToJsonElement(
+                        string = """{"type":"open","json":{"back":true},"screen":$second}""",
+                    ),
                 )
             }
             waitUntil(timeoutMillis = 3_000) { request.isCompleted }
@@ -1811,12 +1822,139 @@ class KoreDriverDesktopTest {
     }
 
     @Test
-    fun givenUnnamedHost_whenDriverQueriesHosts_thenOmitsItAndKeepsMainAccessible() = runComposeUiTest {
+    fun givenHostNameRevokesVisibility_whenQueryingScreens_thenReturnsOnlyExcludedHost() = runComposeUiTest {
+        val navigation = startNavigation()
+        var visible = true
+        val host = object : KoreHostKey {
+            override val serialName: String
+                get() {
+                    visible = false
+                    return "panelHost"
+                }
+        }
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = driverSpec,
+            policy = KoreDriverPolicy { it !is KoreOperation.Screen || visible },
+        )
+        val registry = KoreDestinationRegistry(
+            destinations = listOf(
+                element = destination<PanelHome>(
+                    type = "panel",
+                    graph = object : KoreGraph(host = host) {},
+                ),
+            ),
+        )
+        setContent {
+            KoreNavHost(
+                start = PanelHome,
+                host = host,
+                registry = registry,
+            )
+        }
+        onNodeWithText(text = "panel").assertIsDisplayed()
+        visible = true
+        assertEquals(
+            expected = """{"screens":[{"host":"panelHost","excluded":true}]}""",
+            actual = driver.call(name = "kore_screen").toString(),
+        )
+    }
+
+    @Test
+    fun givenValidStateLiterals_whenInspectingAndDispatching_thenPreservesExactText() = runComposeUiTest {
         val navigation = startNavigation()
         val driver = KoreDriver(
             navigation = navigation,
             specJson = driverSpec,
         )
+        val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
+        setContent {
+            KoreNavHost(
+                start = Home,
+                registry = registry,
+            )
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        val active = checkNotNull(value = navigation.activeScreen(host = MainHost))
+        val model = assertIs<Model>(value = active.viewModel)
+        val state = """{"values":[9007199254740993,1.20E+03,1.50,-0,true,false,null,"NaN"]}"""
+        model.bindDriverState { state }
+        val bridgeJson = Json { ignoreUnknownKeys = true }
+        val screen = driver.call(name = "kore_screen")
+        val result = driver.call(
+            name = "kore_dispatch",
+            arguments = Json.parseToJsonElement(
+                string = """{"type":"open","json":{"stay":true},"screen":"${active.id}"}""",
+            ),
+        )
+        val screenEntry = screen.jsonObject.objects(key = "screens").single()
+        for (entry in listOf(screenEntry, result.jsonObject)) {
+            assertEquals(
+                expected = state,
+                actual = entry.getValue(key = "state").toString(),
+            )
+        }
+        for (output in listOf(screen, result)) {
+            assertEquals(
+                expected = output.toString(),
+                actual = bridgeJson.encodeToString<JsonElement>(value = output),
+            )
+        }
+    }
+
+    @Test
+    fun givenInvalidStateLiterals_whenInspectingAndDispatching_thenReportsEncodingFailure() = runComposeUiTest {
+        val navigation = startNavigation()
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = driverSpec,
+        )
+        val registry = guardedRegistry { GuardResult.Allow }
+        setContent {
+            KoreNavHost(
+                start = Home,
+                registry = registry,
+            )
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        val active = checkNotNull(value = navigation.activeScreen(host = MainHost))
+        val model = assertIs<Model>(value = active.viewModel)
+        for (literal in listOf("NaN", "Infinity", "+1", "foo")) {
+            model.bindDriverState { """{"values":[true,$literal]}""" }
+            val visible = assertIs<KoreDriverScreen.Visible>(value = driver.screens().single())
+            val unavailable = assertIs<KoreDriverState.Unavailable>(value = visible.state)
+            val message = "The state encoder produced invalid JSON: $literal"
+            assertEquals(
+                expected = message,
+                actual = unavailable.error?.message,
+            )
+            assertEquals(
+                expected = """{"error":{"code":"execution","message":"$message"}}""",
+                actual = driver.call(name = "kore_screen").toString(),
+            )
+        }
+        model.bindDriverState { """{"value":NaN}""" }
+        val dispatch = driver.call(
+            name = "kore_dispatch",
+            arguments = Json.parseToJsonElement(string = """{"type":"open","json":{},"screen":"${active.id}"}"""),
+        )
+        assertEquals(
+            expected = """{"stateAvailable":false,"state":null,"stateShape":{"name":"State","fields":[]},""" +
+                """"effects":[{"type":"Changed"}],"navigation":[{"viewModel":"Model","action":"open",""" +
+                """"kind":"Navigate","status":"applied","route":{"type":"protected","arguments":{}}}],""" +
+                """"error":{"code":"execution","message":"The state encoder produced invalid JSON: NaN"}}""",
+            actual = dispatch.toString(),
+        )
+    }
+
+    @Test
+    fun givenUnnamedHost_whenQueryingScreensAndHistory_thenOnlyToolsOmitIt() = runComposeUiTest {
+        val navigation = startNavigation()
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = driverSpec,
+        )
+        var failOnRead = false
         val unnamed = object : KoreHostKey {}
         val graph = object : KoreGraph(host = unnamed) {}
         val registry =
@@ -1826,6 +1964,7 @@ class KoreDriverDesktopTest {
                     destination<PanelHome>(
                         type = "panel",
                         graph = graph,
+                        beforeEncode = { check(value = !failOnRead) { "Unnamed host route was read" } },
                     ),
                 ),
             )
@@ -1842,6 +1981,20 @@ class KoreDriverDesktopTest {
         }
         onNodeWithText(text = "panel").assertIsDisplayed()
         assertTrue(actual = unnamed in navigation.activeHosts())
+        assertIs<KoreDriverScreen.Visible>(value = driver.screens().single { it.host == unnamed })
+        assertIs<KoreNavigationResult.Navigated>(
+            value = driver
+                .navigate(
+                    type = "panel",
+                    json = "{}",
+                ).outcome,
+        )
+        assertTrue(actual = driver.history().first().any { it.host == unnamed })
+        assertEquals(
+            expected = "[]",
+            actual = driver.call(name = "kore_history").toString(),
+        )
+        failOnRead = true
         val screen = driver
             .call(name = "kore_screen")
             .jsonObject
@@ -1858,7 +2011,7 @@ class KoreDriverDesktopTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_back",
-                    argumentsJson = """{"host":"${MainHost.serialName}"}""",
+                    arguments = Json.parseToJsonElement(string = """{"host":"${MainHost.serialName}"}"""),
                 ),
             ),
         )
@@ -1867,7 +2020,7 @@ class KoreDriverDesktopTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_back",
-                    argumentsJson = """{"host":"unknown"}""",
+                    arguments = Json.parseToJsonElement(string = """{"host":"unknown"}"""),
                 ),
             ),
         )
@@ -1935,7 +2088,7 @@ class KoreDriverDesktopTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_dispatch",
-                    argumentsJson = """{"type":"open","json":{},"screen":$screen}""",
+                    arguments = Json.parseToJsonElement(string = """{"type":"open","json":{},"screen":$screen}"""),
                 ),
             ),
         )
@@ -1986,6 +2139,11 @@ class KoreDriverDesktopTest {
         )
         val json = handled.toDriverJson(driver = driver)
         assertEquals(
+            expected = """[{"viewModel":"Model","action":"open","kind":"Navigate","status":"applied",""" +
+                """"route":{"type":"protected","arguments":{}}}]""",
+            actual = json.getValue(key = "navigation").toString(),
+        )
+        assertEquals(
             expected = "applied",
             actual = json
                 .getValue(key = "navigation")
@@ -2032,7 +2190,7 @@ class KoreDriverDesktopTest {
             val result = driver
                 .call(
                     name = "kore_dispatch",
-                    argumentsJson = """{"type":"open","json":{},"screen":$screen}""",
+                    arguments = Json.parseToJsonElement(string = """{"type":"open","json":{},"screen":$screen}"""),
                 ).jsonObject
             assertNull(actual = result["error"])
             val order = result
@@ -2086,7 +2244,9 @@ class KoreDriverDesktopTest {
         driver: KoreDriver,
         host: String,
     ) {
-        assertIs<KoreDriverScreen.Excluded>(value = driver.screens().single { it.hostName == host })
+        assertIs<KoreDriverScreen.Excluded>(
+            value = driver.screens().single { driver.driverName(host = it.host) == host },
+        )
         val screen = driver
             .call(name = "kore_screen")
             .jsonObject

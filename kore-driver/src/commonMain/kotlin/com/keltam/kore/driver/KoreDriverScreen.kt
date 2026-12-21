@@ -5,14 +5,12 @@ import com.keltam.kore.navigation.KoreObservedRoute
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
-/** A named host and the entry the policy allows the caller to inspect. */
+/** An active host and the entry the policy allows the caller to inspect. */
 public sealed interface KoreDriverScreen {
     public val host: KoreHostKey
-    public val hostName: String
 
     public data class Visible(
         override val host: KoreHostKey,
-        override val hostName: String,
         public val screen: String,
         public val route: KoreObservedRoute,
         public val description: String?,
@@ -22,7 +20,6 @@ public sealed interface KoreDriverScreen {
 
     public data class Excluded(
         override val host: KoreHostKey,
-        override val hostName: String,
     ) : KoreDriverScreen
 }
 
@@ -48,16 +45,18 @@ public class KoreDriverTarget internal constructor(
 public sealed interface KoreDriverState {
     public val shape: JsonObject?
 
-    /** A successful encoding, including a JSON null. */
+    /** A successful encoding. The driver always returns valid JSON in [value], including JSON null. */
     public data class Encoded(
         public val value: JsonElement,
         override val shape: JsonObject?,
     ) : KoreDriverState
 
-    /** No ViewModel or encoder, or a failure [error] reading or encoding the state. */
-    public data class Unavailable(
+    /** [error] is the getter or encoder failure, or null if there is no ViewModel or the encoder produced no state. */
+    @ConsistentCopyVisibility
+    public data class Unavailable internal constructor(
         override val shape: JsonObject?,
         public val error: Throwable?,
+        internal val readFailure: Boolean = false,
     ) : KoreDriverState
 
     /** An action reached a destination whose state and shape are private. */

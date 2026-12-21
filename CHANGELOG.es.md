@@ -47,7 +47,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y l
 ### Cambiado
 
 - `KoreDriver.screens()` devuelve pantallas tipadas y `dispatch` distingue `Rejected` de `Handled` con errores tipados.
-  Usa `KoreHostKey` en `dispatch` y `back`, y `history().first()` para leer el historial del `Flow`. El JSON de las herramientas se conserva.
+  Usa `KoreHostKey` en `dispatch` y `back`, y `history().first()` para leer el historial del `Flow`.
+  `KoreDriverScreen` deja de exponer `hostName`. Kotlin incluye hosts sin nombre y las herramientas dan los nombres en `kore_screen`.
+  `call(name, arguments)` solo acepta `JsonElement` y usa un objeto vacío por defecto. El JSON de las herramientas se conserva.
 
 - El dictado y el modo voz del chat usan inglés (`en`) por defecto. Para usar español, configura
   `AgentChatConfig(voiceLanguageTag = "es")`.

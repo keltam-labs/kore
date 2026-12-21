@@ -146,7 +146,8 @@ This is the JSON from `kore_navigate` when opening the `note` destination.
 In Kotlin, `KoreDriverErrorCode.wire` holds the code the client receives. The bridge collects
 `driver.history()` and receives only changes to the visible navigation list.
 
-In the app, `KoreDriver.call()` can return just an `error` field with two strings, `code` and
+In the app, `KoreDriver.call(name, arguments)` accepts arguments as a `JsonElement` containing an object.
+It can return just an `error` field with two strings, `code` and
 `message`. For example, if the app can't find a route when running `kore_navigate`, it returns the following.
 
 ```json

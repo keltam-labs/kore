@@ -17,8 +17,8 @@ La app aporta las instrucciones y los permisos. Para montar una interfaz con los
 de Kore, consulta la [guía del chat](/kore/es/guides/kore-agent-ui/).
 
 El modelo recibe el JSON de las herramientas. Si tu app consulta el [driver](/kore/es/guides/driver/)
-directamente, usa `KoreDriverScreen.Visible.host` para despachar en Kotlin y `hostName` para el
-argumento `host` de la herramienta.
+directamente, usa `KoreDriverScreen.Visible.host` para despachar en Kotlin y la cadena `host` de
+`kore_screen` para llamar a las herramientas.
 
 ```kotlin
 import com.keltam.kore.agent.ClaudeClient

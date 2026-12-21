@@ -21,8 +21,10 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonUnquotedLiteral
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -355,6 +357,23 @@ class KoreMcpTest {
         } finally {
             Dispatchers.resetMain()
         }
+    }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    @Test
+    fun givenLongInteger_whenEncodingBridgeReply_thenPreservesEveryDigit() = runTest {
+        val number = "9007199254740993123456789"
+        val request = BridgeMessage(
+            id = "7",
+            name = "kore_dispatch",
+        )
+        val reply = handleBridgeCall(request = request) { _, _ ->
+            JsonObject(content = mapOf(pair = "state" to JsonUnquotedLiteral(value = number)))
+        }
+        assertEquals(
+            expected = """{"id":"7","result":{"state":$number}}""",
+            actual = bridgeJson.encodeToString(value = reply),
+        )
     }
 
     @Test
