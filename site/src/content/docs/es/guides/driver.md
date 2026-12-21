@@ -113,6 +113,7 @@ por defecto. En `kore_dispatch`, cada efecto tiene un `type` y solo `Encoded` in
 se codifica como `{}`. Sin encoder (`NoEncoder`), si falla la codificación (`Failed`) o si el destino está
 excluido (`Excluded`), solo se publica el tipo. El fallo queda en `Failed.error` y no cambia el error del despacho.
 Un rechazo devuelve `effects: []`. El resultado de un timeout solo incluye las emisiones capturadas hasta ese momento.
+El contenido sigue la misma visibilidad que el estado y se codifica al armar el resultado: mantén los efectos inmutables.
 
 En `kore_navigate`, `inputSchema.properties.type` contiene el `enum` de destinos navegables.
 Su `description` lista los mismos destinos, uno por línea, en el formato `nombre serial: descripción`.

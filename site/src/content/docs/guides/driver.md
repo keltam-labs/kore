@@ -112,6 +112,7 @@ In `kore_dispatch`, every effect has a `type` and only `Encoded` includes `conte
 as `{}`. Without an encoder (`NoEncoder`), on encoding failure (`Failed`) or for an excluded destination
 (`Excluded`), the tool publishes only the type. The failure stays in `Failed.error` and leaves the dispatch
 error unchanged. Rejection returns `effects: []`. A timeout includes only emissions captured by the deadline.
+Content follows the same visibility as the state and is encoded when the result is built, so keep effects immutable.
 
 In `kore_navigate`, `inputSchema.properties.type` contains the `enum` of navigable destinations.
 Its `description` lists the same destinations, one per line, in the format `serial name: description`.
