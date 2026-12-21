@@ -91,9 +91,107 @@ class KoreDriverDesktopTest {
         stopKoin()
     }
 
-    // Snapshots from origin/main (b2dd0107), one line per operation. Only the entry ID varies.
     @Test
-    fun givenSpecVariants_whenReadingDriver_thenMatchesOriginalWireText() = runComposeUiTest {
+    fun givenActiveScreen_whenPlanning_thenUsesOnlyAllowedShortestPathsInSpecOrder() = runComposeUiTest {
+        val navigation = startNavigation()
+        val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
+        setContent {
+            KoreNavigationScope(registry = registry) { KoreNavHost(start = Home) }
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        val spec = """
+            {"schemaVersion":4,"modules":[{
+              "screens":[
+                {"route":{"type":"main"},"viewModel":"Home"},
+                {"route":{"type":"b"},"viewModel":"Middle"},
+                {"route":{"type":"a"},"viewModel":"Middle"},
+                {"route":{"type":"end"},"inputSchema":{"type":"object"}},
+                {"route":{"type":"dead"},"viewModel":"Disabled"},
+                {"route":{"type":"isolated"}}
+              ],
+              "viewModels":[
+                {"name":"Home","dispatchable":true,"intents":[
+                  {"type":"hidden","action":{"driver":false,"navigatesTo":[{"type":"end"}]}},
+                  {"type":"choose","action":{"navigatesTo":[{"type":"b"},{"type":"a"},{"type":"dead"}]}},
+                  {"type":"alternate","action":{"navigatesTo":[{"type":"a"}]}},
+                  {"type":"shortcut","action":{"navigatesTo":[{"type":"end"}]}}
+                ]},
+                {"name":"Middle","dispatchable":true,"intents":[
+                  {"type":"loop","action":{"navigatesTo":[{"type":"main"}]}},
+                  {"type":"finish","action":{"navigatesTo":[{"type":"end"}]}}
+                ]},
+                {"name":"Disabled","dispatchable":false,"intents":[
+                  {"type":"skip","action":{"navigatesTo":[{"type":"end"}]}}
+                ]}
+              ]
+            }]}
+        """.trimIndent()
+        val denied = mutableSetOf<KoreOperation>()
+        val driver = KoreDriver(
+            navigation = navigation,
+            specJson = spec,
+        ) { it !in denied }
+
+        suspend fun checkRoute(
+            to: String,
+            expected: String,
+        ) {
+            val input = Json.parseToJsonElement(string = """{"to":"$to"}""")
+            assertEquals(
+                expected = Json.parseToJsonElement(string = expected),
+                actual = driver.call(
+                    name = "kore_route",
+                    arguments = input,
+                ),
+            )
+        }
+        assertEquals(
+            expected = emptyList(),
+            actual = driver.route(to = "main").path,
+        )
+        assertEquals(
+            expected = null,
+            actual = driver.route(to = "isolated").path,
+        )
+        val shortcut = """{"screen":"main","intent":"shortcut","to":"end"}"""
+        checkRoute(
+            to = "end",
+            expected = """{"to":"end","direct":true,"inputSchema":{"type":"object"},"path":[$shortcut]}""",
+        )
+        denied.add(element = KoreOperation.Navigate(type = "end"))
+        denied.add(
+            element = KoreOperation.Dispatch(
+                route = "main",
+                type = "shortcut",
+            ),
+        )
+        val first = """{"screen":"main","intent":"choose","to":"b"}"""
+        val last = """{"screen":"b","intent":"finish","to":"end"}"""
+        checkRoute(
+            to = "end",
+            expected = """{"to":"end","direct":false,"path":[$first,$last]}""",
+        )
+        denied.add(element = KoreOperation.Screen(type = "b"))
+        assertEquals(
+            expected = listOf("choose", "finish"),
+            actual = driver.route(to = "end").path?.map { it.intent },
+        )
+        denied.add(element = KoreOperation.Screen(type = "a"))
+        checkRoute(
+            to = "end",
+            expected = """{"to":"end","direct":false,"path":null}""",
+        )
+        denied.clear()
+        denied.add(element = KoreOperation.Screen(type = "main"))
+        checkRoute(
+            to = "end",
+            expected = """{"to":"end","direct":true,"inputSchema":{"type":"object"},"path":null}""",
+        )
+    }
+
+    // Wire snapshots, one line per operation. Only the entry ID varies.
+    @Test
+    fun givenSpecVariants_whenReadingDriver_thenMatchesFilteredWireText() = runComposeUiTest {
         val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
         val navigation = startNavigation()
         setContent {
@@ -587,6 +685,14 @@ class KoreDriverDesktopTest {
             .associateBy { it.jsonObject["host"] }
         val panelName = "com.keltam.kore.driver.first.Panel"
         val otherName = "com.keltam.kore.driver.second.Panel"
+        assertEquals(
+            expected = JsonArray(content = emptyList()),
+            actual = driver
+                .call(
+                    name = "kore_route",
+                    arguments = Json.parseToJsonElement(string = """{"host":"$panelName","to":"panel"}"""),
+                ).jsonObject["path"],
+        )
         assertEquals(
             expected = setOf(MainHost.serialName, panelName, otherName).map { JsonPrimitive(value = it) }.toSet(),
             actual = screens.keys,

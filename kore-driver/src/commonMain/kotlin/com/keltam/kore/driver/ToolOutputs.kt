@@ -276,3 +276,31 @@ internal suspend fun KoreDriverNavigationResult.toDriverJson(driver: KoreDriver)
     }
     return toolJson.encodeToJsonElement(value = output).jsonObject
 }
+
+@Serializable
+internal data class RouteOutput(
+    val to: String,
+    val direct: Boolean,
+    val path: List<StepDto>?,
+    val inputSchema: JsonObject? = null,
+)
+
+@Serializable
+internal data class StepDto(
+    val screen: String,
+    val intent: String,
+    val to: String,
+)
+
+internal fun KoreDriverRoute.toDto(): RouteOutput = RouteOutput(
+    to = to,
+    direct = direct,
+    path = path?.map {
+        StepDto(
+            screen = it.screen,
+            intent = it.intent,
+            to = it.to,
+        )
+    },
+    inputSchema = inputSchema,
+)

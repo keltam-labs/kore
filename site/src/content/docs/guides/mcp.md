@@ -71,6 +71,7 @@ Pass arguments as a JSON object. Fields in parentheses are optional.
 | `kore_apps` | `{}` | List of sessions. `id`, `name`, `platform` and `version` are strings. |
 | `kore_screen` | (`app`) | Object with `app` (string) and `screens` (list of screens). |
 | `kore_dispatch` | `app`, `type`, `json`, `screen`, (`host`) | Object with state, effects and navigation. |
+| `kore_route` | `to`, (`app`, `host`) | Direct access, argument schema if direct, and intent path. |
 | `kore_navigate` | `app`, `type`, `json` | Navigation object for the destination with serial name `type`. |
 | `kore_back` | `app`, (`host`) | Navigation object. Without `host`, it goes back on the main host. |
 | `kore_history` | (`app`) | List of navigation events. |
@@ -80,10 +81,10 @@ Pass arguments as a JSON object. Fields in parentheses are optional.
 
 ### Choose the session
 
-- **No apps.** Omit `app` in `kore_spec` to query the project spec. `kore_screen` and
+- **No apps.** Omit `app` in `kore_spec` to query the project spec. `kore_screen`, `kore_route` and
   `kore_history` return `no app connected` if the bridge is available.
-- **One app.** You can omit `app` in `kore_screen`, `kore_history` and `kore_spec`. They use the connected session.
-- **Several apps.** Pass the session ID in `app` for those three tools. Get the ID with `kore_apps`.
+- **One app.** You can omit `app` in `kore_screen`, `kore_route`, `kore_history` and `kore_spec`. They use the connected session.
+- **Several apps.** Pass the session ID in `app` for those four tools. Get the ID with `kore_apps`.
 
 `kore_dispatch`, `kore_navigate` and `kore_back` always require `app`. If the app reconnects, call
 `kore_apps` again. The `kore://spec` resource returns the project spec as JSON, the same spec that `kore docs` reads.
@@ -91,7 +92,7 @@ Pass arguments as a JSON object. Fields in parentheses are optional.
 `kore_find` and `kore_explain` query the project even when an app is connected. They use `docs/kore/index.jsonl`
 if it exists and the project spec otherwise. The CLI can reuse the spec and index between queries.
 Use `"refresh": true` in `kore_find` to reload the index, or in `kore_spec` with no apps to reload
-the project spec from disk. The option doesn't reload the spec published by a session.
+the project spec from disk. A connected driver filters `kore_spec` on each call, regardless of `refresh`.
 
 In the `kore_navigate` schema the app publishes, `type.enum` contains the navigable destinations.
 `type.description` lists each destination on one line as `serial name: description` or just its serial name.

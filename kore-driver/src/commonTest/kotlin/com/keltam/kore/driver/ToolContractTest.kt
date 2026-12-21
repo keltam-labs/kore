@@ -55,6 +55,7 @@ class ToolContractTest {
         val descriptors = mapOf(
             "kore_screen" to ScreenInput.serializer().descriptor,
             "kore_dispatch" to DispatchInput.serializer().descriptor,
+            "kore_route" to RouteInput.serializer().descriptor,
             "kore_navigate" to NavigateInput.serializer().descriptor,
             "kore_back" to BackInput.serializer().descriptor,
             "kore_history" to HistoryInput.serializer().descriptor,
@@ -109,7 +110,7 @@ class ToolContractTest {
                 .getValue(key = "properties")
                 .jsonObject.keys
             val valid = fields.associateWith { if (it == "json") empty else text }
-            reject(value = JsonObject(content = valid + ("extra" to JsonNull)))
+            reject(value = JsonObject(content = valid + ("extra" to text)))
             for (field in fields) {
                 if (field != "host") {
                     reject(value = JsonObject(content = valid - field))

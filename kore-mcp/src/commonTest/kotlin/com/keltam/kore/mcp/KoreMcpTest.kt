@@ -338,6 +338,7 @@ class KoreMcpTest {
         )
         val tools = checkNotNull(value = catalog.tools).map { it.name }
         assertTrue(actual = "kore_screen" in tools)
+        assertTrue(actual = "kore_route" in tools)
         assertFalse(actual = "kore_history" in tools)
         assertFalse(actual = "kore_spec" in tools)
         Dispatchers.setMain(dispatcher = StandardTestDispatcher(scheduler = testScheduler))

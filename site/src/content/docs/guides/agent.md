@@ -19,6 +19,10 @@ see the [chat guide](/kore/guides/kore-agent-ui/).
 The model receives tool JSON. In `kore_dispatch` it sees each effect type and, when available,
 the serialized fields in `effects[].content`.
 
+To reach a destination, the model can call `kore_route` with its serial name in `to`.
+When `direct` is `true`, `inputSchema` describes the arguments for `kore_navigate`. To follow `path`,
+read `kore_screen` before each step and use the instance ID for dispatch.
+
 If your app queries the [driver](/kore/guides/driver/) directly,
 use `KoreDriverScreen.Visible.host` for Kotlin dispatch and the `host` string from `kore_screen` for tool calls.
 

@@ -798,7 +798,6 @@ func TestMCPPublishedSchemas(t *testing.T) {
 					}
 					app.tools = append(app.tools, bridgeTool{Name: tool.name, InputSchema: raw})
 				}
-				app.tools = append(app.tools, bridgeTool{Name: "kore_spec", InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false}`)})
 				bridge.mu.Lock()
 				bridge.apps[id] = app
 				bridge.mu.Unlock()
@@ -963,12 +962,20 @@ func TestGivenBridgeResponses_whenCallingMCP_thenOnlyStandaloneErrorsFail(t *tes
 		failure *bridgeError
 		result  string
 	}{
+		{"kore_route", nil, `{"to":"main","direct":false,"path":[]}`},
+		{"kore_spec", nil, `{"schemaVersion":4,"modules":[]}`},
+		{"kore_spec", &bridgeError{"forbidden", "Spec access revoked"}, ""},
 		{"kore_navigate", &bridgeError{"unknown_route", "The requested route is not registered"}, ""},
 		{"kore_navigate", &bridgeError{"validation", "/id: Must be positive"}, ""},
 		{"kore_dispatch", nil, `{"stateAvailable":false,"state":null,"effects":[],"navigation":[],"error":{"code":"execution","message":"Action failed"}}`},
 	} {
 		args := map[string]any{"app": hello.ID, "type": "main", "json": map[string]any{"id": 0}}
-		if tc.name == "kore_dispatch" {
+		switch tc.name {
+		case "kore_spec":
+			args = map[string]any{"app": hello.ID, "refresh": true}
+		case "kore_route":
+			args = map[string]any{"to": "main"}
+		case "kore_dispatch":
 			args["screen"] = "1"
 			args["type"] = "open"
 		}
@@ -981,7 +988,7 @@ func TestGivenBridgeResponses_whenCallingMCP_thenOnlyStandaloneErrorsFail(t *tes
 			replies <- result
 		}()
 		request := readTestMessage(t, conn)
-		if request.Name != tc.name {
+		if request.Name != tc.name || (tc.name == "kore_spec" && string(request.Arguments) != "{}") {
 			t.Fatalf("call: %+v", request)
 		}
 		writeTestMessage(t, conn, bridgeMessage{ID: request.ID, Error: tc.failure, Result: json.RawMessage(tc.result)})
