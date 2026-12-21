@@ -282,7 +282,7 @@ class KoreDriverTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_navigate",
-                    argumentsJson = """{"type":"hidden","json":{}}""",
+                    arguments = Json.parseToJsonElement(string = """{"type":"hidden","json":{}}"""),
                 ),
             ),
         )
@@ -410,7 +410,7 @@ class KoreDriverTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_back",
-                    argumentsJson = "{",
+                    arguments = JsonPrimitive(value = "{"),
                 ),
             ),
         )
@@ -419,7 +419,7 @@ class KoreDriverTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_history",
-                    argumentsJson = """{"host":"Panel"}""",
+                    arguments = Json.parseToJsonElement(string = """{"host":"Panel"}"""),
                 ),
             ),
         )
@@ -428,7 +428,7 @@ class KoreDriverTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_dispatch",
-                    argumentsJson = """{"type":17,"json":{}}""",
+                    arguments = Json.parseToJsonElement(string = """{"type":17,"json":{}}"""),
                 ),
             ),
         )
@@ -437,7 +437,7 @@ class KoreDriverTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_back",
-                    argumentsJson = """{"host":"Other"}""",
+                    arguments = Json.parseToJsonElement(string = """{"host":"Other"}"""),
                 ),
             ),
         )
@@ -446,7 +446,7 @@ class KoreDriverTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_navigate",
-                    argumentsJson = """{"type":"unknown","json":{}}""",
+                    arguments = Json.parseToJsonElement(string = """{"type":"unknown","json":{}}"""),
                 ),
             ),
         )
@@ -455,7 +455,7 @@ class KoreDriverTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_dispatch",
-                    argumentsJson = """{"type":"open","json":{}}""",
+                    arguments = Json.parseToJsonElement(string = """{"type":"open","json":{}}"""),
                 ),
             ),
         )
@@ -464,7 +464,7 @@ class KoreDriverTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_dispatch",
-                    argumentsJson = """{"type":"open","json":{},"screen":42}""",
+                    arguments = Json.parseToJsonElement(string = """{"type":"open","json":{},"screen":42}"""),
                 ),
             ),
         )
@@ -473,7 +473,7 @@ class KoreDriverTest {
             actual = errorCode(
                 json = driver.call(
                     name = "kore_dispatch",
-                    argumentsJson = """{"type":"open","json":{},"screen":"previous"}""",
+                    arguments = Json.parseToJsonElement(string = """{"type":"open","json":{},"screen":"previous"}"""),
                 ),
             ),
         )

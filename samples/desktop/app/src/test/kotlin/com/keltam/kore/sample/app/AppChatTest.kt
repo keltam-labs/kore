@@ -261,10 +261,8 @@ class AppChatTest {
     private suspend fun notesResource(): JsonObject {
         val screen = koin
             .get<KoreDriver>()
-            .call(
-                name = "kore_screen",
-                argumentsJson = "{}",
-            ).jsonObject
+            .call(name = "kore_screen")
+            .jsonObject
             .getValue(key = "screens")
             .jsonArray
             .singleOrNull()

@@ -13,6 +13,7 @@ import com.keltam.kore.navigation.KoreHostKey
 import com.keltam.kore.navigation.KoreNavigation
 import com.keltam.kore.navigation.KoreNavigationEvent
 import com.keltam.kore.navigation.KoreNavigationResult
+import com.keltam.kore.navigation.KoreObservedRoute
 import com.keltam.kore.navigation.MainHost
 import com.keltam.kore.navigation.NavCommand
 import com.keltam.kore.navigation.NavOutcome
@@ -31,7 +32,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -185,7 +185,7 @@ public sealed interface KoreDriverDispatchResult {
  */
 @OptIn(KoreInternalApi::class)
 public class KoreDriver(
-    private val navigation: KoreNavigation,
+    internal val navigation: KoreNavigation,
     specJson: String,
     private val policy: KoreDriverPolicy? = null,
 ) {
@@ -212,30 +212,20 @@ public class KoreDriver(
             )
         }
 
-    /** Returns named active hosts, exposing only host identity for excluded entries. */
-    public suspend fun screens(): List<KoreDriverScreen> = screens(omitReadErrors = false)
-
-    internal suspend fun screens(omitReadErrors: Boolean): List<KoreDriverScreen> = withContext(
-        context = Dispatchers.Main.immediate,
-    ) {
+    /** Returns all active screens, exposing only host identity for excluded entries. */
+    public suspend fun screens(): List<KoreDriverScreen> = withContext(context = Dispatchers.Main.immediate) {
         navigation.activeHosts().mapNotNull { host ->
-            val name = driverName(host = host) ?: return@mapNotNull null
             val type = navigation.activeScreenType(host = host) ?: return@mapNotNull null
-            val excluded = KoreDriverScreen.Excluded(
-                host = host,
-                hostName = name,
-            )
+            val excluded = KoreDriverScreen.Excluded(host = host)
             val active = readVisibleRoute(type = type) {
                 navigation.activeScreen(host = host) ?: return@mapNotNull null
             } ?: return@mapNotNull excluded
             val entry = KoreDriverScreen.Visible(
                 host = host,
-                hostName = name,
                 screen = active.id,
                 route = active.route,
                 description = screenDescription(type = type),
                 state = liveState(
-                    omitReadErrors = omitReadErrors,
                     route = type,
                     viewModel = active.viewModel,
                 ),
@@ -429,7 +419,7 @@ public class KoreDriver(
                             command.receipt?.await()
                         } catch (error: Throwable) {
                             currentCoroutineContext().ensureActive()
-                            // Solo se publica el fallo si la orden sigue visible.
+                            // Report the failure only if the order remains visible.
                             receiptFailures[index] = error
                         }
                     }
@@ -455,7 +445,7 @@ public class KoreDriver(
                     viewModel = target.viewModel,
                     state = result.state,
                 )
-                // El codificador puede revocar el acceso al origen o a cualquier destino.
+                // The encoder can revoke access to the source or any destination.
                 if (result.state != null && collectOrdersAndCheckExclusion()) {
                     state = KoreDriverState.Excluded
                 }
@@ -604,22 +594,13 @@ public class KoreDriver(
         description ?: tools().firstOrNull { it.name == name }?.description ?: name
     }
 
-    private suspend fun dispatchDescription(arguments: JsonObject): String? {
-        val (type, _, screen, hostName) = try {
-            toolArguments(
-                name = "kore_dispatch",
-                value = arguments,
-            )
-        } catch (_: KoreDriverException) {
-            return null
-        }
-        val key = try {
-            host(name = hostName)
-        } catch (_: KoreDriverException) {
-            return null
-        }
-        val route = navigation.activeScreenType(host = key) ?: return null
-        val active = readVisibleRoute(type = route) { navigation.activeScreen(host = key) } ?: return null
+    internal suspend fun intentDescription(
+        host: KoreHostKey,
+        screen: String,
+        type: String,
+    ): String? {
+        val route = navigation.activeScreenType(host = host) ?: return null
+        val active = readVisibleRoute(type = route) { navigation.activeScreen(host = host) } ?: return null
         if (active.id != screen || active.viewModel == null) {
             return null
         }
@@ -630,11 +611,11 @@ public class KoreDriver(
     /** Runs a tool with a JSON object. Failures include a stable code. */
     public suspend fun call(
         name: String,
-        argumentsJson: JsonElement = JsonObject(content = emptyMap()),
+        arguments: JsonElement = JsonObject(content = emptyMap()),
     ): JsonElement = try {
         executeTool(
             name = name,
-            value = argumentsJson,
+            value = arguments,
         )
     } catch (error: CancellationException) {
         throw error
@@ -642,53 +623,9 @@ public class KoreDriver(
         error.toDriverJson()
     }
 
-    /** Decodes text arguments and runs the tool. */
-    public suspend fun call(
-        name: String,
-        argumentsJson: String,
-    ): JsonElement {
-        val parsed = try {
-            Json.parseToJsonElement(string = argumentsJson)
-        } catch (error: IllegalArgumentException) {
-            return KoreDriverException(
-                code = KoreDriverErrorCode.InvalidArguments,
-                message = "Arguments must form a valid JSON object",
-            ).toDriverJson()
-        }
-        return call(
-            name = name,
-            argumentsJson = parsed,
-        )
-    }
+    internal fun graphDeclaration(route: String) = graphs[destinations[route]?.first?.string(key = "graph")]
 
-    internal suspend fun host(name: String?): KoreHostKey {
-        if (name == null) {
-            return MainHost
-        }
-        return navigation.activeHosts().singleOrNull { driverName(host = it) == name }
-            ?: throw KoreDriverException(
-                code = KoreDriverErrorCode.UnknownHost,
-                message = "Host '$name' is unavailable or its name is ambiguous",
-            )
-    }
-
-    internal suspend fun driverName(host: KoreHostKey): String? {
-        host.serialName?.let { return it }
-        for ((route, graph) in navigation.routeGraphs()) {
-            val declaration = graphs[destinations[route]?.first?.string(key = "graph")] ?: continue
-            val name = when (host) {
-                graph.host -> declaration.host
-                graph.compactHost -> declaration.compactHost
-                else -> continue
-            }
-            if (name != null && '.' in name) {
-                return name
-            }
-        }
-        return host.qualifiedHostName()
-    }
-
-    // La lectura de argumentos puede ejecutar código de la aplicación y cambiar la política.
+    // Reading arguments can run application code and change the policy.
     private suspend inline fun <T> readVisibleRoute(
         type: String,
         read: () -> T,
@@ -701,10 +638,9 @@ public class KoreDriver(
         return if (visible(type = type)) result.getOrThrow() else null
     }
 
-    internal suspend fun describeRoute(route: Any): JsonElement {
-        val type = navigation.routeType(route = route::class) ?: return JsonNull
-        val observed = readVisibleRoute(type = type) { navigation.describeRoute(route = route) }
-        return observed?.toDriverJson() ?: JsonNull
+    internal suspend fun observedRoute(route: Any): KoreObservedRoute? {
+        val type = navigation.routeType(route = route::class) ?: return null
+        return readVisibleRoute(type = type) { navigation.describeRoute(route = route) }
     }
 
     private suspend fun KoreNavigationResult.redacted(): KoreDriverNavigationResult {
@@ -775,7 +711,6 @@ public class KoreDriver(
         )
 
     private suspend fun liveState(
-        omitReadErrors: Boolean,
         route: String,
         viewModel: KoreViewModel<*, *, *>?,
     ): KoreDriverState {
@@ -785,7 +720,8 @@ public class KoreDriver(
             currentCoroutineContext().ensureActive()
             return KoreDriverState.Unavailable(
                 shape = model(route = route)?.uiState,
-                error = if (omitReadErrors) null else error,
+                error = error,
+                readFailure = true,
             )
         }
         return encodeState(

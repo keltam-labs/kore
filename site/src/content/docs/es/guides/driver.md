@@ -19,8 +19,8 @@ la primera que siga esperando lo toma. Obtén `KoreDriver` de Koin.
 
 ## Consultar y despachar
 
-`screens()` devuelve una `List<KoreDriverScreen>`. Cada entrada contiene la clave Kotlin `host`
-y el nombre `hostName` que usan las herramientas. Una entrada `Excluded` solo expone esos dos datos.
+`screens()` devuelve una `List<KoreDriverScreen>` para todos los hosts activos, incluidos los que
+no tienen nombre. Una entrada `Excluded` solo expone su clave `host` (`KoreHostKey`).
 Una entrada `Visible` incluye el ID de instancia `screen`, la ruta `KoreObservedRoute` con su
 `type` y sus `arguments`, la descripción, el estado y los intents disponibles. Cada
 `KoreDriverIntent` indica su tipo, descripción, `inputSchema` y destinos permitidos en `navigatesTo`.
@@ -85,8 +85,10 @@ del router. Solo emite cuando cambia la lista visible. Usa `driver.history().fir
 
 ## Herramientas y límites
 
-`tools()` publica los nombres, descripciones y esquemas disponibles. `call` acepta un objeto JSON o su representación
-en texto y devuelve JSON. Los fallos llevan `error.code` y `error.message`.
+`tools()` publica los nombres, descripciones y esquemas disponibles. `call(name, arguments)` recibe un
+`JsonElement` que contiene un objeto y devuelve un `JsonElement`. Omite `arguments` para enviar un objeto vacío.
+Si tienes texto, usa `Json.parseToJsonElement(string = text)` antes de llamar a la herramienta.
+Los fallos llevan `error.code` y `error.message`.
 
 | Herramienta | Argumentos |
 | --- | --- |
@@ -97,9 +99,11 @@ en texto y devuelve JSON. Los fallos llevan `error.code` y `error.message`.
 | `kore_history` | `{}` |
 | `kore_spec` | `{}` |
 
-En las herramientas, `json` es el objeto de argumentos y `host` es el `hostName` que
-devuelve `screens()`. La clave usa su nombre calificado o el que genera KSP para su grafo.
-También puedes declarar un `serialName` único en la clave. `screens()` omite los hosts sin nombre. Para `kore_dispatch`, toma el valor obligatorio de
+En las herramientas, `json` es el objeto de argumentos. Copia la cadena `host` de `kore_screen`.
+La clave usa su nombre calificado o el que genera KSP para su grafo.
+También puedes declarar un `serialName` único en la clave.
+`kore_screen` y `kore_history` omiten las entradas de hosts sin nombre.
+Para `kore_dispatch`, toma el valor obligatorio de
 `screen` y elige el `type` entre los intents que `kore_screen` devuelve para ese mismo host. El esquema de la
 herramienta se mantiene al cambiar de pantalla y el host activo valida el intent. El resultado JSON del despacho identifica cada efecto por su tipo.
 

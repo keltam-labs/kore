@@ -36,6 +36,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -130,13 +131,15 @@ class PublishedChatTest {
                 actual = screen.intents.associate { it.type to it.description },
             )
             val navigate = driver.call(
-                "kore_navigate",
-                """{"type":"com.keltam.kore.agent.ui.AgentChatViewModel","json":{}}""",
+                name = "kore_navigate",
+                arguments = Json.parseToJsonElement(
+                    string = """{"type":"com.keltam.kore.agent.ui.AgentChatViewModel","json":{}}""",
+                ),
             )
             assertEquals("unknown_route", errorCode(navigate.jsonObject))
             val dispatch = driver.call(
-                "kore_dispatch",
-                buildJsonObject {
+                name = "kore_dispatch",
+                arguments = buildJsonObject {
                     put("screen", screenId)
                     put("type", "com.keltam.kore.agent.ui.AgentChatUiIntent.Send")
                     put("json", JsonObject(emptyMap()))
@@ -144,7 +147,14 @@ class PublishedChatTest {
             )
             assertEquals("unknown_intent", errorCode(dispatch.jsonObject))
 
-            args["host"] = JsonPrimitive(value = screen.hostName)
+            args["host"] = driver
+                .call(name = "kore_screen")
+                .jsonObject
+                .getValue(key = "screens")
+                .jsonArray
+                .single { it.jsonObject["screen"] == screenId }
+                .jsonObject
+                .getValue(key = "host")
             args["screen"] = screenId
             args["type"] = JsonPrimitive("add-note")
             args["json"] = JsonObject(emptyMap())

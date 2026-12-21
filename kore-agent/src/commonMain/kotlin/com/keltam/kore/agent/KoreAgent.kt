@@ -299,7 +299,7 @@ public class KoreAgent(
                         )
                         driver.call(
                             name = call.name,
-                            argumentsJson = call.input,
+                            arguments = call.input,
                         )
                     }
                 }
@@ -312,7 +312,7 @@ public class KoreAgent(
                 )
                 driver.call(
                     name = call.name,
-                    argumentsJson = call.input,
+                    arguments = call.input,
                 )
             }
             LlmBlock.ToolResult(
