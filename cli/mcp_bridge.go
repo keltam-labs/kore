@@ -25,7 +25,7 @@ import (
 )
 
 const defaultMCPPort = 37941
-const bridgeProtocol = 3
+const bridgeProtocol = 4
 const bridgeSpecTimeout = 5 * time.Second
 
 type mcpConfig struct {
@@ -155,8 +155,6 @@ type bridgeApp struct {
 	done     chan struct{}
 	mu       sync.Mutex
 	pending  map[string]chan bridgeMessage
-	spec     json.RawMessage
-	specErr  *bridgeError
 	tools    []bridgeTool
 }
 
@@ -246,7 +244,7 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var rejection *bridgeError
 	switch {
 	case hello.Type != "hello" || hello.Protocol != bridgeProtocol:
-		rejection = &bridgeError{"unsupported_protocol", "expected hello with protocol 3"}
+		rejection = &bridgeError{"unsupported_protocol", fmt.Sprintf("expected hello with protocol %d", bridgeProtocol)}
 	case hello.Project != b.projectID:
 		rejection = &bridgeError{"wrong_project", "the app belongs to another project"}
 	case !validBridgeNonce(hello.Nonce) || strings.EqualFold(hello.Nonce, nonce) ||
@@ -356,18 +354,13 @@ func (b *appBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (b *appBridge) setAppCatalog(app *bridgeApp, msg *bridgeMessage) {
 	// Preserve msg.Spec in the version sent by the app.
-	var normalized json.RawMessage
 	if msg.Error == nil {
-		if doc, err := readSpec(msg.Spec); err != nil {
+		if _, err := readSpec(msg.Spec); err != nil {
 			msg.Error = &bridgeError{"invalid_spec", "invalid spec: " + err.Error()}
 			b.log("MCP: the app sent an invalid spec")
-		} else {
-			normalized = doc.raw
 		}
 	}
 	app.mu.Lock()
-	app.spec = normalized
-	app.specErr = msg.Error
 	app.tools = msg.Tools
 	app.mu.Unlock()
 }

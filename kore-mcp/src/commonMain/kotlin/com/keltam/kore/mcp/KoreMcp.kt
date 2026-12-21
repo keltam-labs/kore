@@ -270,24 +270,22 @@ internal suspend fun replyToBridgeCall(
 
 internal suspend fun KoreDriver.historyJson(): JsonArray? = call(name = "kore_history") as? JsonArray
 
+@OptIn(KoreInternalApi::class)
 internal fun KoreDriver.bridgeCatalog(): BridgeMessage {
-    val tools = tools()
-    return try {
-        BridgeMessage(
-            type = "spec",
-            spec = spec(),
-            tools = tools,
-        )
-    } catch (error: KoreDriverException) {
-        BridgeMessage(
-            type = "spec",
-            error = BridgeError(
+    val (tools, capture) = toolsWithCapture()
+    return BridgeMessage(
+        type = "spec",
+        spec = capture,
+        tools = tools,
+        error = if (capture == null) {
+            BridgeError(
                 code = BridgeErrorCode.Forbidden.wire,
-                message = error.message.orEmpty(),
-            ),
-            tools = tools,
-        )
-    }
+                message = "The driver does not allow this operation",
+            )
+        } else {
+            null
+        },
+    )
 }
 
 internal fun newHistory(

@@ -1,6 +1,8 @@
 package com.keltam.kore.driver
 
 import com.keltam.kore.navigation.KoreNavigation
+import com.keltam.kore.spec.decodeKoreSpec
+import com.keltam.kore.spec.encodeKoreSpec
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -11,6 +13,28 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class DriverCatalogTest {
+    @Test
+    fun givenFilteredSpec_whenCheckingTheV4Codec_thenRetainsAValidDocument() {
+        val driver = KoreDriver(
+            navigation = KoreNavigation(),
+            specJson = File("src/desktopTest/resources/driver/complete.input.json").readText(),
+        ) { it != KoreOperation.Screen(type = "protected") }
+        val filtered = decodeKoreSpec(json = driver.spec().toString())
+        val encoded = encodeKoreSpec(spec = filtered)
+        assertEquals(
+            expected = listOf(element = "target"),
+            actual = decodeKoreSpec(json = encoded)
+                .modules
+                .single()
+                .viewModels
+                .single()
+                .intents
+                .single()
+                .action.navigatesTo
+                .map { it.type },
+        )
+    }
+
     @Test
     fun givenDriverErrorCodes_whenSerialized_thenMatchTheProtocol() {
         assertEquals(

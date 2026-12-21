@@ -146,13 +146,37 @@ internal data class DispatchInput(
 }
 
 @Serializable
+internal data class RouteInput(
+    val to: String,
+    val host: String? = null,
+) {
+    companion object {
+        val schema = ToolInputs(
+            "to" to stringSchema,
+            host = true,
+        ).schema()
+    }
+}
+
+@Serializable
 internal data class NavigateInput(
     val type: String,
     val json: JsonObject,
 ) {
     companion object {
+        private val arguments = buildJsonObject {
+            put(
+                key = "type",
+                value = "object",
+            )
+            put(
+                key = "description",
+                value = "Arguments for the destination; kore_route returns its inputSchema.",
+            )
+        }
+
         fun schema(routes: Map<String, String?>) =
-            ToolInputs("type" to stringSchema, "json" to jsonSchema).schema(routes = routes)
+            ToolInputs("type" to stringSchema, "json" to arguments).schema(routes = routes)
     }
 }
 
@@ -207,6 +231,16 @@ internal fun driverTools(
                 name = "kore_dispatch",
                 description = "Dispatch an intent on the host's active screen.",
                 inputSchema = DispatchInput.schema,
+            ),
+        )
+    }
+    if (screens) {
+        add(
+            element = KoreTool(
+                name = "kore_route",
+                description = "Find how to reach a destination: directly with kore_navigate or through intents " +
+                    "from the host's active screen.",
+                inputSchema = RouteInput.schema,
             ),
         )
     }
@@ -308,6 +342,14 @@ internal suspend fun KoreDriver.executeTool(
             host = host(name = input.host),
             screen = input.screen,
         ).toDriverJson(driver = this)
+    }
+    "kore_route" -> {
+        val input = decodeInput<RouteInput>(value = value)
+        val result = route(
+            to = input.to,
+            host = host(name = input.host),
+        )
+        toolJson.encodeToJsonElement(value = result.toDto(driver = this))
     }
     "kore_navigate" -> {
         val input = decodeInput<NavigateInput>(value = value)

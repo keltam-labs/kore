@@ -208,7 +208,7 @@ class KoreMcpTest {
             version = "1",
         )
         val encoded = bridgeJson.encodeToString(value = hello)
-        assertTrue(actual = "\"protocol\":3" in encoded)
+        assertTrue(actual = "\"protocol\":4" in encoded)
         assertFalse(actual = "\"token\"" in encoded)
         assertEquals(
             expected = hello,
@@ -247,6 +247,19 @@ class KoreMcpTest {
                 projectKey = key,
                 transcript = "app|$nonceCli|${"02".repeat(n = 32)}",
             ),
+        )
+
+        val failure = assertFailsWith<IllegalStateException> {
+            authenticateBridge(
+                projectKey = key,
+                hello = hello,
+                receive = { challenge.copy(protocol = 3) },
+                send = { error(message = "Sent hello to an incompatible CLI") },
+            )
+        }
+        assertEquals(
+            expected = "incompatible challenge",
+            actual = failure.message,
         )
 
         var previousReply: BridgeMessage? = null
@@ -321,6 +334,50 @@ class KoreMcpTest {
         }
     }
 
+    @Test
+    fun changingSpecPolicyIsReadOncePerCatalog() {
+        var reads = 0
+        val driver = KoreDriver(
+            navigation = KoreNavigation(),
+            specJson = """{"schemaVersion":4,"modules":[]}""",
+        ) { it != KoreOperation.Spec || ++reads % 2 == 0 }
+        val denied = driver.bridgeCatalog()
+        assertNull(actual = denied.spec)
+        assertFalse(actual = denied.tools.orEmpty().any { it.name == "kore_spec" })
+        val allowed = driver.bridgeCatalog()
+        assertTrue(actual = allowed.spec != null)
+        assertTrue(actual = allowed.tools.orEmpty().any { it.name == "kore_spec" })
+        assertEquals(
+            expected = 2,
+            actual = reads,
+        )
+    }
+
+    @Test
+    fun catalogCapturesFullSpecWhileToolFiltersOnEachCall() = runTest {
+        val hidden = """{"route":{"type":"hidden"},"driver":false}"""
+        val visible = """{"route":{"type":"note"}}"""
+        val source = """{"schemaVersion":4,"modules":[{"screens":[$hidden,$visible]}]}"""
+        var allowScreen = false
+        val driver = KoreDriver(
+            navigation = KoreNavigation(),
+            specJson = source,
+        ) { it !is KoreOperation.Screen || allowScreen }
+        assertEquals(
+            expected = source,
+            actual = driver.bridgeCatalog().spec.toString(),
+        )
+        assertEquals(
+            expected = """{"schemaVersion":4,"modules":[{"screens":[]}]}""",
+            actual = driver.call(name = "kore_spec").toString(),
+        )
+        allowScreen = true
+        assertEquals(
+            expected = """{"schemaVersion":4,"modules":[{"screens":[$visible]}]}""",
+            actual = driver.call(name = "kore_spec").toString(),
+        )
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun deniedHistoryAndSpecLeaveScreenAvailable() = runTest {
@@ -338,6 +395,7 @@ class KoreMcpTest {
         )
         val tools = checkNotNull(value = catalog.tools).map { it.name }
         assertTrue(actual = "kore_screen" in tools)
+        assertTrue(actual = "kore_route" in tools)
         assertFalse(actual = "kore_history" in tools)
         assertFalse(actual = "kore_spec" in tools)
         Dispatchers.setMain(dispatcher = StandardTestDispatcher(scheduler = testScheduler))

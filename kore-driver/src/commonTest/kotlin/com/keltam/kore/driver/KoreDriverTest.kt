@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -46,6 +47,213 @@ class KoreDriverTest {
 
     private val emptySchema = $$"""{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object",""" +
         """"properties":{},"required":[],"additionalProperties":false}"""
+
+    @Test
+    fun givenNoActiveScreen_whenPlanning_thenChecksVisibilityAndDirectAccessOnEachRead() = runTest {
+        var allowed = true
+        val driver = KoreDriver(
+            navigation = KoreNavigation(),
+            specJson = driverSpec.replace(
+                oldValue = """"type":"target"},"description"""",
+                newValue = """"type":"target"},"inputSchema":$emptySchema,"description"""",
+            ),
+        ) {
+            when (it) {
+                is KoreOperation.Screen -> it.type != "protected" && allowed
+                is KoreOperation.Navigate -> allowed.also { allowed = false }
+                else -> true
+            }
+        }
+
+        suspend fun query(arguments: String) = driver.call(
+            name = "kore_route",
+            arguments = Json.parseToJsonElement(string = arguments),
+        )
+        val unknown = query(arguments = """{"to":"missing"}""")
+        assertEquals(
+            expected = "unknown_route",
+            actual = errorCode(json = unknown),
+        )
+        for (to in listOf("hidden", "protected", "")) {
+            assertEquals(
+                expected = unknown,
+                actual = query(arguments = """{"to":"$to"}"""),
+            )
+        }
+        assertEquals(
+            expected = "unknown_host",
+            actual = errorCode(json = query(arguments = """{"to":"target","host":"missing"}""")),
+        )
+        val input = """{"to":"target"}"""
+        assertEquals(
+            expected = Json.parseToJsonElement(
+                string = """{"to":"target","direct":true,"path":null,"inputSchema":$emptySchema}""",
+            ),
+            actual = query(arguments = input),
+        )
+        assertEquals(
+            expected = unknown,
+            actual = query(arguments = input),
+        )
+        assertFalse(actual = driver.tools().any { it.name == "kore_route" || it.name == "kore_screen" })
+    }
+
+    @Test
+    fun givenDuplicateRoutes_whenFilteringSpec_thenOnlyTheLastDeclarationCanBeVisible() = runTest {
+        val visible = """{"route":{"type":"home"}}"""
+        val hidden = """{"route":{"type":"home"},"driver":false}"""
+        for ((screens, expected) in listOf("$hidden,$visible" to visible, "$visible,$hidden" to "")) {
+            val driver = KoreDriver(
+                navigation = KoreNavigation(),
+                specJson = """{"schemaVersion":4,"modules":[{"screens":[$screens]}]}""",
+            )
+            assertEquals(
+                expected = """{"schemaVersion":4,"modules":[{"screens":[$expected]}]}""",
+                actual = driver.call(name = "kore_spec").toString(),
+            )
+        }
+    }
+
+    @Test
+    fun givenStandaloneModule_whenFilteringSpec_thenOmitsUnregisteredDeclarations() = runTest {
+        val driver = KoreDriver(
+            navigation = KoreNavigation(),
+            specJson = """
+                {"id":"app","screens":[{"route":{"type":"home"},"viewModel":"Model","graph":"Root"}],
+                 "graphs":[{"name":"Root"}],"viewModels":[{"name":"Model","intents":[{"type":"go"}]}]}
+            """.trimIndent(),
+        )
+        assertEquals(
+            expected = """{"id":"app","screens":[],"graphs":[],"viewModels":[]}""",
+            actual = driver.call(name = "kore_spec").toString(),
+        )
+    }
+
+    @Test
+    fun givenHiddenOwnersInAnotherModule_whenFilteringSpec_thenRemovesPrivateMetadata() = runTest {
+        val source = koreAppSpec(
+            moduleSpecs = mapOf(
+                "screens" to """
+                    {"viewModels":[],"screens":[
+                      {"route":{"name":"A","type":"hidden"},"viewModel":"Shared","description":"SENTINEL"},
+                      {"route":{"name":"B","type":"visible"},"viewModel":"Shared","description":"Public"},
+                      {"route":{"name":"C","type":"private"},"viewModel":"Private","description":"Secret"}]}
+                """.trimIndent(),
+                "models" to """
+                    {"viewModels":[{"name":"Shared","description":""},{"name":"Private","description":""}]}
+                """.trimIndent(),
+            ),
+        )
+        var hide = false
+        val driver = KoreDriver(
+            navigation = KoreNavigation(),
+            specJson = source,
+        ) { !hide || it !is KoreOperation.Screen || it.type == "visible" }
+
+        suspend fun models() = driver
+            .call(name = "kore_spec")
+            .jsonObject
+            .objects(key = "modules")
+            .flatMap { it.objects(key = "viewModels") }
+
+        assertEquals(
+            expected = "SENTINEL",
+            actual = models().first().string(key = "description"),
+        )
+        hide = true
+        assertEquals(
+            expected = Json.parseToJsonElement(string = """{"name":"Shared","description":"Public"}"""),
+            actual = models().single(),
+        )
+        assertFalse(actual = "SENTINEL" in driver.spec().toString())
+    }
+
+    @Test
+    fun givenSameNamedModels_whenFilteringAppSpec_thenUsesVisibleOwnersInDocumentOrder() = runTest {
+        val source = koreAppSpec(
+            moduleSpecs = mapOf(
+                "first" to """
+                    {"viewModels":[{"name":"Model","description":""}],"screens":[
+                      {"route":{"name":"A","type":"hidden"},"viewModel":"Model","description":"SENTINEL"},
+                      {"route":{"name":"B","type":"empty"},"viewModel":"Model","description":""}]}
+                """.trimIndent(),
+                "second" to """
+                    {"viewModels":[{"name":"Model","description":""}],"screens":[
+                      {"route":{"name":"C","type":"start"},"viewModel":"Model","description":""},
+                      {"route":{"name":"Z","type":"first"},"viewModel":"Model","description":"First"},
+                      {"route":{"name":"D","type":"later"},"viewModel":"Model","description":"Later"}]}
+                """.trimIndent(),
+            ),
+        )
+
+        fun descriptions(spec: JsonObject) = spec.objects(key = "modules").map {
+            it.objects(key = "viewModels").single().string(key = "description")
+        }
+
+        assertEquals(
+            expected = listOf("SENTINEL", "SENTINEL"),
+            actual = descriptions(spec = Json.parseToJsonElement(string = source).jsonObject),
+        )
+        val driver = KoreDriver(
+            navigation = KoreNavigation(),
+            specJson = source,
+        ) { it != KoreOperation.Screen(type = "hidden") }
+        val filtered = driver.call(name = "kore_spec").jsonObject
+        assertEquals(
+            expected = listOf("", "First"),
+            actual = descriptions(spec = filtered),
+        )
+        assertFalse(actual = "SENTINEL" in filtered.toString())
+    }
+
+    @Test
+    fun givenSharedModels_whenFilteringSpec_thenKeepsOnlyUsableDeclarationsInSourceOrder() = runTest {
+        val visible = """{"route":{"type":"home"},"graph":"Public","viewModel":"Shared"}"""
+        val second = """{"route":{"type":"other"},"graph":"Public","viewModel":"Shared"}"""
+        val disabled = """{"route":{"type":"stop"},"graph":"Public","viewModel":"Disabled"}"""
+        val metadata = """"effects":[{"name":"Saved"}],"uiState":{"name":"State"},"substates":[]"""
+        val kept = """{"type":"go","action":{"name":"go","navigatesTo":[{"type":"stop"}]}}"""
+        val source = """
+            {"schemaVersion":4,"modules":[
+              {"screens":[$visible,$second,$disabled,
+                {"route":{"type":"private"},"graph":"Secret","viewModel":"Private"},
+                {"route":{"type":"hidden"},"driver":false,"viewModel":"Private"}],
+              "graphs":[{"name":"Secret"},{"name":"Public"}],"extension":1.00,"substates":[],
+               "viewModels":[{"name":"Private"},
+                {"name":"Shared",$metadata,"dispatchable":true,"intents":[
+                  {"type":"go","action":{"name":"go","navigatesTo":[
+                    {"type":"private"},{"type":"stop"},{"type":"hidden"},{"type":"unknown"}]}},
+                  {"type":"secret","action":{"driver":false}},{"type":"denied"}]},
+                {"name":"Disabled","dispatchable":false,"intents":[{"type":"skip"}]}]}
+            ]}
+        """.trimIndent()
+        val driver = KoreDriver(
+            navigation = KoreNavigation(),
+            specJson = source,
+        ) {
+            when (it) {
+                is KoreOperation.Screen -> it.type != "private"
+                is KoreOperation.Dispatch ->
+                    (it.route == "other" && it.type == "go") || it.type == "secret" || it.type == "skip"
+                is KoreOperation.Navigate -> false
+                else -> true
+            }
+        }
+        val expected = """
+            {"schemaVersion":4,"modules":[{"screens":[$visible,$second,$disabled],
+             "graphs":[{"name":"Public"}],"extension":1.00,"substates":[],
+              "viewModels":[{"name":"Shared",$metadata,"dispatchable":true,"intents":[$kept],"description":""},
+               {"name":"Disabled","dispatchable":false,"intents":[],"description":""}]}]}
+        """.trimIndent()
+        assertEquals(
+            expected = Json.parseToJsonElement(string = expected).toString(),
+            actual = driver.spec().toString(),
+        )
+        assertEquals(
+            expected = driver.spec(),
+            actual = driver.call(name = "kore_spec"),
+        )
+    }
 
     @Test
     fun givenV3Graph_whenOpeningApp_thenRemovesActionDescriptionAndKeepsIntent() {
@@ -174,6 +382,7 @@ class KoreDriverTest {
             expected = listOf(
                 "kore_screen",
                 "kore_dispatch",
+                "kore_route",
                 "kore_navigate",
                 "kore_back",
                 "kore_history",
@@ -238,7 +447,7 @@ class KoreDriverTest {
             actual = driver.call(name = "kore_history"),
         )
         assertEquals(
-            expected = Json.parseToJsonElement(string = driverSpec),
+            expected = driver.spec(),
             actual = driver.call(name = "kore_spec"),
         )
     }
@@ -298,7 +507,7 @@ class KoreDriverTest {
 
         allowNavigation = false
         assertEquals(
-            expected = listOf("kore_screen", "kore_dispatch", "kore_history"),
+            expected = listOf("kore_screen", "kore_dispatch", "kore_route", "kore_history"),
             actual = driver.tools().map { it.name },
         )
         assertForbidden(

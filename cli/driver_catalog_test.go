@@ -37,7 +37,7 @@ func TestDriverFallbackDescriptions(t *testing.T) {
 }
 
 func TestGivenDriverCatalog_whenUsingFallback_thenAppToolsMatch(t *testing.T) {
-	byName := driverCatalog(t, "testdata/contracts/driver-tools.json")
+	byName := driverCatalog(t, "testdata/driver-tools.json")
 	if len(byName) != len(appTools) {
 		t.Fatalf("catalog: %v", byName)
 	}
@@ -57,7 +57,9 @@ func TestGivenDriverCatalog_whenUsingFallback_thenAppToolsMatch(t *testing.T) {
 		}
 		for name, raw := range schema["properties"].(map[string]any) {
 			field := raw.(map[string]any)
-			delete(field, "description")
+			if tool.Name != "kore_navigate" || name != "json" {
+				delete(field, "description")
+			}
 			// Available routes depend on the connected app.
 			if tool.Name == "kore_navigate" && name == "type" {
 				delete(field, "enum")

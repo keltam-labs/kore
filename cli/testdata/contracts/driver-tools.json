@@ -41,6 +41,26 @@
     }
   },
   {
+    "name": "kore_route",
+    "description": "",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "to": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "to"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "kore_navigate",
     "description": "",
     "inputSchema": {
@@ -59,7 +79,8 @@
           "description": ""
         },
         "json": {
-          "type": "object"
+          "type": "object",
+          "description": ""
         }
       },
       "required": [

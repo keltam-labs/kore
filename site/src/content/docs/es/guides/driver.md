@@ -79,9 +79,37 @@ El plazo incluye la espera en la cola de intents y en el router.
   en el router. En JSON solo lleva el campo `status`.
 
 `navigate` y `back` pasan por los guards. En Kotlin, su resultado contiene el desenlace en `outcome` cuando el destino
-es visible. `spec()` devuelve el contrato estático de la app. `history()` devuelve un
+es visible. `spec()` devuelve el contrato filtrado de la app. `history()` devuelve un
 `Flow<List<KoreNavigationEvent>>`. Comprueba la política al iniciar la recolección y en cada emisión
 del router. Solo emite cuando cambia la lista visible. Usa `driver.history().first()` para una consulta puntual.
+
+## Cómo llegar a una pantalla
+
+Usa `driver.route(to = "note")` o llama a `kore_route` con `{"to":"note"}`. Pasa el nombre serial de la ruta.
+El host por defecto es `MainHost`. Una ruta desconocida u oculta devuelve `unknown_route`.
+Un nombre de host desconocido o ambiguo devuelve `unknown_host`.
+
+- Si `direct` es `true`, usa `to` como `type` de `kore_navigate` y prepara `json` según el `inputSchema`
+  del destino. La navegación valida los argumentos y ejecuta los guards.
+- `path` es el camino más corto por intents desde la pantalla activa, incluso si hay acceso directo.
+  Vale `[]` si ya estás en el destino. En otro caso, vale `null` si no hay una pantalla activa visible
+  con un ViewModel disponible o si no hay camino.
+  En caso de empate se usa el orden de los intents del spec y después el de `navigatesTo`.
+- Cada paso indica en qué host debes despachar el intent. Por ejemplo, en
+  `{"host":"app.Panel","screen":"home","intent":"open","to":"note"}`, `screen` es el nombre serial de la ruta.
+  Busca ese host en `kore_screen` para obtener el ID de instancia y los argumentos del intent. Pasa el host
+  y el ID a `kore_dispatch`. Comprueba la pantalla activa antes de continuar. El próximo paso puede usar otro host.
+- La búsqueda se detiene en las pantallas intermedias cuyo host depende del tamaño de la ventana. Si el host
+  de algún paso no tiene nombre, `kore_route` devuelve `path: null`. En Kotlin, cada paso expone la clave del host.
+
+`spec()` y `kore_spec` requieren el permiso `Spec`. Conservan la versión y el orden del documento.
+Solo incluyen pantallas visibles, sus grafos y destinos visibles en `navigatesTo`. Omiten los ViewModels
+usados solo por pantallas ocultas. En un ViewModel compartido se incluye un intent si al menos una
+pantalla visible permite despacharlo.
+
+Aunque se deniegue `Spec`, `kore_route` revela los intents y destinos de las pantallas visibles del camino.
+Cada paso requiere `Screen` para ambas pantallas y `Dispatch` para el intent en la pantalla de origen.
+El permiso `Navigate` controla el acceso directo, sin impedir que una acción llegue al destino.
 
 ## Herramientas y límites
 
@@ -94,6 +122,7 @@ Los fallos llevan `error.code` y `error.message`.
 | --- | --- |
 | `kore_screen` | `{}` |
 | `kore_dispatch` | `type`, `json`, `screen` y `host` opcional |
+| `kore_route` | `to` y `host` opcional |
 | `kore_navigate` | `type` y `json` |
 | `kore_back` | `host` opcional |
 | `kore_history` | `{}` |

@@ -11,7 +11,7 @@ public fun interface AgentChatApprovalPolicy {
     public companion object {
         /** Allows driver reads and requests confirmation for all other tools. */
         public val Default: AgentChatApprovalPolicy = AgentChatApprovalPolicy { call ->
-            call.name !in setOf("kore_screen", "kore_history", "kore_spec")
+            call.name !in setOf("kore_screen", "kore_route", "kore_history", "kore_spec")
         }
     }
 }

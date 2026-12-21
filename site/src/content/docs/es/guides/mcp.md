@@ -71,6 +71,7 @@ Los argumentos se pasan como un objeto JSON. Los campos entre paréntesis son op
 | `kore_apps` | `{}` | Lista de sesiones. `id`, `name`, `platform` y `version` son cadenas. |
 | `kore_screen` | (`app`) | Objeto con `app` (cadena) y `screens` (lista de pantallas). |
 | `kore_dispatch` | `app`, `type`, `json`, `screen`, (`host`) | Objeto con el estado, los efectos y la navegación. |
+| `kore_route` | `to`, (`app`, `host`) | Acceso directo, esquema de argumentos si es directo y camino por intents. |
 | `kore_navigate` | `app`, `type`, `json` | Objeto de navegación al destino con nombre serial `type`. |
 | `kore_back` | `app`, (`host`) | Objeto de navegación. Sin `host`, retrocede en el host principal. |
 | `kore_history` | (`app`) | Lista de eventos de navegación. |
@@ -80,10 +81,10 @@ Los argumentos se pasan como un objeto JSON. Los campos entre paréntesis son op
 
 ### Elegir la sesión
 
-- **Sin apps.** Omite `app` en `kore_spec` para consultar el spec del proyecto. `kore_screen` y
+- **Sin apps.** Omite `app` en `kore_spec` para consultar el spec del proyecto. `kore_screen`, `kore_route` y
   `kore_history` devuelven `no app connected` si el puente está disponible.
-- **Una app.** Puedes omitir `app` en `kore_screen`, `kore_history` y `kore_spec`. Usan la sesión conectada.
-- **Varias apps.** Pasa el ID de sesión en `app` para esas tres herramientas. Obtén el ID con `kore_apps`.
+- **Una app.** Puedes omitir `app` en `kore_screen`, `kore_route`, `kore_history` y `kore_spec`. Usan la sesión conectada.
+- **Varias apps.** Pasa el ID de sesión en `app` para esas cuatro herramientas. Obtén el ID con `kore_apps`.
 
 `kore_dispatch`, `kore_navigate` y `kore_back` siempre requieren `app`. Si la app se reconecta, vuelve a llamar a
 `kore_apps`. El recurso `kore://spec` devuelve el spec del proyecto en JSON, igual que el que lee `kore docs`.
@@ -91,7 +92,7 @@ Los argumentos se pasan como un objeto JSON. Los campos entre paréntesis son op
 `kore_find` y `kore_explain` consultan el proyecto aunque haya una app conectada. Usan `docs/kore/index.jsonl`
 si existe y el spec del proyecto si falta. La CLI puede reutilizar el spec y el índice entre consultas.
 Usa `"refresh": true` en `kore_find` para recargar el índice, o en `kore_spec` sin apps para recargar
-el spec del proyecto desde disco. La opción no recarga el spec publicado por una sesión.
+el spec del proyecto desde disco. El driver conectado filtra `kore_spec` en cada consulta, con o sin `refresh`.
 
 En el esquema de `kore_navigate` que publica la app, `type.enum` contiene los destinos navegables.
 `type.description` lista cada destino en una línea como `nombre serial: descripción` o solo con su nombre serial.
@@ -199,6 +200,8 @@ Las operaciones de la app respetan sus guards, las exclusiones del driver y `Kor
 Si el catálogo de la sesión omite una herramienta, la CLI devuelve `forbidden`. Denegar el
 historial desactiva la captura de navegaciones de la app. Denegar el spec permite publicar
 el catálogo y mantiene privado el contenido del spec.
+Si se permite `Spec` al conectar, el puente envía el documento completo para la documentación y el índice
+del proyecto, incluidas las declaraciones con `driver = false` o que la política oculta a `kore_spec`.
 
 ## Archivos, puerto y credencial
 

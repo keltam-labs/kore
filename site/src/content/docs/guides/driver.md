@@ -78,9 +78,37 @@ The timeout includes time spent waiting in the intent queue and the router.
   the router. Its JSON contains only the `status` field.
 
 `navigate` and `back` go through the guards. In Kotlin, their result includes the outcome in `outcome`
-when the destination is visible. `spec()` returns the app's static contract. `history()` returns a
+when the destination is visible. `spec()` returns the filtered app contract. `history()` returns a
 `Flow<List<KoreNavigationEvent>>`. It checks the policy when collection starts and on every router
 emission. It emits only changes to the visible list. Use `driver.history().first()` for a snapshot.
+
+## Find a route
+
+Use `driver.route(to = "note")` or call `kore_route` with `{"to":"note"}`. Supply the route serial name.
+The host defaults to `MainHost`. Unknown and hidden destinations return `unknown_route`.
+An unknown or ambiguous host name returns `unknown_host`.
+
+- When `direct` is `true`, pass `to` as the `type` of `kore_navigate` and build `json` from the destination's
+  `inputSchema`. Navigation validates arguments and runs guards.
+- `path` is the shortest intent path from the active screen, even when direct access is available.
+  It is `[]` at the destination. Otherwise, it is `null` if the active screen is missing, hidden or lacks
+  a live ViewModel, or if there is no path.
+  Ties follow intent order in the spec, then the order of `navigatesTo`.
+- Each step identifies the host where you must dispatch the intent. For example, in
+  `{"host":"app.Panel","screen":"home","intent":"open","to":"note"}`, `screen` is the route serial name.
+  Read `kore_screen` on that host for the instance ID and intent arguments. Pass the host and ID to
+  `kore_dispatch`. Check the active screen again before continuing. The next step may use another host.
+- The search stops at intermediate screens whose host depends on the window size. If a step's host
+  has no name, `kore_route` returns `path: null`. Kotlin steps expose the host key directly.
+
+`spec()` and `kore_spec` require `Spec` permission. They preserve the document version and order.
+They include only visible screens, their graphs and visible targets in `navigatesTo`. They omit ViewModels
+used only by hidden screens. A shared ViewModel lists an intent if at least one visible screen allows
+dispatching it.
+
+Even when `Spec` is denied, `kore_route` reveals the intents and destinations of visible screens along the path.
+Each step requires `Screen` for both screens and `Dispatch` for the intent on the source screen.
+`Navigate` controls direct access independently of whether an action can reach the destination.
 
 ## Tools and limits
 
@@ -93,6 +121,7 @@ Failures include `error.code` and `error.message`.
 | --- | --- |
 | `kore_screen` | `{}` |
 | `kore_dispatch` | `type`, `json`, `screen` and optional `host` |
+| `kore_route` | `to` and optional `host` |
 | `kore_navigate` | `type` and `json` |
 | `kore_back` | Optional `host` |
 | `kore_history` | `{}` |

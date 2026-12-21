@@ -121,8 +121,10 @@ var appTools = []mcpTool{
 	{"kore_screen", "Query active screens, their descriptions, intents and destinations.", nil, nil},
 	{"kore_dispatch", "Dispatch an intent on the host's active screen.",
 		map[string]any{"type": stringInput, "json": objectInput, "screen": stringInput, "host": stringInput}, []string{"type", "json", "screen"}},
+	{"kore_route", "Find how to reach a destination: directly with kore_navigate or through intents from the host's active screen.",
+		map[string]any{"to": stringInput, "host": stringInput}, []string{"to"}},
 	{"kore_navigate", "Open a destination by serial name and arguments. See type for the list of destinations.",
-		map[string]any{"type": stringInput, "json": objectInput}, []string{"type", "json"}},
+		map[string]any{"type": stringInput, "json": map[string]any{"type": "object", "description": "Arguments for the destination; kore_route returns its inputSchema."}}, []string{"type", "json"}},
 	{"kore_back", "Go back on the specified host.", map[string]any{"host": stringInput}, nil},
 	{"kore_history", "Query the most recent navigations in the scope.", nil, nil},
 }
@@ -257,15 +259,19 @@ func newKoreMCP(bridge *appBridge, task string) *mcp.Server {
 			if err != nil {
 				return nil, err
 			}
-			app.mu.Lock()
-			defer app.mu.Unlock()
-			if app.specErr != nil {
-				return nil, app.specErr
+			// A connected driver can revoke access after publishing its catalog.
+			if tool, _ := app.toolCatalog("kore_spec"); tool != nil {
+				raw, err := bridge.call(ctx, app, tool.Name, json.RawMessage(`{}`))
+				if err != nil {
+					return nil, err
+				}
+				doc, err := readSpec(raw)
+				if err != nil {
+					return nil, &bridgeError{"invalid_spec", "invalid spec: " + err.Error()}
+				}
+				return doc.raw, nil
 			}
-			if len(app.spec) == 0 {
-				return nil, errors.New("the app has not published its spec yet")
-			}
-			return app.spec, nil
+			return nil, &bridgeError{"forbidden", "The app does not allow kore_spec"}
 		}
 		load, err := project.diskSpec(ctx, refresh)
 		if err != nil {

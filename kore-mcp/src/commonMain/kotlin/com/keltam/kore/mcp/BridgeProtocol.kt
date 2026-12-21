@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-internal const val BRIDGE_PROTOCOL = 3
+internal const val BRIDGE_PROTOCOL = 4
 internal val bridgeJson = Json { ignoreUnknownKeys = true }
 
 internal enum class BridgeErrorCode(

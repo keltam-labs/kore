@@ -234,7 +234,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	}
 	_, reply := connect(func(challenge bridgeMessage) bridgeMessage {
 		bad := hello(challenge)
-		bad.Protocol = 1
+		bad.Protocol = 3
 		return bad
 	})
 	if reply.Error == nil || reply.Error.Code != "unsupported_protocol" {
@@ -274,7 +274,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	if replay.Error == nil || replay.Error.Code != "unauthorized" {
 		t.Fatal("accepted a hello from a previous session")
 	}
-	for _, reason := range []string{"expected hello with protocol 3", "invalid MCP proof", "invalid MCP proof", "invalid MCP proof"} {
+	for _, reason := range []string{"expected hello with protocol 4", "invalid MCP proof", "invalid MCP proof", "invalid MCP proof"} {
 		select {
 		case message := <-rejections:
 			if message != "MCP: handshake rejected: "+reason {
@@ -416,7 +416,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 		return tool != nil
 	})
 	got, failed = callTestMCP(t, session, "kore_spec", map[string]any{"app": other.ID})
-	if !failed || !strings.Contains(got, `"code":"invalid_spec"`) {
+	if !failed || !strings.Contains(got, `"code":"forbidden"`) {
 		t.Fatal(got)
 	}
 	if msg := <-rejections; !strings.Contains(msg, "invalid spec") {
@@ -494,7 +494,7 @@ func TestMCPWebSocketBridge(t *testing.T) {
 	}
 }
 
-func TestMCPBridgeCapturesV3AndServesV4(t *testing.T) {
+func TestMCPBridgeCapturesV3WithoutExposingItAsATool(t *testing.T) {
 	bridge := testBridge(t)
 	session := connectTestMCP(t, newKoreMCP(bridge, ":koreSpec"))
 	connect := testWebSocket(t, bridge, 0)
@@ -521,8 +521,8 @@ func TestMCPBridgeCapturesV3AndServesV4(t *testing.T) {
 		t.Error("capture must preserve the v3 spec with action.description")
 	}
 	got, failed := callTestMCP(t, session, "kore_spec", nil)
-	if failed || !strings.Contains(got, `"schemaVersion":4`) || strings.Contains(got, "Opens the note details.") {
-		t.Error("kore_spec must serve v4 without action.description")
+	if !failed || !strings.Contains(got, `"code":"forbidden"`) || strings.Contains(got, "schemaVersion") {
+		t.Fatalf("a capture must never substitute for a missing kore_spec tool: %s", got)
 	}
 }
 
@@ -691,7 +691,7 @@ func TestMCPProjectSpecTransition(t *testing.T) {
 	}
 	check("kore_spec", nil, "CapturedRoute")
 
-	app := &bridgeApp{ID: "app-1", spec: json.RawMessage(`{"schemaVersion":4,"modules":[]}`)}
+	app := &bridgeApp{ID: "app-1"}
 	bridge.mu.Lock()
 	bridge.apps[app.ID] = app
 	bridge.mu.Unlock()
@@ -767,7 +767,7 @@ func TestMCPBridgeProof(t *testing.T) {
 	}
 	proof := bridgeProof(key, "app", strings.Repeat("01", 32), strings.Repeat("02", 32))
 	if proof != "99b4c10830480c018a3b2f73b85f198a5d573fc8f7d3e68cba0d592fcdf5d541" {
-		t.Fatal("HMAC incompatible with protocol 3")
+		t.Fatal("HMAC incompatible with protocol 4")
 	}
 }
 
@@ -790,7 +790,8 @@ func TestMCPPublishedSchemas(t *testing.T) {
 		t.Run(strconv.Itoa(count), func(t *testing.T) {
 			if count > 0 {
 				id := strconv.Itoa(count)
-				app := &bridgeApp{ID: id, spec: testSpec(t)}
+				app := &bridgeApp{ID: id}
+				bridge.setAppCatalog(app, &bridgeMessage{Spec: testSpec(t)})
 				for _, tool := range appTools {
 					raw := json.RawMessage(`{"type":"object","allOf":[{}]}`)
 					if tool.name == "kore_navigate" {
@@ -798,7 +799,6 @@ func TestMCPPublishedSchemas(t *testing.T) {
 					}
 					app.tools = append(app.tools, bridgeTool{Name: tool.name, InputSchema: raw})
 				}
-				app.tools = append(app.tools, bridgeTool{Name: "kore_spec", InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false}`)})
 				bridge.mu.Lock()
 				bridge.apps[id] = app
 				bridge.mu.Unlock()
@@ -849,7 +849,7 @@ func TestMCPPublishedSchemas(t *testing.T) {
 			}
 			if count > 0 {
 				got, failed := callTestMCP(t, session, "kore_spec", map[string]any{"app": "1", "refresh": true})
-				if failed || !strings.Contains(got, "schemaVersion") {
+				if !failed || !strings.Contains(got, `"code":"forbidden"`) || strings.Contains(got, "schemaVersion") {
 					t.Fatal(got)
 				}
 			}
@@ -956,19 +956,32 @@ func TestGivenBridgeResponses_whenCallingMCP_thenOnlyStandaloneErrorsFail(t *tes
 	if err := json.Unmarshal(data, &tools); err != nil {
 		t.Fatal(err)
 	}
-	writeTestMessage(t, conn, bridgeMessage{Type: "spec", Spec: testSpec(t), Tools: tools})
-	awaitBridge(t, func() bool { return len(bridge.listApps()) == 1 })
+	full := bytes.Replace(testSpec(t), []byte(`"route": {`), []byte(`"driver":false,"route": {`), 1)
+	writeTestMessage(t, conn, bridgeMessage{Type: "spec", Spec: full, Tools: tools})
+	awaitBridge(t, func() bool {
+		captured, err := os.ReadFile(filepath.Join(bridge.build, "kore-spec-captured.json"))
+		return err == nil && bytes.Contains(captured, []byte(`"driver":false`))
+	})
+	// The connected tool must still return its live response, including revocations.
 	for _, tc := range []struct {
 		name    string
 		failure *bridgeError
 		result  string
 	}{
+		{"kore_route", nil, `{"to":"main","direct":false,"path":[]}`},
+		{"kore_spec", nil, `{"schemaVersion":4,"modules":[]}`},
+		{"kore_spec", &bridgeError{"forbidden", "Spec access revoked"}, ""},
 		{"kore_navigate", &bridgeError{"unknown_route", "The requested route is not registered"}, ""},
 		{"kore_navigate", &bridgeError{"validation", "/id: Must be positive"}, ""},
 		{"kore_dispatch", nil, `{"stateAvailable":false,"state":null,"effects":[],"navigation":[],"error":{"code":"execution","message":"Action failed"}}`},
 	} {
 		args := map[string]any{"app": hello.ID, "type": "main", "json": map[string]any{"id": 0}}
-		if tc.name == "kore_dispatch" {
+		switch tc.name {
+		case "kore_spec":
+			args = map[string]any{"app": hello.ID, "refresh": true}
+		case "kore_route":
+			args = map[string]any{"to": "main"}
+		case "kore_dispatch":
 			args["screen"] = "1"
 			args["type"] = "open"
 		}
@@ -981,7 +994,7 @@ func TestGivenBridgeResponses_whenCallingMCP_thenOnlyStandaloneErrorsFail(t *tes
 			replies <- result
 		}()
 		request := readTestMessage(t, conn)
-		if request.Name != tc.name {
+		if request.Name != tc.name || (tc.name == "kore_spec" && string(request.Arguments) != "{}") {
 			t.Fatalf("call: %+v", request)
 		}
 		writeTestMessage(t, conn, bridgeMessage{ID: request.ID, Error: tc.failure, Result: json.RawMessage(tc.result)})

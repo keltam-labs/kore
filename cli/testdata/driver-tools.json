@@ -41,6 +41,26 @@
     }
   },
   {
+    "name": "kore_route",
+    "description": "Find how to reach a destination: directly with kore_navigate or through intents from the host's active screen.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "to": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "to"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "kore_navigate",
     "description": "Open a destination by serial name and arguments. See type for the list of destinations.",
     "inputSchema": {
@@ -59,7 +79,8 @@
           "description": "main\nother\npanel: Side panel\nprotected: Protected panel\ntarget: Final destination"
         },
         "json": {
-          "type": "object"
+          "type": "object",
+          "description": "Arguments for the destination; kore_route returns its inputSchema."
         }
       },
       "required": [

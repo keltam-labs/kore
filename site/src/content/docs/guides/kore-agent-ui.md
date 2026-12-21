@@ -82,7 +82,7 @@ If you render the entire UI, use `items` for messages and steps, `input` for the
 
 ## Confirm tool calls
 
-The default policy allows `kore_screen`, `kore_history` and `kore_spec`.
+The default policy allows `kore_screen`, `kore_route`, `kore_history` and `kore_spec`.
 Dispatch, navigation and other tools wait for confirmation. The card shows the intent
 description and its arguments, or the destination route and its arguments.
 A custom UI can show the same text with `AgentChatApproval.description`. You can adjust
