@@ -62,7 +62,7 @@ tasks that a Ktor `MockEngine` returns without starting the server.
 
 <Quiz
   question="Why can the app load the networking module?"
-  options={["The app depends on it, and startKore() loads the registrations of its dependencies", "The screen creates the client", "Koin reads the Gradle project names"]}
+  options={["The app depends directly on `:network`, and `startKore()` loads the registrations of its dependencies", "The screen creates the client", "Koin reads the Gradle project names"]}
   answer={0}
   explanation="`:app` depends on `:network` directly, so startKore() loads its registrations with those of `:tasks`."
 />

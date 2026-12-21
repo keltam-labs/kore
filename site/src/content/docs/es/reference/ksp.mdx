@@ -25,11 +25,12 @@ ksp {
 | `kore.design` | Activa las reglas del [sistema de diseño](/kore/es/guides/design-system/). | `true` si el proyecto incluye un módulo `Design`. |
 | `kore.designCheck` | Define el nivel de verificación. | `strict` por defecto, `warn` u `off`. |
 
-Kore siempre comprueba la firma de `@KoreTheme`, sin importar el valor de `designCheck`. Si el
-proyecto incluye un sistema de diseño y los controles están activos, el complemento envía
-`kore.buildDir` en las capas `ui`, `app` y `design` para que KSP omita el código generado en ese
-directorio. En el módulo de inicio de Android con `androidHost(…)`, envía `kore.designOnly=true`
-para que KSP solo revise el tema y el diseño. El módulo compartido genera el código de la app.
+Cada vez que se ejecuta, el procesador de Kore comprueba la firma de `@KoreTheme` sin importar
+el valor de `designCheck`. Si el proyecto incluye un sistema de diseño y las comprobaciones están
+activas, el complemento envía `kore.buildDir` en las capas `ui`, `app` y `design` para que KSP omita
+el código generado en ese directorio. Solo en esas condiciones agrega el procesador al módulo de
+inicio de Android con `androidHost(…)`. En ese módulo envía `kore.designOnly=true` para que KSP
+solo revise el tema y el diseño. El módulo compartido genera el código de la app.
 
 Si el complemento no encuentra un paquete para `KoreStart.kt` y `koreModules`, la configuración de la
 app falla. En otros módulos puede enviar una cadena vacía. Si configuras KSP a mano y tu app no

@@ -561,7 +561,7 @@
 			},
 			"es": {
 				"group": "ViewModels",
-				"correction": "Anota la clase del modelo de vista con `@KoreModel`."
+				"correction": "Anota la clase del ViewModel con `@KoreModel`."
 			}
 		},
 		{
@@ -603,7 +603,7 @@
 			},
 			"es": {
 				"group": "ViewModels",
-				"correction": "Declara el modelo de vista y los tipos que lo contienen como públicos o `internal`."
+				"correction": "Declara el ViewModel y los tipos que lo contienen como públicos o `internal`."
 			}
 		},
 		{
@@ -715,7 +715,7 @@
 			},
 			"es": {
 				"group": "Acciones",
-				"correction": "Mueve la acción al modelo de vista o anota el modelo de vista con `@KoreModel`."
+				"correction": "Mueve la acción al ViewModel o anota el ViewModel con `@KoreModel`."
 			}
 		},
 		{
@@ -743,7 +743,7 @@
 			},
 			"es": {
 				"group": "Acciones",
-				"correction": "Inyecta las dependencias en el constructor del modelo de vista."
+				"correction": "Inyecta las dependencias en el constructor del ViewModel."
 			}
 		},
 		{
@@ -785,7 +785,7 @@
 			},
 			"es": {
 				"group": "Acciones",
-				"correction": "Usa intents de la jerarquía sellada del modelo de vista."
+				"correction": "Usa intents de la jerarquía sellada del ViewModel."
 			}
 		},
 		{
@@ -981,7 +981,7 @@
 			},
 			"es": {
 				"group": "Navegación",
-				"correction": "Anota el modelo de vista con `@KoreModel`."
+				"correction": "Anota el ViewModel con `@KoreModel`."
 			}
 		},
 		{

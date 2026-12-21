@@ -18,8 +18,9 @@ description: 'Consulta los límites de plataformas, generación, persistencia y 
 
 - Kore mantiene el estado de la interfaz en memoria. Si el proceso se reinicia, la app crea otro
   ViewModel. Usa el `SavedStateHandle` del constructor para guardar los valores que quieras recuperar.
-- Actualiza el estado del ViewModel en el despachador `main` de su `DispatcherProvider`. En Desktop,
-  Kore incluye `kotlinx-coroutines-swing` para que `main` use el hilo de eventos de Swing.
+- Realiza todas las mutaciones del ViewModel en el despachador `main` de su `DispatcherProvider`.
+  Esto incluye los cambios de estado y subestado, la actualización de `isLoading` y el envío de efectos.
+  En Desktop, Kore incluye `kotlinx-coroutines-swing` para que `main` use el hilo de eventos de Swing.
 - Cada ViewModel tiene un solo indicador booleano de carga. Si ejecutas varias operaciones a la vez,
   registra por separado la [carga de cada recurso](/kore/es/guides/loading-errors/).
 - Kore entrega cada efecto como máximo una vez. El manejador predeterminado almacena hasta 64 efectos

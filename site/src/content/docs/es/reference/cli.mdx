@@ -35,7 +35,8 @@ Para compilar el proyecto generado, configura las
 [credenciales de GitHub Packages](/kore/es/tutorial/01-installation/#credenciales-de-github-packages).
 Desde la raíz del proyecto, ejecuta `./gradlew spotlessCheck build`. El flujo de CI generado ejecuta
 `./gradlew spotlessCheck desktopTest testAndroidHostTest build` para incluir explícitamente las
-pruebas de escritorio y las de Android en la JVM. Las plantillas usan argumentos nombrados.
+pruebas de escritorio y las de Android en la JVM. Las plantillas ya usan argumentos nombrados,
+así que no necesitas ejecutar `koreNameArguments` en un proyecto recién generado.
 Si no usas macOS, agrega `-Pkore.ios=false` para desactivar iOS.
 
 ## Comandos

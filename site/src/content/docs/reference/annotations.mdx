@@ -102,7 +102,9 @@ Import these annotations from `com.keltam.kore.networking` and `@RemoteDS` from 
 | `@Url` | `VALUE_PARAMETER` | `BINARY` | Takes the full URL as a non-null `String` or `Url`. |
 | `@DtoMapper` | `FUNCTION` | `BINARY` | Marks a top-level extension that converts HTTP responses or bodies. |
 
-For an `@RemoteDS` interface, declare each HTTP method as `suspend` with return type `NetworkOutput<T>`.
+In an `@RemoteDS` interface, these rules apply only to abstract methods. Kore ignores functions
+that already have an implementation. Declare each abstract method as `suspend` with return type
+`NetworkOutput<T>`.
 Use exactly one HTTP method annotation per function and one HTTP parameter annotation per argument.
 Each path placeholder needs a matching non-null `@Path` parameter.
 

@@ -36,7 +36,9 @@ fun OnboardingScreen() = Stateful<OnboardingViewModel> {
 
 Write the pattern without a scheme, domain or leading slash. Each placeholder occupies a full
 segment and uses the property's serial name, such as `{id}` for `noteId` in the example.
-Include every argument without a default in the path. Pass any remaining arguments as query parameters.
+Include all required fields in the path. These include constructor properties without defaults and
+fields marked `@Required`, even if they have defaults. You can pass optional fields omitted from
+the pattern as query parameters.
 For example, `https://notes.example/notes/42?tab=history` opens `NoteRoute` with `noteId = 42` and
 `tab = "history"`. Percent-encode the values. For a custom scheme, Kore treats the host as the first
 path segment, so `notes://notes/42` also matches `notes/{id}`.

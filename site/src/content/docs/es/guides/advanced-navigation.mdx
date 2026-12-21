@@ -240,8 +240,8 @@ Si usas `kore-driver`, KSP genera el registro en Koin. Sin el driver, agrega
 de navegación exterior conecta esa instancia. Si agrupas varios hosts con `KoreNavigationScope`,
 omite el parámetro `navigation` o pásale la misma instancia que obtuviste de Koin.
 
-Desde una función de suspensión, llama a `navigate` con el nombre serial de la ruta y sus
-argumentos en un objeto JSON. Para abrir `NoteDetailRoute(id = 42)`, usa el nombre que declara
+Desde una función de suspensión, llama a `navigate` con el nombre serial de la ruta y una cadena JSON
+que contenga el objeto de argumentos. Para abrir `NoteDetailRoute(id = 42)`, usa el nombre que declara
 `@SerialName(value = "note-detail")`.
 
 ```kotlin

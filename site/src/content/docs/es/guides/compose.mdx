@@ -39,8 +39,7 @@ OnUiEffect { effect ->
 }
 ```
 
-`OnInit` ejecuta el bloque la primera vez que la pantalla entra en composición con ese modelo de
-vista. Cuando termina el bloque, Kore guarda en memoria una marca de inicialización. Si la pantalla
+`OnInit` ejecuta el bloque la primera vez que la pantalla entra en composición con ese ViewModel. Cuando termina el bloque, Kore guarda en memoria una marca de inicialización. Si la pantalla
 sale de la composición a mitad del bloque, Kore puede volver a ejecutarlo en la próxima visita.
 En este ejemplo, la inicialización termina al enviar el intent, sin esperar el resultado de la acción.
 

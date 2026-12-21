@@ -32,8 +32,8 @@ it. The edit form works the same way in a bottom sheet. Calling `enableOrReplace
 ## Try it
 
 Compare `ask-delete` and `delete` to see when the dialog opens and closes. Select `edit` and then
-`replace-edit` to see which task the form displays. To check the three-second timeout, compare `add`
-with `notice-expires`.
+`replace-edit` to see which task the form displays. Compare `add` with `notice-expires`.
+The test verifies that the `Notice` substate is cleared after three seconds of virtual time.
 
 <MviTimeline step={step} />
 

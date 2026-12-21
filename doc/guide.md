@@ -53,7 +53,8 @@ properties in the Kore spec.
   in your `UiState`. In the desktop demo, this keeps `visibleNotes` in sync with the notes and filter.
 - **Give each gesture an intent.** Name it after what happened or what the user wants to do
   (`UpdateDraft`, `Add`). The screen sends the intent and the ViewModel decides how to handle it.
-- **Use substates for content that stays open.** Kore delivers effects one at a time in send order.
+- **Use substates for content that stays open.** Kore delivers each effect once to a single collector.
+  The handler processes effects one at a time in send order.
   A substate lets you replace or dismiss a dialog and keeps it visible across recompositions.
 - **Track loading with `ResourceState`.** Its five states are `None`, `Loading`, `Success`, `Error`
   and `LoadMore`. On reload, `toLoadMoreOrLoading()` returns `LoadMore` when it can keep existing
@@ -63,7 +64,8 @@ properties in the Kore spec.
 ## 2. The ViewModel
 
 Extend `KoreViewModel<S, I, E>`, annotate the class with `@KoreModel` and define an `@Action`
-for each intent. Kore generates the Koin registration and a dispatch function in the same package.
+for each intent. Kore generates the dispatch function in the ViewModel’s package and the Koin
+registration in `com.keltam.kore.generated`.
 The function name follows the pattern `dispatch<ViewModel>Intent`. Here, `dispatchNotesViewModelIntent`
 uses a `when` expression to call the action that handles the incoming intent.
 
@@ -130,8 +132,8 @@ class NotesViewModel(
   once in `init`. Kore applies it immediately and on state changes. Return a value to show the
   substate or `null` to close it.
 - **Intents start in order and can run concurrently.** Kore launches a coroutine for each intent.
-  It reports uncaught action errors to `UncaughtIntentErrors` unless the coroutine itself was
-  canceled. See [Usage in the README](../README.md#usage).
+  It reports uncaught action errors to `UncaughtIntentErrors`. It skips a `CancellationException`
+  only if the coroutine itself is already canceled. See [Usage in the README](../README.md#usage).
 
 The desktop demo uses two more helpers from `kore`.
 
@@ -337,8 +339,8 @@ The [desktop demo](../samples/desktop/README.md) uses `serverModule` to register
 
 To exclude a feature, pass its Gradle path to `kore { exclude(":feature:x") }`. The processor checks
 the module IDs in the metadata it can see on the compile classpath, including indirect dependencies.
-If another module still includes the excluded feature, compilation fails. Exclude that module too
-or rebuild it without the feature. Exclusions affect Koin registration and HTTP client validation
+Compilation fails if any of the remaining modules includes the excluded feature. Exclude that
+module too or rebuild it without the feature. Exclusions affect Koin registration and HTTP client validation
 in the app. They leave Gradle dependencies on the classpath.
 
 ## 5. Layers

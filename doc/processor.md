@@ -129,8 +129,8 @@ parameters and `getOrNull()` for nullable ones. Kore's `@Named(value = "x")` pro
 `getOrNull(named("x"))`. Kore uses the first annotation whose short name is `Named`, regardless of its package.
 It reads the `value` argument or the first available argument and uses it if it is a string.
 Kore validates qualifiers on parameters with defaults but omits those parameters from the call.
-Because Kore calls functions by name, avoid other top-level overloads in the same package,
-including those KSP can see in dependencies.
+Kore calls registration functions by name, so they cannot have other top-level overloads in the
+same package. This includes overloads KSP can see in dependencies.
 
 In `@Single`, `@Factory`, `@HttpClientInstance` and `@Named`, an empty string (`""`) means the
 registration has no qualifier. Kore rejects whitespace-only names and keeps other names untrimmed.
@@ -192,9 +192,11 @@ With `kore.mcp=true`, the plugin adds `kore-driver` to the dependencies of JVM a
 UI modules and layerless modules. In Android apps with built-in Kotlin, it adds the dependency
 to debuggable variants whose build type is not `release`.
 
-KSP generates encoders in the module that declares the view model. When the screen module includes
-`kore-driver` and the view model comes from a compiled dependency, KSP warns that the dependency
-needs `kore-driver` too. Include it in the view model module to expose state values.
+KSP generates encoders in the module that declares the view model. If the screen module includes
+`kore-driver` and the screen enables the driver (`driver = true` by default), KSP checks where the
+view model comes from. If it comes from a compiled dependency, KSP warns that the dependency
+also needs `kore-driver`.
+Include it in the view model module to expose state values.
 With both `kore-navigation` and `kore-driver` in the app, KSP registers `KoreNavigation` and
 `KoreDriver` in Koin. The bridge uses that driver and the app’s navigation scope. A separate
 Android launcher gets the driver at debug startup from the Koin instance the shared module initializes.

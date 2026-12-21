@@ -35,7 +35,10 @@ kore {
 | `exclude(vararg ids)` | Excluye módulos por identificador e ignora los duplicados. | `kore.exclude` con los identificadores separados por comas o una cadena vacía. |
 | Ruta del proyecto | Identifica el módulo sin que tengas que configurar la extensión. | `kore.moduleId`, por ejemplo `:samples:desktop:feature:notes`. |
 
-KSP comprueba la firma de `@KoreTheme` aunque configures `designCheck` en `Off`.
+Cada vez que se ejecuta, el procesador de Kore comprueba la firma de `@KoreTheme` sin importar
+el valor de `designCheck`. En un módulo de inicio de Android con `androidHost(…)`, el complemento
+solo agrega el procesador si el proyecto incluye un sistema de diseño y las comprobaciones de
+diseño están activas.
 
 La CLI incluye Compose UI Test en `desktopTest` de los módulos de UI y de la app, y Robolectric en
 `androidHostTest` de la app. La CLI declara ambas dependencias en el catálogo del proyecto.

@@ -35,8 +35,8 @@ To build the generated project, configure
 [GitHub Packages credentials](/kore/tutorial/01-installation/#github-packages-credentials).
 From the project root, run `./gradlew spotlessCheck build`. The generated CI workflow runs
 `./gradlew spotlessCheck desktopTest testAndroidHostTest build` to request the desktop and Android
-host tests explicitly. The templates use named arguments. Outside macOS, add `-Pkore.ios=false`
-to disable iOS.
+host tests explicitly. The templates already use named arguments, so you don’t need to run
+`koreNameArguments` in a newly generated project. Outside macOS, add `-Pkore.ios=false` to disable iOS.
 
 ## Commands
 

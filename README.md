@@ -62,7 +62,7 @@ lists terms in both languages.
 | `com.keltam.kore:kore-networking` | Tested | Optional typed network results, HTTP calls and Koin registration for Ktor clients |
 | `com.keltam.kore:kore-gradle-plugin` | Tested | The `com.keltam.kore` plugin configures the runtime, KSP, formatting and E3. It adds Mokkery to Kotlin Multiplatform, JVM and Android tests |
 | `com.keltam.kore:kore-ktlint-rules` | Tested | Kore formatting rules for ktlint |
-| `com.keltam.kore:kore-named-arguments` | Tested | FIR plugin to check calls and add argument names (E3) |
+| `com.keltam.kore:kore-named-arguments` | Tested | FIR plugin that checks named arguments (E3) and generates the report `koreNameArguments` uses to insert missing names |
 
 ## CLI
 
@@ -227,8 +227,8 @@ To add argument names automatically, run `./gradlew koreNameArguments` followed 
 `./gradlew spotlessApply`. Review the changes and re-enable E3 in any modules where you disabled it.
 See the [plugin reference](site/src/content/docs/reference/plugin.mdx).
 
-Kore uses the KSP version you declare. In modules where it configures KSP, the plugin adds
-`kore-compiler` and `kore-sync` at the plugin version. Domain and navigation modules get
+Kore uses the KSP version you declare. In modules where the plugin configures dependency registration,
+it adds `kore-compiler` and `kore-sync` at the plugin version. Domain and navigation modules get
 `kore-annotations` and `koin-core`. Other layers get `kore`. Every layer except navigation also
 gets `kore-output`.
 
@@ -384,8 +384,8 @@ external interfaces.
 
 Use `com.keltam.kore:kore-test` for view model tests. Construct the view model inside
 `runKoreTest { }` so it picks up the test dispatcher from `KoreDispatchers.provider`.
-Kore leaves `Dispatchers.Main` untouched. You only need `Dispatchers.setMain` if your own code
-uses `Dispatchers.Main` directly.
+Kore leaves `Dispatchers.Main` untouched. If the code under test or any of its dependencies uses
+`Dispatchers.Main`, you may need to set it with `Dispatchers.setMain`.
 
 When constructing a view model by hand, call `bindKoreIntents` with the dispatcher that KSP generates
 for the `@KoreModel` class (`dispatch<ViewModel>Intent`). Without this binding, intents wait indefinitely.

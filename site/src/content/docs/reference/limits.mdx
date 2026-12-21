@@ -18,8 +18,9 @@ description: Check platform, code generation, persistence and testing limits.
 
 - Kore keeps UI state in memory. If the process restarts, the app creates a new ViewModel.
   Use the constructor’s `SavedStateHandle` to save the values you need to restore.
-- Update ViewModel state on the `main` dispatcher of its `DispatcherProvider`. On Desktop, Kore
-  includes `kotlinx-coroutines-swing` so `main` uses the Swing event thread.
+- Use the `main` dispatcher from the ViewModel’s `DispatcherProvider` for all ViewModel mutations.
+  This includes changing state and substates, updating `isLoading` and sending effects. On Desktop,
+  Kore includes `kotlinx-coroutines-swing` so `main` uses the Swing event thread.
 - Each ViewModel has a single Boolean loading flag. For concurrent operations, track the
   [loading state of each resource](/kore/guides/loading-errors/) separately.
 - Kore delivers each effect at most once. The default handler buffers up to 64 pending effects.

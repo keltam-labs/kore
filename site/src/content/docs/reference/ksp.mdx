@@ -25,11 +25,12 @@ ksp {
 | `kore.design` | Enables [design system](/kore/guides/design-system/) rules. | `true` if the build has a `Design` module. |
 | `kore.designCheck` | Sets the level of checking. | `strict` by default, `warn` or `off`. |
 
-Kore always checks the signature of `@KoreTheme`, regardless of `designCheck`. When a build
-includes a design system and checks are on, the plugin passes `kore.buildDir` for `ui`, `app` and
-`design` so KSP skips generated sources under that directory. For an Android launcher that uses
-`androidHost(…)`, it passes `kore.designOnly=true` to run only the theme and design checks.
-The shared module handles app generation.
+Whenever the Kore processor runs, it checks the `@KoreTheme` signature regardless of `designCheck`.
+When the build includes a design system and checks are enabled, the plugin passes `kore.buildDir`
+for `ui`, `app` and `design` so KSP skips generated sources under that directory. Only under those
+conditions does the plugin add the processor to an Android launcher with `androidHost(…)`.
+It passes `kore.designOnly=true` to run only the theme and design checks. The shared module handles
+app generation.
 
 The plugin fails to configure an app if it cannot determine the package for `KoreStart.kt` and
 `koreModules`. In other modules it can pass an empty string. If you configure KSP manually, an app

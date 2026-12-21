@@ -25,7 +25,7 @@ Anota `NotesRepositoryImpl` con `@Repository` e implementa directamente `NotesRe
 Kore exige los nombres `<Base>RepositoryImpl` y `<Base>Repository`. Genera en Koin una
 `factory<NotesRepository>` que, por defecto, [pone en cola](/kore/es/guides/coordination/) las
 llamadas a funciones de suspensión, salvo las que devuelven `Flow` o un subtipo. En la interfaz
-de dominio, usa [Output](/kore/es/guides/result/) para declarar los datos y los errores.
+de dominio, puedes usar [Output](/kore/es/guides/result/) para declarar los datos y los errores.
 
 Usa `@RemoteDS` para una fuente de datos remota y `@LocalDS` para una local. El nombre de la
 clase debe terminar con el de la anotación, como en `ProductRemoteDS`. Kore registra una `factory`

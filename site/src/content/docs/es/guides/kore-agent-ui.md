@@ -14,8 +14,7 @@ implementation("com.keltam.kore:kore-agent-ui:0.2.0")
 ```
 
 El chat necesita un `LlmClient` y el `KoreDriver` del ámbito de navegación de tu app. Registra el cliente
-en un módulo de Koin y pasa el módulo a `startKore`. Kore detecta el módulo del chat y registra su modelo
-de vista. Si KSP no encuentra el driver en su classpath, agrega `kore-driver` como dependencia directa
+en un módulo de Koin y pasa el módulo a `startKore`. Kore detecta el módulo del chat y registra su ViewModel. Si KSP no encuentra el driver en su classpath, agrega `kore-driver` como dependencia directa
 de la app. Consulta la [guía del agente](/kore/es/guides/agent/) para elegir el cliente y conectar tu backend.
 
 ```kotlin

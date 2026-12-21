@@ -58,9 +58,10 @@ las pantallas y sus propiedades en la especificación de Kore.
   siempre refleja la lista de notas y el filtro aplicado.
 - **Define un intent por gesto.** Elige un nombre que describa lo que ocurrió o lo que quiere
   hacer el usuario (`UpdateDraft`, `Add`). La pantalla envía el intent y el ViewModel decide cómo atenderlo.
-- **Usa subestados para el contenido que debe permanecer visible.** Kore entrega los efectos una
-  sola vez y en orden. Con un subestado puedes cerrar o reemplazar un diálogo y mantenerlo abierto
-  cuando Compose recompone la pantalla.
+- **Usa subestados para el contenido que debe permanecer visible.** Kore entrega cada efecto una
+  sola vez a un único colector. El manejador procesa los efectos uno a uno, en el orden de envío.
+  Con un subestado puedes cerrar o reemplazar un diálogo y mantenerlo abierto cuando Compose
+  recompone la pantalla.
 - **Representa la carga de datos con `ResourceState`.** Sus cinco estados son `None`, `Loading`,
   `Success`, `Error` y `LoadMore`. Al recargar, `toLoadMoreOrLoading()` devuelve `LoadMore` si hay
   datos que puedas seguir mostrando y `Loading` en caso contrario. Con `transform { }` puedes
@@ -69,8 +70,9 @@ las pantallas y sus propiedades en la especificación de Kore.
 ## 2. El ViewModel
 
 Crea una clase que extienda `KoreViewModel<S, I, E>`, anótala con `@KoreModel` y define una
-`@Action` para cada intent. Kore genera el registro en Koin y una función de despacho en el mismo
-paquete. Su nombre sigue el patrón `dispatch<ViewModel>Intent`. En este ejemplo,
+`@Action` para cada intent. Kore genera la función de despacho en el paquete del ViewModel y el
+registro de Koin en `com.keltam.kore.generated`. El nombre de la función sigue el patrón
+`dispatch<ViewModel>Intent`. En este ejemplo,
 `dispatchNotesViewModelIntent` usa un `when` para llamar a la acción que corresponde al intent.
 
 ```kotlin
@@ -140,8 +142,9 @@ class NotesViewModel(
   función de inmediato y cada vez que cambia el estado. Devuelve un valor para mostrar el
   subestado o `null` para cerrarlo.
 - **Los intents empiezan en orden y pueden ejecutarse a la vez.** Kore inicia una corrutina por
-  intent y envía los errores que la acción no maneja a `UncaughtIntentErrors`, salvo cuando se
-  cancela la propia corrutina. Consulta [«Usarlo» en el README](../README.es.md#usarlo).
+  intent e informa a `UncaughtIntentErrors` de los errores que la acción no maneja. Solo omite
+  una `CancellationException` si la propia corrutina ya está cancelada.
+  Consulta [«Usarlo» en el README](../README.es.md#usarlo).
 
 La demo de escritorio usa otras dos herramientas de `kore`.
 

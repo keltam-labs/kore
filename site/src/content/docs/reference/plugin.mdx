@@ -34,7 +34,9 @@ kore {
 | `exclude(vararg ids)` | Collects unique IDs to exclude from module discovery. | `kore.exclude` with comma-separated IDs or an empty string. |
 | Project path | Identifies the module without configuring the extension. | `kore.moduleId`, for example `:samples:desktop:feature:notes`. |
 
-KSP checks the `@KoreTheme` signature even when `designCheck` is `Off`.
+Whenever the Kore processor runs, it checks the `@KoreTheme` signature regardless of `designCheck`.
+In an Android launcher with `androidHost(…)`, the plugin adds the processor only when the build
+includes a design system and design checks are enabled.
 
 The CLI declares Compose UI Test in `desktopTest` for the UI and app modules and Robolectric in
 the app's `androidHostTest`. These dependencies belong to the project catalog. The `testing()` option

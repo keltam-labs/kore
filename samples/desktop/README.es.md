@@ -56,7 +56,7 @@ Para probar los comandos sin conexión aunque tengas una clave configurada, ejec
 
 El cliente sin conexión consulta la pantalla con `kore_screen` al recibir cualquiera de estos comandos.
 
-- **Show notes** muestra las notas de la pantalla.
+- **Show notes** muestra todas las notas cargadas, incluidas las que oculta el filtro de la pantalla.
 - **Add: Groceries** te muestra el texto que va a guardar y te pide que lo apruebes una sola vez.
   Puedes escribir varias líneas, hasta un total de 500 caracteres.
 - **Clear notes** te muestra el identificador y el texto de cada nota y te pide que apruebes cada eliminación por separado.

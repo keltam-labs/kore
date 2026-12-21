@@ -23,9 +23,10 @@ router. When the window holding the connection closes, the first window still wa
 `screens()` returns a `List<KoreDriverScreen>` for all active hosts, including unnamed ones.
 An `Excluded` entry exposes only its `host` key (`KoreHostKey`). A `Visible` entry also
 includes the `screen` instance ID, a `KoreObservedRoute` with its `type` and `arguments`, a description,
-state and available intents. Each `KoreDriverIntent` lists its type, description, `inputSchema` and
-the destinations its action may open, in `navigatesTo`. Kore reads screen and destination descriptions
-from `@Description` on the route.
+state and available intents. Each `KoreDriverIntent` lists its type, description and `inputSchema`.
+Of the destinations declared by the action, `navigatesTo` lists only those the driver can see
+and navigate to directly. Kore reads screen and destination descriptions from `@Description`
+on the route.
 
 `KoreDriverState.Encoded` holds the JSON value, including JSON `null`. Without a ViewModel or encoder,
 the state is `Unavailable`. If reading or encoding the state fails, `Unavailable.error` holds the exception. Both variants
@@ -97,7 +98,7 @@ An unknown or ambiguous host name returns `unknown_host`.
   `inputSchema`. Navigation validates arguments and runs guards.
 - `path` is the shortest intent path from the active screen, even when direct access is available.
   It is `[]` at the destination. Otherwise, it is `null` if the active screen is missing, hidden or lacks
-  a live ViewModel, or if there is no path.
+  a live ViewModel, or if the driver finds no sequence of intents that reaches the destination.
   Ties follow intent order in the spec, then the order of `navigatesTo`.
 - Each step identifies the host where you must dispatch the intent. For example, in
   `{"host":"app.Panel","screen":"home","intent":"open","to":"note"}`, `screen` is the route serial name.

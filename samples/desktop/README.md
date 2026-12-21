@@ -53,7 +53,7 @@ environment, run `env -u ANTHROPIC_API_KEY ./gradlew :samples:desktop:app:run`.
 
 The offline client reads the screen with `kore_screen` for each of these commands.
 
-- **Show notes** lists the notes on the screen.
+- **Show notes** lists all loaded notes, including those hidden by the screen’s filter.
 - **Add: Groceries** shows the text and asks for approval once. You can enter multiple lines
   of text, up to 500 characters in total.
 - **Clear notes** shows each note’s ID and text and asks you to approve each deletion separately.

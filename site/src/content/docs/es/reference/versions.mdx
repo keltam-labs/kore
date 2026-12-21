@@ -23,11 +23,11 @@ Todos los artefactos pertenecen al grupo de Maven `com.keltam.kore`.
 | `kore-output` | Resultados tipados con `Output<T, E>`. |
 | `kore-sync` | Colas por clave para los repositorios generados. |
 | `kore-test` | Funciones para probar el ViewModel, un reloj virtual y `fakeHttpClient` con `MockEngine` para pruebas de integración en `commonTest`. Declara Compose UI Test y Robolectric en las plataformas que correspondan. |
-| `kore-compiler` | Procesador de símbolos de KSP2 que comprueba las declaraciones y genera código Kotlin. |
+| `kore-compiler` | Procesador KSP2 que valida declaraciones y genera código Kotlin. Decláralo en `kspCommonMainMetadata` para Kotlin Multiplatform o en `ksp` para proyectos JVM y apps Android. |
 | `kore-networking` | Contratos HTTP, clientes Ktor y errores de red tipados. |
 | `kore-gradle-plugin` | Implementación del complemento de Gradle `com.keltam.kore`, con su marcador y Mokkery para pruebas. |
 | `kore-ktlint-rules` | Reglas de formato de Kore para ktlint y Spotless. |
-| `kore-named-arguments` | Complemento FIR que comprueba los argumentos nombrados y puede insertar los nombres que faltan (E3). |
+| `kore-named-arguments` | Complemento FIR que comprueba los argumentos nombrados (E3) y genera el informe que usa `koreNameArguments` para insertar los nombres que faltan. |
 
 La API de `kore-speech` incluye `WakeWord`, `WakeWordMatcher`, `WakeWordMatch`, `WakeWordRecognizer`,
 `WakeWordDetector`, `WakeWordState` y `FakeWakeWordRecognizer`. Si el detector solo oye la frase de

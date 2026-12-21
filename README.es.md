@@ -63,7 +63,7 @@ El [glosario](doc/glossary.md) reúne los términos en ambos idiomas.
 | `com.keltam.kore:kore-networking` | Con pruebas | Resultados tipados de red, llamadas HTTP y registro de clientes Ktor en Koin. Es opcional |
 | `com.keltam.kore:kore-gradle-plugin` | Con pruebas | El complemento `com.keltam.kore` configura las dependencias de ejecución, KSP, el formato y E3. Agrega Mokkery a las pruebas de Kotlin Multiplatform, JVM y Android |
 | `com.keltam.kore:kore-ktlint-rules` | Con pruebas | Reglas de formato de Kore para ktlint |
-| `com.keltam.kore:kore-named-arguments` | Con pruebas | Complemento FIR para comprobar las llamadas y agregar los nombres de los argumentos (E3) |
+| `com.keltam.kore:kore-named-arguments` | Con pruebas | Complemento FIR que comprueba los argumentos nombrados (E3) y genera el informe que usa `koreNameArguments` para insertar los nombres que faltan |
 
 ## CLI
 
@@ -230,8 +230,8 @@ Para agregar los nombres de los argumentos de forma automática, ejecuta `./grad
 y luego `./gradlew spotlessApply`. Revisa los cambios y vuelve a activar E3 donde lo hayas desactivado.
 Consulta la [referencia del complemento](site/src/content/docs/es/reference/plugin.mdx).
 
-Kore usa la versión de KSP que declares. En los módulos donde configura KSP, el complemento agrega
-`kore-compiler` y `kore-sync` con su misma versión. En las capas de dominio y navegación agrega
+Kore usa la versión de KSP que declares. En los módulos donde configura el registro de dependencias,
+el complemento agrega `kore-compiler` y `kore-sync` con su misma versión. En las capas de dominio y navegación agrega
 `kore-annotations` y `koin-core`. En las demás, agrega `kore`. Todas las capas salvo la de navegación
 también incluyen `kore-output`.
 
@@ -390,8 +390,8 @@ y casos de uso reales y simulan las interfaces externas.
 
 Para probar ViewModels, usa `com.keltam.kore:kore-test`. Crea el modelo dentro de
 `runKoreTest { }` para que use el dispatcher de prueba que instala en `KoreDispatchers.provider`.
-Kore deja intacto `Dispatchers.Main`. Solo necesitas `Dispatchers.setMain` si tu código usa
-`Dispatchers.Main` directamente.
+Kore deja intacto `Dispatchers.Main`. Si el código que pruebas o alguna de sus dependencias usa
+`Dispatchers.Main`, puede que necesites configurarlo con `Dispatchers.setMain`.
 
 Si creas el ViewModel a mano, llama a `bindKoreIntents` con la función que genera KSP para cada
 clase con `@KoreModel` (`dispatch<ViewModel>Intent`). Sin esa conexión, los intents quedan en espera

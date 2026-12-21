@@ -102,7 +102,9 @@ Importa estas anotaciones desde `com.keltam.kore.networking` y `@RemoteDS` desde
 | `@Url` | `VALUE_PARAMETER` | `BINARY` | Recibe la URL completa como `String` o `Url` no nulo. |
 | `@DtoMapper` | `FUNCTION` | `BINARY` | Marca una extensión de primer nivel que convierte respuestas o cuerpos HTTP. |
 
-En una interfaz `@RemoteDS`, declara cada método HTTP como `suspend` con tipo de retorno `NetworkOutput<T>`.
+En una interfaz `@RemoteDS`, estas reglas solo se aplican a los métodos abstractos. Kore ignora las
+funciones que ya tienen implementación. Declara cada método abstracto como `suspend` con tipo de
+retorno `NetworkOutput<T>`.
 Usa una sola anotación de método HTTP por función y una de parámetro HTTP por argumento.
 Cada marcador de la ruta debe tener un parámetro `@Path` que no admita nulos.
 

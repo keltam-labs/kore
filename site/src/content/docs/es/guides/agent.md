@@ -3,7 +3,7 @@ title: Agente embebido
 description: Integra un asistente que consulta y controla tu app con las herramientas de Kore.
 ---
 
-Agrega `kore-agent` a `commonMain`. Usa la misma versión de Kore que en el resto de la app.
+Agrega el módulo opcional `kore-agent` a `commonMain`. Usa la misma versión de Kore que en el resto de la app.
 
 Configura el [acceso a GitHub Packages](/kore/es/reference/versions/#resolver-desde-github-packages).
 

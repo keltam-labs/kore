@@ -36,8 +36,10 @@ fun OnboardingScreen() = Stateful<OnboardingViewModel> {
 
 Escribe el patrón sin esquema, dominio ni barra inicial. Cada marcador ocupa un segmento
 completo y usa el nombre serial de la propiedad, como `{id}` para `noteId` en el ejemplo.
-Incluye en la ruta todos los argumentos que no tengan un valor predeterminado. Puedes pasar los demás
-como parámetros de consulta. Por ejemplo, `https://notas.example/notes/42?tab=historial` abre `NoteRoute`
+Incluye en la ruta todos los campos obligatorios. Esto abarca las propiedades del constructor sin
+valor predeterminado y los campos marcados con `@Required`, aunque tengan un valor predeterminado.
+Puedes pasar como parámetros de consulta los campos opcionales que omitas del patrón.
+Por ejemplo, `https://notas.example/notes/42?tab=historial` abre `NoteRoute`
 con `noteId = 42` y `tab = "historial"`. Usa la codificación por porcentaje para los valores de la URL.
 Con un esquema propio, Kore toma el host como primer segmento de la ruta. Por eso `notas://notes/42`
 también coincide con `notes/{id}`.

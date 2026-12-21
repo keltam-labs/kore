@@ -233,8 +233,8 @@ With `kore-driver`, KSP generates the Koin registration. Without the driver, add
 connects the instance when it mounts. If you group hosts with `KoreNavigationScope`, omit
 `navigation` or pass the same instance you got from Koin.
 
-Call `navigate` from a suspending function. Pass the route’s serial name and a JSON object
-with its arguments. For `NoteDetailRoute(id = 42)`, use the name from
+Call `navigate` from a suspending function. Pass the route’s serial name and a JSON string
+containing the argument object. For `NoteDetailRoute(id = 42)`, use the name from
 `@SerialName(value = "note-detail")`.
 
 ```kotlin

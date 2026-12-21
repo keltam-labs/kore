@@ -28,7 +28,7 @@ las fuentes de datos y los servicios a los que accedes por medio de interfaces. 
 de uso, comprueba el resultado de `invoke` y las llamadas al repositorio. Prueba los mapeadores
 como funciones puras.
 
-En `fixture`, reúne las funciones que crean modelos para las pruebas de `data` y `ui`.
+Reserva `fixture` para las funciones que crean modelos y que comparten las pruebas de `data` y `ui`.
 En `commonTest` de `domain`, coloca las que crean `Params` y `Result` junto a la prueba del caso de uso.
 Puedes cambiar los valores predeterminados, como en `buildNote(text = "Water plants")`.
 

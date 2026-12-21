@@ -137,8 +137,9 @@ que no admiten `null` genera `get()` y para los que sí lo admiten, `getOrNull()
 `@Named(value = "x")`, genera `get(named("x"))` o `getOrNull(named("x"))`. Kore busca la primera
 anotación cuyo nombre corto sea `Named`. Lee el argumento `value` o, si falta, el primero disponible,
 y lo usa si es una cadena. Valida el nombre incluso en los parámetros con valor por defecto, pero
-omite esos parámetros al generar la llamada. Como Kore llama a cada función por su nombre, evita
-otras sobrecargas de primer nivel en el mismo paquete, incluidas las que KSP ve en las dependencias.
+omite esos parámetros al generar la llamada. Como Kore llama a las funciones de registro por su
+nombre, estas no pueden tener otras sobrecargas de nivel superior en el mismo paquete. Esto incluye
+las sobrecargas que KSP encuentra en las dependencias.
 
 En `@Single`, `@Factory`, `@HttpClientInstance` y `@Named`, la cadena vacía (`""`) indica que el registro
 no tiene calificador. Kore rechaza los nombres formados solo por espacios y conserva los demás sin recortarlos.
@@ -205,9 +206,11 @@ módulos de presentación (`ui`) y de los módulos sin capa en JVM y KMP. En una
 Kotlin integrado, lo agrega a las variantes depurables cuyo tipo de compilación sea distinto de `release`.
 
 KSP genera los codificadores en el módulo que declara el ViewModel. Si el módulo de la pantalla
-incluye `kore-driver` y el ViewModel viene de una dependencia compilada, KSP te avisa que esa
-dependencia también necesita `kore-driver`. Inclúyelo en el módulo del ViewModel para publicar
-los valores del estado. Con `kore-navigation` y `kore-driver` en la app, KSP registra `KoreNavigation` y
+incluye `kore-driver` y la pantalla tiene habilitado el driver (`driver = true` por defecto), KSP
+comprueba de dónde viene el ViewModel. Si viene de una dependencia compilada, KSP avisa de que
+esa dependencia también necesita `kore-driver`.
+Inclúyelo en el módulo del ViewModel para publicar los valores del estado.
+Con `kore-navigation` y `kore-driver` en la app, KSP registra `KoreNavigation` y
 `KoreDriver` en Koin. El puente usa ese driver y el ámbito de navegación de la app. Si tienes
 un lanzador Android separado, al arrancar en modo de depuración obtiene el driver de la instancia
 de Koin que inicializa el módulo compartido.

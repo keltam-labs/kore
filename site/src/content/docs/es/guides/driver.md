@@ -25,9 +25,10 @@ espera toma su lugar.
 no tienen nombre. Una entrada `Excluded` solo expone su clave `host` (`KoreHostKey`).
 Una entrada `Visible` incluye el ID de instancia `screen`, la ruta `KoreObservedRoute` con su
 `type` y sus `arguments`, la descripción, el estado y los intents disponibles. Cada
-`KoreDriverIntent` indica su tipo, descripción, `inputSchema` y, en `navigatesTo`,
-los destinos que puede abrir su acción. Kore toma las descripciones de las pantallas y los destinos de la
-anotación `@Description` de cada ruta.
+`KoreDriverIntent` indica su tipo, descripción e `inputSchema`. En `navigatesTo` solo aparecen los
+destinos declarados por la acción que son visibles y para los que el driver permite la navegación
+directa. Kore toma las descripciones de las pantallas y los destinos de la anotación `@Description`
+de cada ruta.
 
 `KoreDriverState.Encoded` contiene el valor JSON, que puede ser `null`. Si falta el ViewModel
 o el codificador, el estado es `Unavailable`. Si falla la lectura o la codificación del estado,
@@ -104,7 +105,8 @@ Un nombre de host desconocido o ambiguo devuelve `unknown_host`.
   del destino. La navegación valida los argumentos y ejecuta los guards.
 - `path` indica la secuencia más corta de intents desde la pantalla activa, aunque también puedas
   navegar directamente. Vale `[]` si ya estás en el destino. En los demás casos, vale `null` si no hay
-  una pantalla activa visible con un ViewModel disponible o si no hay forma de llegar al destino.
+  una pantalla activa visible con un ViewModel disponible o si el driver no encuentra una secuencia
+  de intents para llegar al destino.
   En caso de empate, Kore sigue el orden de los intents en la especificación y luego el de `navigatesTo`.
 - Cada paso indica en qué host debes despachar el intent. Por ejemplo, en
   `{"host":"app.Panel","screen":"home","intent":"open","to":"note"}`, `screen` es el nombre serial de la ruta.
@@ -114,8 +116,7 @@ Un nombre de host desconocido o ambiguo devuelve `unknown_host`.
   de algún paso no tiene nombre, `kore_route` devuelve `path: null`. En Kotlin, cada paso expone la clave del host.
 
 `spec()` y `kore_spec` requieren el permiso `Spec`. Conservan la versión y el orden del documento.
-Solo incluyen pantallas visibles, sus grafos y destinos visibles en `navigatesTo`. Omiten los ViewModels que solo usan pantallas ocultas. Si varias pantallas comparten un modelo
-de vista, basta con que una pantalla visible permita despachar un intent para que aparezca en la lista.
+Solo incluyen pantallas visibles, sus grafos y destinos visibles en `navigatesTo`. Omiten los ViewModels que solo usan pantallas ocultas. Si varias pantallas comparten un ViewModel, basta con que una pantalla visible permita despachar un intent para que aparezca en la lista.
 
 Incluso sin permiso `Spec`, `kore_route` revela los intents y los destinos de las pantallas visibles
 del recorrido. Cada paso requiere `Screen` para ambas pantallas y `Dispatch` para el intent en la
