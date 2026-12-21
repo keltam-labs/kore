@@ -272,6 +272,76 @@ class KoreDriverDesktopTest {
     }
 
     @Test
+    fun givenNoLocalModel_whenResolvingAcrossModules_thenRequiresOneDeclaration() = runComposeUiTest {
+        val navigation = startNavigation()
+        val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))
+        setContent {
+            KoreNavigationScope(registry = registry) { KoreNavHost(start = Home) }
+        }
+        onNodeWithText(text = "main").assertIsDisplayed()
+        val screens = """{"screens":[{"route":{"type":"main"},"viewModel":"Model"},{"route":{"type":"end"}}]}"""
+        val models = """
+            {"viewModels":[{"name":"Model","dispatchable":true,"uiState":{"name":"State","fields":[]},
+             "intents":[{"type":"open","action":{"navigatesTo":[{"type":"end"}]}}]}]}
+        """.trimIndent()
+
+        fun driver(modules: String) = KoreDriver(
+            navigation = navigation,
+            specJson = """{"schemaVersion":4,"modules":[$modules]}""",
+        )
+
+        suspend fun KoreDriver.active() = call(name = "kore_screen")
+            .jsonObject
+            .objects(key = "screens")
+            .single()
+
+        suspend fun KoreDriver.filteredModels() = call(name = "kore_spec")
+            .jsonObject
+            .objects(key = "modules")
+            .flatMap { it.objects(key = "viewModels") }
+
+        suspend fun KoreDriver.open() = dispatch(
+            type = "open",
+            json = """{"stay":true}""",
+        ).error
+
+        val unique = driver(modules = "$screens,$models")
+        val screen = unique.active()
+        assertEquals(
+            expected = "State",
+            actual = screen.obj(key = "stateShape")?.string(key = "name"),
+        )
+        assertEquals(
+            expected = "open",
+            actual = screen.objects(key = "intents").single().string(key = "type"),
+        )
+        assertEquals(
+            expected = Json.parseToJsonElement(string = models).jsonObject.objects(key = "viewModels"),
+            actual = unique.filteredModels(),
+        )
+        assertEquals(
+            expected = "open",
+            actual = unique
+                .route(to = "end")
+                .path
+                ?.single()
+                ?.intent,
+        )
+        assertNull(actual = unique.open())
+
+        val ambiguous = driver(modules = "$models,$screens,$models")
+        val unresolved = ambiguous.active()
+        assertNull(actual = unresolved.obj(key = "stateShape"))
+        assertTrue(actual = unresolved.objects(key = "intents").isEmpty())
+        assertTrue(actual = ambiguous.filteredModels().all { it.objects(key = "intents").isEmpty() })
+        assertNull(actual = ambiguous.route(to = "end").path)
+        assertEquals(
+            expected = KoreDriverErrorCode.UnknownIntent,
+            actual = ambiguous.open()?.code,
+        )
+    }
+
+    @Test
     fun givenSameModelNameInTwoModules_whenResolvingIntents_thenUsesTheScreenModule() = runComposeUiTest {
         val navigation = startNavigation()
         val registry = KoreDestinationRegistry(destinations = listOf(element = destination<Home>(type = "main")))

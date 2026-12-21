@@ -129,6 +129,45 @@ class KoreDriverTest {
     }
 
     @Test
+    fun givenHiddenOwnersInAnotherModule_whenFilteringSpec_thenRemovesPrivateMetadata() = runTest {
+        val source = koreAppSpec(
+            moduleSpecs = mapOf(
+                "screens" to """
+                    {"viewModels":[],"screens":[
+                      {"route":{"name":"A","type":"hidden"},"viewModel":"Shared","description":"SENTINEL"},
+                      {"route":{"name":"B","type":"visible"},"viewModel":"Shared","description":"Public"},
+                      {"route":{"name":"C","type":"private"},"viewModel":"Private","description":"Secret"}]}
+                """.trimIndent(),
+                "models" to """
+                    {"viewModels":[{"name":"Shared","description":""},{"name":"Private","description":""}]}
+                """.trimIndent(),
+            ),
+        )
+        var hide = false
+        val driver = KoreDriver(
+            navigation = KoreNavigation(),
+            specJson = source,
+        ) { !hide || it !is KoreOperation.Screen || it.type == "visible" }
+
+        suspend fun models() = driver
+            .call(name = "kore_spec")
+            .jsonObject
+            .objects(key = "modules")
+            .flatMap { it.objects(key = "viewModels") }
+
+        assertEquals(
+            expected = "SENTINEL",
+            actual = models().first().string(key = "description"),
+        )
+        hide = true
+        assertEquals(
+            expected = Json.parseToJsonElement(string = """{"name":"Shared","description":""}"""),
+            actual = models().single(),
+        )
+        assertFalse(actual = "SENTINEL" in driver.spec().toString())
+    }
+
+    @Test
     fun givenSharedModels_whenFilteringSpec_thenKeepsOnlyUsableDeclarationsInSourceOrder() = runTest {
         val visible = """{"route":{"type":"home"},"graph":"Public","viewModel":"Shared"}"""
         val second = """{"route":{"type":"other"},"graph":"Public","viewModel":"Shared"}"""

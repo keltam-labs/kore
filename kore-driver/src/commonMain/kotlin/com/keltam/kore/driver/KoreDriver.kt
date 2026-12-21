@@ -219,17 +219,23 @@ public class KoreDriver(
     private val modules = document.objects(key = "modules").zip(
         other = if ("modules" in document) decodeAppSpec(spec = document).modules else emptyList(),
     )
+    private val modelsByModule = modules.map { (raw, module) ->
+        raw
+            .objects(key = "viewModels")
+            .zip(other = module.viewModels)
+            .associate { (source, model) ->
+                source.string(key = "name") to DriverModel(
+                    raw = source,
+                    model = model,
+                )
+            }
+    }
+    private val modelsByName = modelsByModule
+        .flatMap { it.entries }
+        .groupBy { it.key }
     private val destinations = modules
-        .flatMap { (raw, module) ->
-            val models = raw
-                .objects(key = "viewModels")
-                .zip(other = module.viewModels)
-                .associate { (source, model) ->
-                    source.string(key = "name") to DriverModel(
-                        raw = source,
-                        model = model,
-                    )
-                }
+        .flatMapIndexed { index, (raw, module) ->
+            val local = modelsByModule[index]
             raw
                 .objects(key = "screens")
                 .zip(other = module.screens.orEmpty())
@@ -238,10 +244,19 @@ public class KoreDriver(
                     DriverDestination(
                         raw = source,
                         screen = screen,
-                        model = source.string(key = "viewModel")?.let { models[it] },
+                        model = source.string(key = "viewModel")?.let { name ->
+                            // A screen can reference another module only when the name is unambiguous.
+                            local[name] ?: modelsByName[name]?.singleOrNull()?.value
+                        },
                     )
                 }
         }.associateBy { it.screen.route.type }
+    private val ownersByModel = destinations.values
+        .filter { it.model != null }
+        .groupBy(
+            keySelector = { it.model },
+            valueTransform = { it.screen.route.type },
+        )
     private val graphs = modules
         .flatMap { (raw, module) -> raw.objects(key = "graphs").zip(other = module.graphs.orEmpty()) }
         .associate { (raw, graph) -> raw.string(key = "name") to graph }
@@ -716,13 +731,7 @@ public class KoreDriver(
             predicate = ::visible,
         )
         val visibleGraphs = routes.mapNotNull { destinations[it]?.raw?.string(key = "graph") }.toSet()
-        return source.mapObjects(key = "modules") { module ->
-            val owners = module
-                .objects(key = "screens")
-                .mapNotNull { screen ->
-                    val type = screen.obj(key = "route")?.string(key = "type")
-                    type?.takeIf { destinations[it]?.raw === screen }
-                }.groupBy { destinations[it]?.raw?.string(key = "viewModel") }
+        return source.mapIndexedObjects(key = "modules") { index, module ->
             module
                 .mapObjects(key = "screens") { screen ->
                     val type = screen.obj(key = "route")?.string(key = "type")
@@ -730,9 +739,10 @@ public class KoreDriver(
                 }.mapObjects(key = "graphs") { graph ->
                     graph.takeIf { it.string(key = "name") in visibleGraphs }
                 }.mapObjects(key = "viewModels") { model ->
+                    val declaration = modelsByModule[index][model.string(key = "name")]
                     filterModel(
                         model = model,
-                        owners = model.string(key = "name")?.let { owners[it] }.orEmpty(),
+                        owners = ownersByModel[declaration].orEmpty(),
                         routes = routes,
                     )
                 }
@@ -750,7 +760,13 @@ public class KoreDriver(
         }
         // A shared model declares each intent once, even when only one owner allows it.
         val allowed = visibleOwners.flatMap { intents(route = it) }.associateBy { it.type }
-        return model.mapObjects(key = "intents") { intent ->
+        // Assembly may have copied a hidden screen's description onto the shared model.
+        val filteredModel = if (visibleOwners.size < owners.size) {
+            JsonObject(content = model + ("description" to JsonPrimitive(value = "")))
+        } else {
+            model
+        }
+        return filteredModel.mapObjects(key = "intents") { intent ->
             if (allowed[intent.string(key = "type")]?.raw !== intent) {
                 return@mapObjects null
             }
@@ -1088,10 +1104,15 @@ internal fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimit
 private fun JsonObject.mapObjects(
     key: String,
     transform: (JsonObject) -> JsonObject?,
+): JsonObject = mapIndexedObjects(key = key) { _, item -> transform(item) }
+
+private fun JsonObject.mapIndexedObjects(
+    key: String,
+    transform: (Int, JsonObject) -> JsonObject?,
 ): JsonObject {
     if (this[key] !is JsonArray) {
         return this
     }
-    val items = objects(key = key).mapNotNull(transform = transform)
+    val items = objects(key = key).mapIndexedNotNull(transform = transform)
     return JsonObject(content = this + (key to JsonArray(content = items)))
 }
