@@ -32,7 +32,7 @@ class AgentChatApprovalTest {
     @Test
     fun givenDefaultPolicy_whenClassifyingDriverCalls_thenOnlyReadsAreFree() {
         val policy = AgentChatApprovalPolicy.Default
-        for (name in listOf("kore_screen", "kore_history", "kore_spec")) {
+        for (name in listOf("kore_screen", "kore_route", "kore_history", "kore_spec")) {
             assertFalse(
                 actual = policy.requiresApproval(
                     call = KoreAgentToolCall(

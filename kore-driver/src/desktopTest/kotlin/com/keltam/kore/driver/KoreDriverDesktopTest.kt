@@ -158,6 +158,7 @@ class KoreDriverDesktopTest {
             to = "end",
             expected = """{"to":"end","direct":true,"inputSchema":{"type":"object"},"path":[$shortcut]}""",
         )
+        denied.add(element = KoreOperation.Spec)
         denied.add(element = KoreOperation.Navigate(type = "end"))
         denied.add(
             element = KoreOperation.Dispatch(
@@ -264,6 +265,20 @@ class KoreDriverDesktopTest {
             actual = state.shape?.string(key = "name"),
         )
         assertTrue(actual = entry.intents.isEmpty())
+
+        suspend fun path(to: String) = driver
+            .call(
+                name = "kore_route",
+                arguments = Json.parseToJsonElement(string = """{"to":"$to"}"""),
+            ).jsonObject["path"]
+        assertEquals(
+            expected = JsonNull,
+            actual = path(to = "target"),
+        )
+        assertEquals(
+            expected = JsonArray(content = emptyList()),
+            actual = path(to = "main"),
+        )
         val result = driver.dispatch(
             type = "open",
             json = "{}",

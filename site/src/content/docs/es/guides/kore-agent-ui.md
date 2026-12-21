@@ -80,7 +80,7 @@ Si dibujas toda la interfaz, usa `items` para los mensajes y pasos, `input` para
 `Cancel` o `Clear` al ViewModel mediante `execUiIntent`. `Clear` inicia una sesión nueva.
 ## Confirmar herramientas
 
-La política predeterminada permite `kore_screen`, `kore_history` y `kore_spec`.
+La política predeterminada permite `kore_screen`, `kore_route`, `kore_history` y `kore_spec`.
 El despacho, la navegación y las demás herramientas esperan confirmación. La tarjeta muestra
 la descripción del intent y sus argumentos, o la ruta de destino y sus argumentos.
 La UI propia puede mostrar el mismo texto con `AgentChatApproval.description`. Puedes ajustar

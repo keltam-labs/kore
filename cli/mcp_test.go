@@ -955,8 +955,13 @@ func TestGivenBridgeResponses_whenCallingMCP_thenOnlyStandaloneErrorsFail(t *tes
 	if err := json.Unmarshal(data, &tools); err != nil {
 		t.Fatal(err)
 	}
-	writeTestMessage(t, conn, bridgeMessage{Type: "spec", Spec: testSpec(t), Tools: tools})
-	awaitBridge(t, func() bool { return len(bridge.listApps()) == 1 })
+	full := bytes.Replace(testSpec(t), []byte(`"route": {`), []byte(`"driver":false,"route": {`), 1)
+	writeTestMessage(t, conn, bridgeMessage{Type: "spec", Spec: full, Tools: tools})
+	awaitBridge(t, func() bool {
+		captured, err := os.ReadFile(filepath.Join(bridge.build, "kore-spec-captured.json"))
+		return err == nil && bytes.Contains(captured, []byte(`"driver":false`))
+	})
+	// The connected tool must still return its live response, including revocations.
 	for _, tc := range []struct {
 		name    string
 		failure *bridgeError

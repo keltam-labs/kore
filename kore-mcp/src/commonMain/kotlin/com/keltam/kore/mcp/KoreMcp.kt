@@ -270,12 +270,13 @@ internal suspend fun replyToBridgeCall(
 
 internal suspend fun KoreDriver.historyJson(): JsonArray? = call(name = "kore_history") as? JsonArray
 
+@OptIn(KoreInternalApi::class)
 internal fun KoreDriver.bridgeCatalog(): BridgeMessage {
     val tools = tools()
     return try {
         BridgeMessage(
             type = "spec",
-            spec = spec(),
+            spec = specForCapture(),
             tools = tools,
         )
     } catch (error: KoreDriverException) {

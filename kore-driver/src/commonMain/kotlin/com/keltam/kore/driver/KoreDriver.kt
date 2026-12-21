@@ -624,24 +624,23 @@ public class KoreDriver(
             direct = direct,
             inputSchema = if (direct) destinations.getValue(key = to).second.inputSchema else null,
             path = shortestPath(
-                from = navigation.activeScreenType(host = host),
+                host = host,
                 to = to,
             ),
         )
     }
 
     // The destination has already passed the visibility check for this read.
-    private fun shortestPath(
-        from: String?,
+    private suspend fun shortestPath(
+        host: KoreHostKey,
         to: String,
     ): List<KoreDriverStep>? {
-        if (from == null) {
-            return null
-        }
+        val from = navigation.activeScreenType(host = host) ?: return null
+        val active = readVisibleRoute(type = from) { navigation.activeScreen(host = host) } ?: return null
         if (from == to) {
             return emptyList()
         }
-        if (!visible(type = from)) {
+        if (active.viewModel == null) {
             return null
         }
         val queue = ArrayDeque<String>()
@@ -672,10 +671,24 @@ public class KoreDriver(
         return null
     }
 
-    /** Returns the app spec restricted to visible screens and dispatchable actions. */
-    public fun spec(): JsonObject {
+    /** Original document for the development bridge's project documentation and index. */
+    @KoreInternalApi
+    public fun specForCapture(): JsonObject {
         if (!allow(operation = KoreOperation.Spec)) {
             throw denied()
+        }
+        return document
+    }
+
+    /** Returns the app spec restricted to visible screens and dispatchable actions. */
+    public fun spec(): JsonObject {
+        val source = specForCapture()
+        if ("modules" !in source) {
+            // Standalone modules register no destinations or models in the driver.
+            return source
+                .mapObjects(key = "screens") { null }
+                .mapObjects(key = "graphs") { null }
+                .mapObjects(key = "viewModels") { null }
         }
         val routes = destinations.keys.filterTo(
             destination = mutableSetOf(),
@@ -683,10 +696,11 @@ public class KoreDriver(
         )
         val visibleGraphs = routes.mapNotNull { destinations[it]?.first?.string(key = "graph") }.toSet()
         val owners = destinations.keys.groupBy { destinations[it]?.first?.string(key = "viewModel") }
-        return document.mapObjects(key = "modules") { module ->
+        return source.mapObjects(key = "modules") { module ->
             module
                 .mapObjects(key = "screens") { screen ->
-                    screen.takeIf { it.obj(key = "route")?.string(key = "type") in routes }
+                    val type = screen.obj(key = "route")?.string(key = "type")
+                    screen.takeIf { type in routes && destinations[type]?.first === screen }
                 }.mapObjects(key = "graphs") { graph ->
                     graph.takeIf { it.string(key = "name") in visibleGraphs }
                 }.mapObjects(key = "viewModels") { model ->

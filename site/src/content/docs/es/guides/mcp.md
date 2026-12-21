@@ -200,6 +200,8 @@ Las operaciones de la app respetan sus guards, las exclusiones del driver y `Kor
 Si el catálogo de la sesión omite una herramienta, la CLI devuelve `forbidden`. Denegar el
 historial desactiva la captura de navegaciones de la app. Denegar el spec permite publicar
 el catálogo y mantiene privado el contenido del spec.
+Si se permite `Spec` al conectar, el puente envía el documento completo para la documentación y el índice
+del proyecto, incluidas las declaraciones con `driver = false` o que la política oculta a `kore_spec`.
 
 ## Archivos, puerto y credencial
 

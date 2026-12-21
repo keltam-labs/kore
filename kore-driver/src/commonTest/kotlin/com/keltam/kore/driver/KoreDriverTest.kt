@@ -98,6 +98,37 @@ class KoreDriverTest {
     }
 
     @Test
+    fun givenDuplicateRoutes_whenFilteringSpec_thenOnlyTheLastDeclarationCanBeVisible() = runTest {
+        val visible = """{"route":{"type":"home"}}"""
+        val hidden = """{"route":{"type":"home"},"driver":false}"""
+        for ((screens, expected) in listOf("$hidden,$visible" to visible, "$visible,$hidden" to "")) {
+            val driver = KoreDriver(
+                navigation = KoreNavigation(),
+                specJson = """{"schemaVersion":4,"modules":[{"screens":[$screens]}]}""",
+            )
+            assertEquals(
+                expected = """{"schemaVersion":4,"modules":[{"screens":[$expected]}]}""",
+                actual = driver.call(name = "kore_spec").toString(),
+            )
+        }
+    }
+
+    @Test
+    fun givenStandaloneModule_whenFilteringSpec_thenOmitsUnregisteredDeclarations() = runTest {
+        val driver = KoreDriver(
+            navigation = KoreNavigation(),
+            specJson = """
+                {"id":"app","screens":[{"route":{"type":"home"},"viewModel":"Model","graph":"Root"}],
+                 "graphs":[{"name":"Root"}],"viewModels":[{"name":"Model","intents":[{"type":"go"}]}]}
+            """.trimIndent(),
+        )
+        assertEquals(
+            expected = """{"id":"app","screens":[],"graphs":[],"viewModels":[]}""",
+            actual = driver.call(name = "kore_spec").toString(),
+        )
+    }
+
+    @Test
     fun givenSharedModels_whenFilteringSpec_thenKeepsOnlyUsableDeclarationsInSourceOrder() = runTest {
         val visible = """{"route":{"type":"home"},"graph":"Public","viewModel":"Shared"}"""
         val second = """{"route":{"type":"other"},"graph":"Public","viewModel":"Shared"}"""

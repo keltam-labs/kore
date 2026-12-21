@@ -321,6 +321,31 @@ class KoreMcpTest {
         }
     }
 
+    @Test
+    fun catalogCapturesFullSpecWhileToolFiltersOnEachCall() = runTest {
+        val hidden = """{"route":{"type":"hidden"},"driver":false}"""
+        val visible = """{"route":{"type":"note"}}"""
+        val source = """{"schemaVersion":4,"modules":[{"screens":[$hidden,$visible]}]}"""
+        var allowScreen = false
+        val driver = KoreDriver(
+            navigation = KoreNavigation(),
+            specJson = source,
+        ) { it !is KoreOperation.Screen || allowScreen }
+        assertEquals(
+            expected = source,
+            actual = driver.bridgeCatalog().spec.toString(),
+        )
+        assertEquals(
+            expected = """{"schemaVersion":4,"modules":[{"screens":[]}]}""",
+            actual = driver.call(name = "kore_spec").toString(),
+        )
+        allowScreen = true
+        assertEquals(
+            expected = """{"schemaVersion":4,"modules":[{"screens":[$visible]}]}""",
+            actual = driver.call(name = "kore_spec").toString(),
+        )
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun deniedHistoryAndSpecLeaveScreenAvailable() = runTest {

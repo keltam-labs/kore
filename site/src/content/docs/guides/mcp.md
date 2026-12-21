@@ -200,6 +200,8 @@ App operations respect its guards, driver exclusions and `KoreDriverPolicy`.
 If the session catalog omits a tool, the CLI returns `forbidden`. Denying history disables capture
 of app navigation events. Denying the spec lets the app publish the catalog while keeping
 the spec contents private.
+If `Spec` is allowed at connection time, the bridge sends the full document for project documentation
+and indexing, including declarations that `driver = false` or the policy hides from `kore_spec`.
 
 ## Files, port and credential
 

@@ -91,7 +91,8 @@ An unknown or ambiguous host name returns `unknown_host`.
 - When `direct` is `true`, pass `to` as the `type` of `kore_navigate` and build `json` from the destination's
   `inputSchema`. Navigation validates arguments and runs guards.
 - `path` is the shortest intent path from the active screen, even when direct access is available.
-  It is `[]` at the destination and `null` without a visible active screen or a path.
+  It is `[]` at the destination. Otherwise, it is `null` if the active screen is missing, hidden or lacks
+  a live ViewModel, or if there is no path.
   Ties follow intent order in the spec, then the order of `navigatesTo`.
 - Each step, such as `{"screen":"home","intent":"open","to":"note"}`, uses a route serial name for `screen`.
   Read `kore_screen` for the instance ID and intent arguments before calling `kore_dispatch`.
@@ -100,8 +101,11 @@ An unknown or ambiguous host name returns `unknown_host`.
 `spec()` and `kore_spec` require `Spec` permission. They preserve the document version and order.
 They include only visible screens, their graphs and visible targets in `navigatesTo`. They omit ViewModels
 used only by hidden screens. A shared ViewModel lists an intent if at least one visible screen allows
-dispatching it. Each path step requires permission on its source screen. `Navigate` controls direct
-access independently of whether an action can reach the destination.
+dispatching it.
+
+Even when `Spec` is denied, `kore_route` reveals the intents and destinations of visible screens along the path.
+Each step requires `Screen` for both screens and `Dispatch` for the intent on the source screen.
+`Navigate` controls direct access independently of whether an action can reach the destination.
 
 ## Tools and limits
 

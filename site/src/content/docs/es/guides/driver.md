@@ -92,7 +92,8 @@ Un nombre de host desconocido o ambiguo devuelve `unknown_host`.
 - Si `direct` es `true`, usa `to` como `type` de `kore_navigate` y prepara `json` según el `inputSchema`
   del destino. La navegación valida los argumentos y ejecuta los guards.
 - `path` es el camino más corto por intents desde la pantalla activa, incluso si hay acceso directo.
-  Vale `[]` si ya estás en el destino y `null` si falta una pantalla activa visible o no hay camino.
+  Vale `[]` si ya estás en el destino. En otro caso, vale `null` si no hay una pantalla activa visible
+  con un ViewModel disponible o si no hay camino.
   En caso de empate se usa el orden de los intents del spec y después el de `navigatesTo`.
 - En cada paso, por ejemplo `{"screen":"home","intent":"open","to":"note"}`, `screen` es el nombre serial.
   Consulta `kore_screen` para obtener el ID de instancia y los argumentos del intent antes de llamar a
@@ -101,7 +102,10 @@ Un nombre de host desconocido o ambiguo devuelve `unknown_host`.
 `spec()` y `kore_spec` requieren el permiso `Spec`. Conservan la versión y el orden del documento.
 Solo incluyen pantallas visibles, sus grafos y destinos visibles en `navigatesTo`. Omiten los ViewModels
 usados solo por pantallas ocultas. En un ViewModel compartido se incluye un intent si al menos una
-pantalla visible permite despacharlo. Cada paso del camino exige permiso en la pantalla de origen.
+pantalla visible permite despacharlo.
+
+Aunque se deniegue `Spec`, `kore_route` revela los intents y destinos de las pantallas visibles del camino.
+Cada paso requiere `Screen` para ambas pantallas y `Dispatch` para el intent en la pantalla de origen.
 El permiso `Navigate` controla el acceso directo, sin impedir que una acción llegue al destino.
 
 ## Herramientas y límites
