@@ -8,7 +8,7 @@ Agrega el módulo opcional `kore-agent` a `commonMain`. Usa la misma versión de
 Configura el [acceso a GitHub Packages](/kore/es/reference/versions/#resolver-desde-github-packages).
 
 ```kotlin
-implementation("com.keltam.kore:kore-agent:0.3.0")
+implementation("com.keltam.kore:kore-agent:0.3.1")
 ```
 
 Al crear `KoreAgent`, pásale el `KoreDriver` del ámbito de navegación de tu app. El agente envía al

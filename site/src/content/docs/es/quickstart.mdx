@@ -38,7 +38,7 @@ if [ -z "$kore_bin" ]; then
   kore_bin="${kore_gopath%%:*}/bin"
 fi
 
-go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.0 &&
+go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.1 &&
   export PATH="$kore_bin:$PATH" &&
   kore init Notas --package com.ejemplo.notas &&
   cd Notas

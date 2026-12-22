@@ -10,7 +10,7 @@ Usa la misma versión que en el resto de Kore.
 Configura el [acceso a GitHub Packages](/kore/es/reference/versions/#resolver-desde-github-packages).
 
 ```kotlin
-implementation("com.keltam.kore:kore-agent-ui:0.3.0")
+implementation("com.keltam.kore:kore-agent-ui:0.3.1")
 ```
 
 El chat necesita un `LlmClient` y el `KoreDriver` del ámbito de navegación de tu app. Registra el cliente

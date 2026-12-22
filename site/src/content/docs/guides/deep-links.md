@@ -63,7 +63,7 @@ until the outermost `MainHost` can handle it.
 ```json
 {
   "basePackage": "com.example.notes",
-  "koreVersion": "0.3.0",
+  "koreVersion": "0.3.1",
   "deepLinks": {
     "scheme": "notes",
     "domains": ["notes.example"]

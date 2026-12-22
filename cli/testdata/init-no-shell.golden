@@ -81,7 +81,7 @@ node_modules/
 === README.md ===
 # Notes
 
-A Kotlin Multiplatform project using Kore 0.3.0.
+A Kotlin Multiplatform project using Kore 0.3.1.
 
 - Build and test with `./gradlew spotlessCheck build`. On Linux, add `-Pkore.ios=false`.
 - Run unit, UI and integration tests with `./gradlew desktopTest testAndroidHostTest`.
@@ -1407,7 +1407,7 @@ android.useAndroidX=true
 kotlin.code.style=official
 === gradle/libs.versions.toml ===
 [versions]
-kore = "0.3.0"
+kore = "0.3.1"
 androidx-activity = "1.13.0"
 # Upgrade Kotlin, KSP, AGP and Compose Multiplatform together. These versions have been tested as a set.
 # Also review Gradle in gradle/wrapper/gradle-wrapper.properties and the foojay plugin in settings.gradle.kts.
@@ -1496,7 +1496,7 @@ SHA-256 f17917f8dbe61182b149273ee78090fec1197442c3f38276af907bfa5190db16
 === kore.json ===
 {
   "basePackage": "com.example.notes",
-  "koreVersion": "0.3.0",
+  "koreVersion": "0.3.1",
   "targets": [
     "android",
     "ios",
