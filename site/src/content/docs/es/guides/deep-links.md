@@ -64,7 +64,7 @@ cola hasta que el `MainHost` más externo pueda procesarla.
 ```json
 {
   "basePackage": "com.ejemplo.notas",
-  "koreVersion": "0.3.0",
+  "koreVersion": "0.3.1",
   "deepLinks": {
     "scheme": "notas",
     "domains": ["notas.example"]

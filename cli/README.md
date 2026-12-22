@@ -7,7 +7,7 @@ or download binaries from [GitHub Releases](https://github.com/keltam-labs/kore/
 without signing in.
 
 ```sh
-go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.0
+go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.1
 ```
 
 To download the plugin and Maven artifacts, use a personal access token (classic) with `read:packages`

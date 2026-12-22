@@ -22,7 +22,7 @@ actions. See the [navigation guide](https://docs.keltam.com/kore/guides/navigati
 
 ## Status
 
-This documentation covers **Kore 0.3.0**. See the [changelog](CHANGELOG.md).
+This documentation covers **Kore 0.3.1**. See the [changelog](CHANGELOG.md).
 
 ### Documentation
 
@@ -75,7 +75,7 @@ The example includes the web targets, so you’ll need Chrome or Chromium for br
 Outside macOS, add `-Pkore.ios=false` to the Gradle command.
 
 ```sh
-go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.0
+go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.1
 kore init Notes --package com.example.notes --web
 cd Notes
 ./gradlew spotlessCheck build
@@ -145,7 +145,7 @@ pluginManagement {
         gradlePluginPortal()
     }
     plugins {
-        id("com.keltam.kore") version "0.3.0"
+        id("com.keltam.kore") version "0.3.1"
         id("com.google.devtools.ksp") version "2.3.15"
     }
 }

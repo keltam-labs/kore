@@ -5,7 +5,7 @@
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## [0.3.1] - 2026-12-22
 
 ### Changed
 
@@ -184,6 +184,7 @@ use `com.keltam.kore`. The guide lives at <https://docs.keltam.com/kore/>.
 - Dictation and voice mode with browser recognition or Whisper on Android, iOS and Desktop.
 - `kore-test` for ViewModel tests with virtual time and `fakeHttpClient` for offline HTTP tests.
 
+[0.3.1]: https://github.com/keltam-labs/kore/releases/tag/v0.3.1
 [0.3.0]: https://github.com/keltam-labs/kore/releases/tag/v0.3.0
 [0.2.0]: https://github.com/keltam-labs/kore/releases/tag/v0.2.0
 [0.1.0]: https://github.com/keltam-labs/kore/releases/tag/v0.1.0

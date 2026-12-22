@@ -7,7 +7,7 @@ o descargar los binarios de [GitHub Releases](https://github.com/keltam-labs/kor
 sin autenticarte.
 
 ```sh
-go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.0
+go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.1
 ```
 
 Para descargar el complemento y los artefactos de Maven, usa un token clásico de tu cuenta de GitHub

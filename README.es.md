@@ -23,7 +23,7 @@ para que puedas navegar desde las acciones del ViewModel. Consulta la
 
 ## Estado
 
-Esta documentación corresponde a **Kore 0.3.0**. Consulta el [CHANGELOG](CHANGELOG.es.md).
+Esta documentación corresponde a **Kore 0.3.1**. Consulta el [CHANGELOG](CHANGELOG.es.md).
 
 ### Documentación
 
@@ -76,7 +76,7 @@ El ejemplo incluye los destinos web, así que necesitas Chrome o Chromium para l
 Si no usas macOS, agrega `-Pkore.ios=false` al comando de Gradle.
 
 ```sh
-go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.0
+go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.1
 kore init Notes --package com.example.notes --web
 cd Notes
 ./gradlew spotlessCheck build
@@ -147,7 +147,7 @@ pluginManagement {
         gradlePluginPortal()
     }
     plugins {
-        id("com.keltam.kore") version "0.3.0"
+        id("com.keltam.kore") version "0.3.1"
         id("com.google.devtools.ksp") version "2.3.15"
     }
 }

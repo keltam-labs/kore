@@ -8,7 +8,7 @@ Add the optional module to `commonMain` using the same Kore version as the app.
 Configure [GitHub Packages access](/kore/reference/versions/#resolve-from-github-packages).
 
 ```kotlin
-implementation("com.keltam.kore:kore-agent:0.3.0")
+implementation("com.keltam.kore:kore-agent:0.3.1")
 ```
 
 Pass the `KoreDriver` from your app’s navigation scope to `KoreAgent`. The agent sends the model

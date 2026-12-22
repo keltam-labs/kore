@@ -10,7 +10,7 @@ Use the same version as the rest of Kore.
 Configure [GitHub Packages access](/kore/reference/versions/#resolve-from-github-packages).
 
 ```kotlin
-implementation("com.keltam.kore:kore-agent-ui:0.3.0")
+implementation("com.keltam.kore:kore-agent-ui:0.3.1")
 ```
 
 Provide an `LlmClient` and the `KoreDriver` from your app’s navigation scope. Register the client
