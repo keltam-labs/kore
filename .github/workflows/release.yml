@@ -45,7 +45,7 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME points to a commit outside main"
             exit 1
           fi
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: cli/go.mod
           cache: false
@@ -162,7 +162,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Download CLI packages
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: cli-packages
           path: cli/dist
