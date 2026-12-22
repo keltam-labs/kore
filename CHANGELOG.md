@@ -5,6 +5,13 @@
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- Kore is free to use under a source-available license. The repository is public and
+  you can install the CLI without setting `GOPRIVATE`.
+
 ## [0.3.0] - 2026-12-21
 
 ### Added

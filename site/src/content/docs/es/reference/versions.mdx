@@ -45,10 +45,9 @@ reconocedor de dictado para compartir el motor, el modelo y el micrófono.
 
 ## Resolver desde GitHub Packages
 
-La suscripción comercial incluye acceso de lectura al repositorio privado `keltam-labs/kore`.
-Para descargar el complemento y los artefactos de Maven, usa una cuenta con acceso de lectura al
-repositorio y crea un *personal access token (classic)* con el permiso `read:packages`. GitHub Packages
-para Maven requiere un token clásico y rechaza los tokens *fine-grained*.
+Para descargar el complemento y los artefactos de Maven, usa un token clásico de tu cuenta de GitHub
+con el permiso `read:packages`. GitHub Packages lo exige también para paquetes públicos y rechaza
+los tokens de grano fino.
 
 Instala Kore **0.3.0**. Usa la misma versión para el plugin, el runtime, el procesador y las integraciones.
 Guarda las credenciales locales en `~/.gradle/gradle.properties`.
@@ -118,8 +117,7 @@ Pasa ambos valores al paso de Gradle en el flujo de CI.
 ```
 
 Gradle usa ambas variables cuando `GITHUB_ACTIONS` vale `true`. Fuera de Actions, toma
-ambas credenciales de `~/.gradle/gradle.properties`. Para leer los paquetes privados de Kore
-desde el repositorio de tu app se requiere el token clásico.
+ambas credenciales de `~/.gradle/gradle.properties`.
 
 ## Compatibilidad
 

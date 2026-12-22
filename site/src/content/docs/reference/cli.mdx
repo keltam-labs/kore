@@ -5,23 +5,11 @@ description: Install kore and generate projects, features, components and tests 
 
 ## Install
 
-Your subscription gives you read access to the private `keltam-labs/kore` repository. You also need
-that access to download binaries from Releases. Binaries are available for macOS, Linux and Windows
-on amd64 and arm64. Compare the archive’s SHA-256 digest with the entry in `checksums.txt`. Extract `kore`
-(or `kore.exe` on Windows) and put it on your `PATH`.
+You can download binaries from GitHub Releases without signing in. Binaries are available for
+macOS, Linux and Windows on amd64 and arm64. Compare the archive’s SHA-256 digest with the entry
+in `checksums.txt`. Extract `kore` (or `kore.exe` on Windows) and put it on your `PATH`.
 
-To install with Go 1.26 or later, mark the module as private first.
-
-```sh
-go env -w GOPRIVATE=github.com/keltam-labs/kore
-```
-
-If you already have patterns in `GOPRIVATE`, keep them and append `github.com/keltam-labs/kore`
-with a comma separator. You can use `github.com/keltam-labs/*` if you also use other private modules
-from the same organization.
-
-Configure Git to authenticate with `github.com` over SSH by rewriting GitHub HTTPS URLs to SSH,
-or add a token with read access to `~/.netrc`.
+You can also install the CLI from the public repository with Go 1.26 or later.
 
 ```sh
 go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.0

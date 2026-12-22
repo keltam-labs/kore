@@ -86,7 +86,7 @@ jobs:
     concurrency:
       group: pages
       cancel-in-progress: false
-    # Private repositories on GitHub Free lack environments. Store DOCS_DEPLOY_KEY as a repository secret.
+    # Store DOCS_DEPLOY_KEY as a repository secret.
     steps:
       - uses: actions/download-artifact@v4
         with:

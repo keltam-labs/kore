@@ -45,10 +45,9 @@ recognizer to share its engine, model and microphone.
 
 ## Resolve from GitHub Packages
 
-The commercial subscription includes read access to the private `keltam-labs/kore` repository.
-To download the plugin and Maven artifacts, use a *personal access token (classic)* with
-`read:packages` from an account that can read the repository. GitHub Packages for Maven
-requires a classic token and rejects *fine-grained* tokens.
+To download the plugin and Maven artifacts, use a personal access token (classic) with `read:packages`
+from your GitHub account. GitHub Packages requires a classic token even for public packages and
+rejects fine-grained tokens.
 
 Install Kore **0.3.0**. Use the same version for the plugin, runtime, processor and integrations.
 Store local credentials in `~/.gradle/gradle.properties`.
@@ -118,8 +117,7 @@ the Gradle step in your workflow.
 ```
 
 Gradle uses both environment variables when `GITHUB_ACTIONS` is `true`. Outside Actions, it reads
-both credentials from `~/.gradle/gradle.properties`. Reading private Kore packages from your app
-repository requires the classic token.
+both credentials from `~/.gradle/gradle.properties`.
 
 ## Compatibility
 

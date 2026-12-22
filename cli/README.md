@@ -2,10 +2,19 @@
 
 [Español](README.es.md)
 
-The [installation guide](https://docs.keltam.com/kore/reference/cli/#install) explains how to set
-`GOPRIVATE`, authenticate with GitHub and download binaries from the private repository.
+The `keltam-labs/kore` repository is public. You can install the CLI with Go 1.26 or later
+or download binaries from [GitHub Releases](https://github.com/keltam-labs/kore/releases)
+without signing in.
 
-If you use GitHub Packages, set `keltam.gpr.user` and `keltam.gpr.token` in
+```sh
+go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.0
+```
+
+To download the plugin and Maven artifacts, use a personal access token (classic) with `read:packages`
+from your GitHub account. GitHub Packages requires a classic token even for public packages and
+rejects fine-grained tokens.
+
+Set `keltam.gpr.user` and `keltam.gpr.token` in
 `~/.gradle/gradle.properties`. When `GITHUB_ACTIONS` is `true`, the generated project reads
 `KORE_PACKAGES_USER` and `KORE_PACKAGES_TOKEN` from the environment. The workflow that `kore init`
 creates sets them from `vars.KORE_PACKAGES_USER` and `secrets.KORE_PACKAGES_TOKEN`.

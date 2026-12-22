@@ -1,7 +1,6 @@
 name: CI
 
-# Gradle jobs run on a self-hosted Mac labeled kore. Hosted runners on the Free plan for private repositories lack
-# enough memory for the build and use the plan’s included minutes.
+# Gradle jobs run on a self-hosted Mac labeled kore. Pull requests from forks don't run on it.
 # build runs on every PR, push to main and manual dispatch. It skips iOS and checks publication to Maven Local.
 # build-macos runs only on manual dispatch and includes iOS. Releases build and test iOS before publishing.
 on:
@@ -21,6 +20,8 @@ permissions:
 
 jobs:
   build:
+    # The self-hosted runner never runs code from forks.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, kore]
     # Gradle's file watcher on macOS can miss files written right before a build and leave KSP up to date.
     env:

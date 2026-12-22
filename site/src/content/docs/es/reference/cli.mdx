@@ -5,23 +5,11 @@ description: 'Instala kore y genera proyectos, features, componentes y pruebas d
 
 ## Instalar
 
-Tu suscripción te da acceso de lectura al repositorio privado `keltam-labs/kore`. Con ese acceso
-puedes descargar desde Releases los binarios para macOS, Linux y Windows en amd64 y arm64.
-Compara el SHA-256 del archivo descargado con el valor de `checksums.txt`. Extrae `kore`
-(`kore.exe` en Windows) y colócalo en un directorio de tu `PATH`.
+Puedes descargar los binarios de GitHub Releases sin autenticarte. Hay versiones para macOS, Linux
+y Windows en amd64 y arm64. Compara el SHA-256 del archivo descargado con el valor de `checksums.txt`.
+Extrae `kore` (`kore.exe` en Windows) y colócalo en un directorio de tu `PATH`.
 
-Si prefieres instalar la CLI con Go 1.26 o posterior, marca primero el módulo como privado.
-
-```sh
-go env -w GOPRIVATE=github.com/keltam-labs/kore
-```
-
-Si ya tienes otros patrones en `GOPRIVATE`, consérvalos y agrega `github.com/keltam-labs/kore`
-al final de la lista, después de una coma. Puedes usar `github.com/keltam-labs/*` si también usas otros módulos privados
-de la misma organización.
-
-Para autenticarte en `github.com` por SSH, configura Git para que reescriba las URL HTTPS de GitHub
-como URL SSH. También puedes guardar un token de lectura en `~/.netrc`.
+También puedes instalar la CLI desde el repositorio público con Go 1.26 o posterior.
 
 ```sh
 go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.0

@@ -7,14 +7,18 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 ## En 5 minutos tendrás
 
-Si tienes acceso al repositorio privado y tu entorno de compilación está listo, en unos cinco minutos
+Si tu entorno de compilación está listo, en unos cinco minutos
 podrás crear un proyecto, conectar tu agente por MCP y comprobar cómo detecta Kore un error en tu primera
 feature. La descarga inicial de dependencias puede llevar más tiempo.
 
 ## 1. Instala la CLI e inicializa
 
-Instala Go 1.26 o posterior y configura Git para acceder al repositorio privado. Para compilar el proyecto
-necesitas JDK 17 y Android SDK 37.1. Si compilas para iOS, instala también Xcode en macOS.
+Usa Go 1.26 o posterior para instalar la CLI desde el repositorio público. Para compilar
+el proyecto necesitas JDK 17 y Android SDK 37.1. Si compilas para iOS, instala también Xcode en macOS.
+
+Para descargar el complemento y los artefactos de Maven, usa un token clásico de tu cuenta de GitHub
+con el permiso `read:packages`. GitHub Packages lo exige también para paquetes públicos y rechaza
+los tokens de grano fino.
 Consulta la [guía de instalación de la CLI](/kore/es/reference/cli/#instalar) y las
 [credenciales de GitHub Packages][paquetes].
 
@@ -22,8 +26,6 @@ Pega este bloque en la terminal. Cuando se abra el editor, agrega las dos propie
 con tus credenciales, sin el `#` inicial. Conserva las demás propiedades, guarda el archivo y cierra el editor.
 
 ```sh
-kore_goprivate="$(go env GOPRIVATE)"
-export GOPRIVATE="${kore_goprivate:+$kore_goprivate,}github.com/keltam-labs/kore"
 mkdir -p ~/.gradle
 # Agrega estas dos propiedades con tu usuario y un token clásico con read:packages:
 # keltam.gpr.user=<usuario de GitHub>

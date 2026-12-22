@@ -67,18 +67,9 @@ El [glosario](doc/glossary.md) reúne los términos en ambos idiomas.
 
 ## CLI
 
-Tu suscripción te da acceso de lectura al repositorio privado `keltam-labs/kore`. También necesitas
-ese acceso para descargar los binarios de GitHub Releases. Para instalar la CLI con Go 1.26 o posterior,
-marca el módulo como privado. Si tienes otros patrones en `GOPRIVATE`, agrega `github.com/keltam-labs/kore`
-al final de la lista, separado por una coma. Usa este comando solo si la lista está vacía.
-
-```sh
-go env -w GOPRIVATE=github.com/keltam-labs/kore
-```
-
-Si usas otros módulos privados de la misma organización, puedes usar el patrón `github.com/keltam-labs/*`.
-Para autenticarte en GitHub, configura Git para que reescriba las URL HTTPS de GitHub como URL SSH
-o guarda un token con acceso de lectura en `~/.netrc`.
+El repositorio `keltam-labs/kore` es público. Puedes instalar la CLI con Go 1.26 o posterior
+o descargar los binarios de [GitHub Releases](https://github.com/keltam-labs/kore/releases)
+sin autenticarte.
 
 Antes de compilar, configura las credenciales de GitHub Packages como se explica en [Usarlo](#usarlo).
 El ejemplo incluye los destinos web, así que necesitas Chrome o Chromium para las pruebas en el navegador.
@@ -124,10 +115,9 @@ Consulta la [referencia de la CLI](https://docs.keltam.com/kore/es/reference/cli
 
 ## Usarlo
 
-La suscripción comercial incluye acceso de lectura al repositorio privado `keltam-labs/kore`.
-Para descargar el complemento y los artefactos Maven, usa un *personal access token (classic)* con
-`read:packages`, emitido por un usuario con acceso de lectura al repositorio. GitHub Packages
-para Maven requiere un token clásico y rechaza los tokens *fine-grained*.
+Para descargar el complemento y los artefactos de Maven, usa un token clásico de tu cuenta de GitHub
+con el permiso `read:packages`. GitHub Packages lo exige también para paquetes públicos y rechaza
+los tokens de grano fino.
 
 En tu equipo, guarda las credenciales en `~/.gradle/gradle.properties`.
 
@@ -196,8 +186,7 @@ Pasa ambos valores al paso que ejecuta Gradle en GitHub Actions.
 ```
 
 Cuando `GITHUB_ACTIONS` vale `true`, Gradle lee ambas variables del entorno. En tu equipo,
-lee las credenciales de `~/.gradle/gradle.properties`. Para acceder a los paquetes privados de Kore
-desde el repositorio de tu app, necesitas el token clásico.
+lee las credenciales de `~/.gradle/gradle.properties`.
 
 Para probar cambios locales de Kore, ejecuta `./gradlew publishToMavenLocal`, agrega
 `mavenLocal()` a ambos bloques de repositorios y usa la versión de desarrollo `0.0.0-local`.
@@ -662,7 +651,11 @@ artefacto que se publicó. Tienes dos opciones para recuperarte.
   de parche y agrega la sección correspondiente a `CHANGELOG.md` y `CHANGELOG.es.md`.
   Crea el tag anotado `vX.Y.(Z+1)` en ese commit y súbelo.
 
-## Licencia comercial
+## Licencia
 
-Kore es software propietario. Su uso requiere una suscripción comercial que incluye actualizaciones y soporte.
-Consulta la [licencia](LICENSE). Contacto hello@keltam.com.
+La [licencia de Kore](LICENSE) te permite usar Kore gratis en tus propios productos, también con
+fines comerciales. El código fuente está disponible, pero necesitas autorización previa por escrito
+para modificar Kore, ofrecerlo por separado u ofrecer un producto que en lo sustancial sea Kore.
+Te pertenece el código que escribes y el que Kore genera en tu proyecto.
+
+[hello@keltam.com](mailto:hello@keltam.com)

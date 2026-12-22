@@ -5,6 +5,13 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen el
 [versionado semántico](https://semver.org/lang/es/).
 
+## Sin publicar
+
+### Cambiado
+
+- Kore se distribuye con una licencia de uso gratuita y el código fuente disponible.
+  El repositorio es público y la CLI se instala sin configurar `GOPRIVATE`.
+
 ## [0.3.0] - 2026-12-21
 
 ### Agregado

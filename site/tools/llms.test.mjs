@@ -59,7 +59,7 @@ for (const prefix of ['', 'es/']) {
 		for (const output of [index, full]) {
 			assert.doesNotMatch(output, /\/guias\/migracion-0-9\//);
 		}
-		assert.match(full, prefix ? /Licencia comercial de Kore/ : /Kore commercial license/i);
+		assert.match(full, prefix ? /^# Licencia de Kore$/m : /^# Kore license$/m);
 		assert.doesNotMatch(full, /viewModel\.initialize\(\)|@KoreModuleHint|https:\/\/github\.com\/keltam-labs\/kore\//);
 		assert.ok(index.includes('](' + origin + 'sample/): '));
 	});
