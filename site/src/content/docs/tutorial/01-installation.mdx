@@ -17,8 +17,8 @@ Use JDK 17 and the Gradle wrapper in the Kore repository to run this Compose Des
 KSP to generate the code that routes intents to actions.
 
 To create your own app with layers and navigation in place, use [`kore init`](/kore/reference/cli/).
-The [CLI installation guide](/kore/reference/cli/#install) explains how to set `GOPRIVATE`,
-configure Git to authenticate with GitHub and download the private binaries.
+The [CLI installation guide](/kore/reference/cli/#install) explains how to install it with Go
+or download binaries from GitHub Releases without signing in.
 
 ## Configure the project
 
@@ -42,7 +42,7 @@ Install the Android SDK platform listed under
 `settings.gradle.kts` to build Kore from source, so you can run the tutorial without GitHub Packages
 credentials.
 
-Run this command from the root of your local copy of the private Kore repository. Close the window
+Run this command from the root of your local copy of the Kore repository. Close the window
 when you’re done, then run the checkpoint command from the same directory.
 
 ```sh
@@ -51,10 +51,9 @@ when you’re done, then run the checkpoint command from the same directory.
 
 ## GitHub Packages credentials
 
-Your commercial subscription includes read access to the private `keltam-labs/kore` repository. To
-download the plugin and Maven artifacts for your own project, create a *personal access token (classic)*
-with `read:packages` on a GitHub account that can read the repository. The Maven registry on GitHub
-Packages requires a classic token and rejects *fine-grained* tokens.
+To download the plugin and Maven artifacts, use a personal access token (classic) with `read:packages`
+from your GitHub account. GitHub Packages requires a classic token even for public packages and
+rejects fine-grained tokens.
 
 On your machine, save `keltam.gpr.user` and `keltam.gpr.token` in `~/.gradle/gradle.properties`. When
 `GITHUB_ACTIONS` is `true`, the project that `kore init` generates reads `KORE_PACKAGES_USER` and

@@ -13,9 +13,9 @@ A Kotlin Multiplatform project using Kore {{.KoreVersion}}.
 You need JDK 17, Android SDK 37.1, Xcode for iOS and Chrome or Chromium for web tests.
 {{if .MavenLocal}}Gradle resolves Kore from Maven Local.
 {{else}}
-Your subscription grants read access to the private `keltam-labs/kore` repository. Set `keltam.gpr.user`
-and `keltam.gpr.token` in `~/.gradle/gradle.properties`. Use a *personal access token (classic)*
-with the `read:packages` scope from the account that has access.
+In `~/.gradle/gradle.properties`, set `keltam.gpr.user` to your GitHub username and `keltam.gpr.token`
+to a personal access token (classic) with `read:packages` from your account. GitHub Packages requires
+a classic token even for public Maven packages and rejects fine-grained tokens.
 
 In CI, set the `KORE_PACKAGES_TOKEN` secret to that token and the `KORE_PACKAGES_USER` variable
 to the corresponding username.

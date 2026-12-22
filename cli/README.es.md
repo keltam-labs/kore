@@ -2,10 +2,19 @@
 
 [English](README.md)
 
-La [guía de instalación](https://docs.keltam.com/kore/es/reference/cli/#instalar) explica cómo configurar
-`GOPRIVATE`, autenticarte en GitHub y descargar los binarios del repositorio privado.
+El repositorio `keltam-labs/kore` es público. Puedes instalar la CLI con Go 1.26 o posterior
+o descargar los binarios de [GitHub Releases](https://github.com/keltam-labs/kore/releases)
+sin autenticarte.
 
-Si usas GitHub Packages, guarda `keltam.gpr.user` y `keltam.gpr.token` en
+```sh
+go install github.com/keltam-labs/kore/cli/cmd/kore@v0.3.0
+```
+
+Para descargar el complemento y los artefactos de Maven, usa un token clásico de tu cuenta de GitHub
+con el permiso `read:packages`. GitHub Packages lo exige también para paquetes públicos y rechaza
+los tokens de grano fino.
+
+Guarda `keltam.gpr.user` y `keltam.gpr.token` en
 `~/.gradle/gradle.properties`. Cuando `GITHUB_ACTIONS` vale `true`, el proyecto generado lee
 las variables de entorno `KORE_PACKAGES_USER` y `KORE_PACKAGES_TOKEN`. El flujo de CI que crea
 `kore init` toma sus valores de `vars.KORE_PACKAGES_USER` y `secrets.KORE_PACKAGES_TOKEN`.
