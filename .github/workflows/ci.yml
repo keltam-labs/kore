@@ -105,7 +105,7 @@ jobs:
         run: bash .github/scripts/check-networking-consumers.sh
       - name: Test networking from Maven Local in KMP
         run: bash .github/scripts/check-networking-consumers.sh --kmp
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: cli/go.mod
           cache: false
